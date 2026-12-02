@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Product review inside the back office: the same screens as the
+         website console, drawn by our own desk (static/src/desk), reading the
+         same /369mart/admin/review routes. Path: /odoo/product-review -->
+    <record id="action_review_desk" model="ir.actions.client">
+        <field name="name">Product review</field>
+        <field name="tag">mart369_product_review.desk</field>
+        <field name="path">product-review</field>
+    </record>
+
+    <!-- Its own app in the main menu, not inside 369 Mart. -->
+    <menuitem id="menu_review_desk"
+              name="Product Review"
+              web_icon="mart369,static/description/icon.png"
+              action="action_review_desk"
+              groups="mart369_product_review.group_reviewer,website.group_website_designer"
+              sequence="46"/>
+
+</odoo>

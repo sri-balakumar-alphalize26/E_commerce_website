@@ -38,6 +38,7 @@ import { BotAnswersSection } from "./AdminBotAnswers";
 import { DeliverySection } from "./AdminDelivery";
 import { SupportSection } from "./AdminSupport";
 import { StaffSection } from "./AdminStaff";
+import { ReviewSection, useReviewMe } from "./review/AdminReview";
 import HomeSection from "./HomeSection";
 import { signOut, useAdminMe } from "./AdminGate";
 import ProductPageSection from "./ProductPageSection";
@@ -71,6 +72,7 @@ export const SECTIONS = [
   { key: "catalog", label: "Catalog", icon: "store", group: "Catalogue", live: true },
   { key: "searches", label: "Searches", icon: "search", group: "Catalogue", live: true },
   { key: "products", label: "Products", icon: "layers", group: "Catalogue", live: true },
+  { key: "review", label: "Product review", icon: "check", group: "Catalogue", live: true, review: true },
   { key: "settings", label: "Settings", icon: "gear", group: "Store", live: true },
   /* Owner only: hidden from everyone else's sidebar, and the section itself
      refuses them (the server does too). */
@@ -107,6 +109,7 @@ const PREFETCH = {
   products: ["/admin/products?sort=low&limit=50"],
   settings: ["/admin/settings"],
   staff: ["/admin/staff"],
+  review: ["/admin/review/me"],
 };
 const warm = (key) => { for (const path of PREFETCH[key] || []) api(path).catch(() => {}); };
 
@@ -396,6 +399,8 @@ export default function AdminApp({ section: initial = "dashboard", onSection, on
   const me = useAdminMe();
   const who = { name: me?.name || "Staff", email: me?.email || "" };
   const isOwner = me?.role === "owner";
+  /* Product review shows only when its module is installed and this person may use it. */
+  const reviewMe = useReviewMe();
   /* The drop pinned the clock to a made-up date. Start at null and fill it in
      after mount, so the server and the browser render the same thing and the
      date shown is today's. */
@@ -505,6 +510,7 @@ export default function AdminApp({ section: initial = "dashboard", onSection, on
   else if (section === "staff") body = isOwner
     ? <StaffSection flash={flash} />
     : <Empty icon="users" title="Only the Owner can manage staff" text="Ask the shop's Owner to change your role." />;
+  else if (section === "review") body = <ReviewSection flash={flash} />;
   else body = <SettingsSection flash={flash} />;
 
   const groups = [...new Set(SECTIONS.map((s) => s.group))];
@@ -520,7 +526,7 @@ export default function AdminApp({ section: initial = "dashboard", onSection, on
           {groups.map((g) => (
             <div key={g} className="ad-nav-group">
               <p>{g}</p>
-              {SECTIONS.filter((s) => s.group === g && (!s.owner || isOwner)).map((s) => (
+              {SECTIONS.filter((s) => s.group === g && (!s.owner || isOwner) && (!s.review || reviewMe)).map((s) => (
                 <button key={s.key} className={section === s.key ? "ad-cur" : ""} onClick={() => go(s.key)} onPointerEnter={() => warm(s.key)} title={s.label} aria-current={section === s.key ? "page" : undefined}>
                   <Icon n={s.icon} size={19} />
                   <span>{s.label}</span>

@@ -438,3 +438,35 @@ class Mart369ProductReviewApi(http.Controller):
                 Config.mart369_admin_save('review', self._body())
             return self._json({'ok': True, 'settings': Config.mart369_admin_settings().get('review', {})})
         return self._run(go)
+
+    # ------------------------------------------------------------ who am I / staff tick
+
+    @http.route('/369mart/admin/review/me', **_GET)
+    def me(self, **kwargs):
+        """What the console needs to draw the review menu for this person."""
+        def go():
+            user = request.env.user
+            config = request.env['mart369.config'].sudo()._get()
+            return self._json({'ok': True, 'installed': True, 'name': user.name, 'userId': user.id,
+                               'reviewer': user.has_group(REVIEWER_GROUP),
+                               'manager': self._is_manager(),
+                               'owner': user.has_group(OWNER_GROUP),
+                               'required': bool(config.review_required),
+                               'idleMinutes': config.review_idle_minutes or 5})
+        return self._run(go)
+
+    @http.route('/369mart/admin/review/staff', **_GET)
+    def staff(self, **kwargs):
+        """Who has the Reviewer tick (for the Staff page)."""
+        def go():
+            group = request.env.ref(REVIEWER_GROUP)
+            users = request.env['res.users'].sudo().search([('share', '=', False)])
+            return self._json({'ok': True, 'reviewers': [u.id for u in users if group in u.all_group_ids]})
+        return self._run(go)
+
+    @http.route('/369mart/admin/review/staff/<int:uid>', **_POST)
+    def staff_set(self, uid, **kwargs):
+        def go():
+            row = request.env['res.users'].mart369_staff_set_reviewer(uid, bool(self._body().get('on')))
+            return self._json({'ok': True, 'row': row})
+        return self._run(go)

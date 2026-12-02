@@ -35,6 +35,7 @@ module keeps the data, the rules and the notes, behind /369mart/admin/review.
     'data': [
         'security/review_security.xml',
         'security/ir.model.access.csv',
+        'views/review_desk_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

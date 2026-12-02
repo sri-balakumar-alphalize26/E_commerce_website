@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { useResource } from "@/lib/useFetch";
 import { Drawer, Empty, Icon, Search } from "./AdminUI";
 import { since } from "./format";
+import { useReviewMe } from "./review/AdminReview";
 
 const ROLES = [["user", "User"], ["packer", "Packer"], ["manager", "Manager"], ["owner", "Owner"]];
 const TONE = { user: "grey", packer: "orange", manager: "blue", owner: "violet" };
@@ -34,6 +35,24 @@ export function StaffSection({ flash }) {
   const rows = data?.rows || [];
   const counts = data?.counts || {};
   const help = data?.help || {};
+  /* Product review: the Reviewer tick, only when that module is installed. */
+  const reviewMe = useReviewMe();
+  const [reviewers, setReviewers] = useState(null);
+  useEffect(() => {
+    if (!reviewMe) return;
+    api("/admin/review/staff").then((d) => setReviewers(new Set(d.reviewers || []))).catch(() => setReviewers(null));
+  }, [reviewMe]);
+  const showReviewer = !!reviewMe && !!reviewers;
+  const toggleReviewer = async (r) => {
+    const on = !reviewers.has(r.id);
+    try {
+      await api(`/admin/review/staff/${r.id}`, { method: "POST", body: { on } });
+      setReviewers((s) => { const n = new Set(s); if (on) n.add(r.id); else n.delete(r.id); return n; });
+      flash?.(on ? `${r.name} can now check new products.` : `${r.name} no longer checks new products.`);
+    } catch (e) {
+      flash?.(e.message || "That did not save.", "bad");
+    }
+  };
 
   return (
     <div className="ad-stack">
@@ -57,13 +76,17 @@ export function StaffSection({ flash }) {
           {loading && !rows.length && !error && <Empty icon="users" title="Loading…" text="Fetching staff." />}
           {!!rows.length && (
             <table className="ad-table">
-              <thead><tr><th>Name</th><th>Role</th><th>Also</th><th>Shops</th><th>Last sign-in</th><th /></tr></thead>
+              <thead><tr><th>Name</th><th>Role</th><th>Also</th>{showReviewer && <th>Reviewer</th>}<th>Shops</th><th>Last sign-in</th><th /></tr></thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={r.id} style={{ "--i": i % 12 }} onClick={(e) => { if (!e.target.closest("button")) setEdit({ ...r, companies: r.companies.map((c) => c.id) }); }}>
                     <td><b>{r.name}{r.me ? " (you)" : ""}</b><br /><small>{r.email}</small></td>
                     <td><span className={"ad-pill ad-t-" + (TONE[r.role] || "grey")}><i />{label(r.role)}</span></td>
                     <td><small>{[r.accountant && "Accountant", r.rider && "Rider"].filter(Boolean).join(", ") || "—"}</small></td>
+                    {showReviewer && <td>{r.role === "manager" || r.role === "owner"
+                      ? <small>Reviewer (included)</small>
+                      : <button type="button" className={"ad-btn" + (reviewers.has(r.id) ? " ad-primary" : "")} onClick={() => toggleReviewer(r)}
+                        aria-pressed={reviewers.has(r.id)} aria-label={`Reviewer tick for ${r.name}`}>{reviewers.has(r.id) ? "✓ Reviewer" : "Make reviewer"}</button>}</td>}
                     <td><small>{r.companies.map((c) => c.name).join(", ")}</small></td>
                     <td><small>{r.lastSeen ? since(r.lastSeen) : "Not signed in yet"}</small></td>
                     <td className="ad-row-act"><button className="ad-icon-btn" onClick={() => setEdit({ ...r, companies: r.companies.map((c) => c.id) })} aria-label={`Change ${r.name}`}><Icon n="right" size={16} /></button></td>

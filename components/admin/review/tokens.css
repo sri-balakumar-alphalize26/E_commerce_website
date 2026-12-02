@@ -1,0 +1,22 @@
+/* Product review screens: the "Fresh green" look chosen on 2 Dec 2026.
+   Every review screen sits inside .rv so nothing leaks into the rest of the console. */
+.rv {
+  --rv-bar: #0f3d2b; --rv-acc: #14824f; --rv-acc-soft: #ddf3e6; --rv-page: #f2f7f3;
+  --rv-stage: #e6efe9; --rv-panel: #fff; --rv-soft: #f2f7f3; --rv-line: #d5e3da;
+  --rv-fg: #10261a; --rv-mut: #557063; --rv-ok: #14824f; --rv-warn: #c98a00; --rv-bad: #c9423a;
+  --rv-r: 14px;
+  --rv-f: "Inter", system-ui, sans-serif; --rv-fd: "Space Grotesk", "Inter", system-ui, sans-serif;
+  color: var(--rv-fg); font-family: var(--rv-f);
+}
+.rv .rv-chip { display: inline-block; font: 600 11.5px var(--rv-f); padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.rv .s-pending { background: #eceff0; color: #4d5b55 } .rv .s-doubt { background: #fbefd2; color: #8a5f00 }
+.rv .s-rejected { background: #f8dcd9; color: #a1322b } .rv .s-live { background: var(--rv-acc-soft); color: var(--rv-acc) }
+.rv .s-not_ready { background: #ffe8d6; color: #a4501a } .rv .s-draft { background: #e9eef9; color: #3a5590 }
+.rv .rv-btn { border: 0; border-radius: var(--rv-r); padding: 10px 14px; font: 700 13px var(--rv-f); cursor: pointer; transition: transform .2s, background .25s, opacity .25s; }
+.rv .rv-btn:active { transform: scale(.96) }
+.rv .rv-main { background: var(--rv-acc); color: #fff } .rv .rv-warn { background: #fbefd2; color: #8a5f00 }
+.rv .rv-bad { background: #f8dcd9; color: #a1322b } .rv .rv-line { background: var(--rv-panel); border: 1px solid var(--rv-line); color: var(--rv-fg) }
+.rv .rv-card { background: var(--rv-panel); border: 1px solid var(--rv-line); border-radius: var(--rv-r); padding: 14px; }
+@keyframes rvIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.rv .rv-in { animation: rvIn .3s ease-out }
+@media (prefers-reduced-motion: reduce) { .rv * { animation: none !important; transition: none !important } }

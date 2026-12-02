@@ -1,0 +1,682 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- ============================================================ controls -->
+
+    <t t-name="mart369_product_review.Drop">
+        <div class="rv-dd" t-ref="root">
+            <button type="button" class="rv-dd-btn" aria-haspopup="listbox"
+                    t-att-aria-expanded="state.open ? 'true' : 'false'" t-att-aria-label="props.label"
+                    t-on-click="() => state.open = !state.open">
+                <small t-if="props.label" t-esc="props.label"/><b t-esc="current"/><span class="rv-dd-car">▾</span>
+            </button>
+            <div t-if="state.open" class="rv-dd-pop" role="listbox">
+                <button t-foreach="props.options" t-as="o" t-key="o[0]" type="button" role="option"
+                        t-attf-class="rv-dd-o {{ isOn(o[0]) ? 'on' : '' }}" t-on-click="() => this.pick(o[0])">
+                    <t t-esc="o[1]"/><span t-if="isOn(o[0])">✓</span>
+                </button>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="mart369_product_review.Seg">
+        <div class="rv-seg" role="group">
+            <button t-foreach="props.options" t-as="o" t-key="o[0]" type="button"
+                    t-att-class="isOn(o[0]) ? 'on' : ''" t-on-click="() => props.onChange(o[0])" t-esc="o[1]"/>
+        </div>
+    </t>
+
+    <t t-name="mart369_product_review.Modal">
+        <div class="rv-layer" t-on-mousedown="outside">
+            <div t-attf-class="rv-card rv-modal {{ props.wide ? 'wide' : '' }}" role="dialog" aria-modal="true" t-att-aria-label="props.title">
+                <h3 t-if="props.title" t-esc="props.title"/>
+                <t t-slot="default"/>
+                <div t-if="props.slots and props.slots.foot" class="rv-modal-foot"><t t-slot="foot"/></div>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="mart369_product_review.Picker">
+        <div t-attf-class="rr-dd {{ state.open ? 'open' : '' }} {{ props.err ? 'err' : '' }}">
+            <button type="button" t-ref="btn" class="rr-ddb" aria-haspopup="listbox"
+                    t-att-aria-expanded="state.open ? 'true' : 'false'" t-on-click="toggle">
+                <span t-esc="current"/><i>▾</i>
+            </button>
+            <div t-if="state.open and state.pos" t-ref="pop" class="rr-ddp" t-att-style="popStyle" t-on-keydown="onKey">
+                <input t-if="props.options.length > 6" autofocus="autofocus" placeholder="Type to find…" aria-label="Find"
+                       t-att-value="state.q" t-on-input="onFind"/>
+                <div class="rr-ddl" role="listbox" t-attf-style="max-height: {{ state.pos.h }}px">
+                    <button t-foreach="list" t-as="o" t-key="o.id" type="button" role="option"
+                            t-attf-class="rr-ddo {{ o.id === props.value ? 'sel' : '' }} {{ o_index === state.hi ? 'hi' : '' }}"
+                            t-on-mouseenter="() => state.hi = o_index" t-on-click="() => this.pick(o)" t-esc="o.name"/>
+                    <div t-if="!list.length" class="rr-none">Nothing matches</div>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="mart369_product_review.Note">
+        <div class="rv-card rv-empty">
+            <t t-if="props.loading"><span class="rv-spin"/>Loading…</t>
+            <t t-else="">
+                <b t-esc="props.title"/>
+                <span t-if="props.text" t-esc="props.text"/>
+                <button t-if="props.onRetry" type="button" class="rv-btn rv-line" t-on-click="() => props.onRetry()">Try again</button>
+            </t>
+        </div>
+    </t>
+
+    <!-- ============================================================ the desk -->
+
+    <t t-name="mart369_product_review.ReviewDesk">
+        <Layout display="{ controlPanel: false }" className="'o_mart369_desk h-100'">
+            <div t-attf-class="o_rv rv-page {{ state.tab === 'room' ? 'in-room' : '' }}">
+                <Note t-if="state.me === null" loading="true"/>
+                <Note t-elif="state.me === false" title="'Product review is not open for you'"
+                      text="&quot;Ask the shop's Owner to give you the Reviewer tick.&quot;"/>
+                <t t-else="">
+                    <header class="rv-top">
+                        <span class="rv-logo" t-esc="state.me.manager ? 'Review Admin' : '369 Mart · Review'"/>
+                        <nav class="rv-subnav" aria-label="Product review">
+                            <button t-foreach="tabs" t-as="t" t-key="t[0]" type="button"
+                                    t-att-class="state.tab === t[0] ? 'on' : ''" t-on-click="() => this.goTo(t[0])" t-esc="t[1]"/>
+                        </nav>
+                        <span class="rv-me">
+                            <span class="rv-av" t-esc="(state.me.name or '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()"/>
+                            <span class="rv-me-name" t-esc="state.me.name"/>
+                        </span>
+                        <div class="rv-bellbox" t-ref="bellbox">
+                            <button t-ref="bell" type="button"
+                                    t-attf-class="rv-bell {{ unread ? 'alert' : '' }} {{ state.shake ? 'shake' : '' }}"
+                                    t-att-aria-label="'Notices, ' + unread + ' new'"
+                                    t-on-click="() => state.bellOpen = !state.bellOpen">
+                                🔔<span t-if="unread > 0" class="rv-bell-n" t-esc="unread > 99 ? '99+' : unread"/>
+                            </button>
+                            <div t-if="state.bellOpen" class="rv-card rv-bellpop rv-in">
+                                <div class="rv-bellhead"><b>Notices</b>
+                                    <button t-if="unread > 0" type="button" class="rv-link" t-on-click="markRead">Mark all read</button>
+                                </div>
+                                <button t-foreach="state.saved" t-as="s" t-key="'s' + s_index" type="button" class="rv-note unread"
+                                        t-on-click="() => this.openSaved(s_index)">
+                                    <span t-esc="s.icon"/><span><b t-esc="s.title"/><small><t t-esc="s.sub"/> · saved for later</small></span>
+                                </button>
+                                <button t-foreach="rows" t-as="r" t-key="r.id" type="button"
+                                        t-attf-class="rv-note {{ r.read ? '' : 'unread' }}" t-on-click="() => this.openNotice(r)">
+                                    <span t-esc="r.icon or '📦'"/><span><b t-esc="r.text"/><small t-esc="ago(r.at)"/></span>
+                                </button>
+                                <div t-if="!rows.length and !state.saved.length" class="rv-hint">Nothing new. We'll tell you here when something comes in.</div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div class="rv-pg" t-key="state.tab">
+                        <Dashboard t-if="state.tab === 'dashboard'" me="state.me" go="(k) => this.setTab(k)" openRoom="(a) => this.openRoom(a)"/>
+                        <Items t-if="state.tab === 'products'" openRoom="(a) => this.openRoom(a)"/>
+                        <Room t-if="state.tab === 'room'" t-key="state.roomKey" me="state.me"
+                              startId="state.room.startId" startMode="state.room.startMode" noteId="state.room.noteId"
+                              onBack="() => this.setTab('products')"/>
+                        <Doubts t-if="state.tab === 'doubts'" me="state.me" openRoom="(a) => this.openRoom(a)"/>
+                        <Published t-if="state.tab === 'published'" me="state.me" openRoom="(a) => this.openRoom(a)"/>
+                        <Report t-if="state.tab === 'report' and state.me.manager"/>
+                        <Settings t-if="state.tab === 'settings' and state.me.owner"/>
+                    </div>
+
+                    <Welcome t-if="state.welcome" me="state.me" idle="state.welcome === 'idle'" idleMin="idleMin"
+                             flying="state.flying" bellEl="() => this.bellRef.el"
+                             onGo="(k) => this.onWelcomeGo(k)" onLater="(items) => this.onWelcomeLater(items)"/>
+
+                    <div class="rv-pops" aria-live="polite">
+                        <button t-foreach="state.pops" t-as="p" t-key="p.key" type="button" class="rv-card rv-pop"
+                                t-on-click="() => this.openPop(p)">
+                            <span t-esc="p.icon or '📦'"/><span><b t-esc="p.text"/><small>just now</small></span>
+                        </button>
+                    </div>
+                </t>
+            </div>
+        </Layout>
+    </t>
+
+    <!-- ============================================================ welcome -->
+
+    <t t-name="mart369_product_review.Welcome">
+        <div t-attf-class="rv-layer {{ props.flying ? 'fading' : '' }}">
+            <div t-ref="card" class="rv-card rv-modal rv-welcome" t-att-style="state.fly" role="dialog" aria-modal="true" aria-label="Welcome back">
+                <div class="rv-wh"><Avatar name="props.me.name or '?'" size="40"/><div>
+                    <div class="rv-wt">Welcome back<t t-esc="firstName"/></div>
+                    <div class="rv-hint">
+                        <t t-if="props.idle">You've been away <t t-esc="props.idleMin"/> min. Here's what's waiting now</t>
+                        <t t-else="">Here's what needs you right now</t>
+                    </div>
+                </div></div>
+                <div class="rv-wl-list">
+                    <button t-foreach="items" t-as="i" t-key="i.title" type="button" class="rv-wl"
+                            t-attf-style="animation-delay: {{ 0.1 + i_index * 0.08 }}s" t-on-click="() => props.onGo(i.go)">
+                        <span class="rv-wl-ic" t-esc="i.icon"/><span><b t-esc="i.title"/><small t-esc="i.sub"/></span><span class="rv-wl-go">›</span>
+                    </button>
+                </div>
+                <div class="rv-row">
+                    <button type="button" class="rv-btn rv-line" style="flex: 1" t-on-click="later">Later</button>
+                    <button type="button" class="rv-btn rv-main rv-attn" style="flex: 2" t-on-click="() => props.onGo('room')">Start reviewing →</button>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <!-- ============================================================ dashboard -->
+
+    <t t-name="mart369_product_review.Tile">
+        <div class="rv-card rv-tile">
+            <div class="rv-tn" t-att-style="tone ? 'color: ' + tone : ''" t-esc="n"/>
+            <div class="rv-tl" t-esc="l"/>
+            <div t-if="td" class="rv-td" t-esc="td"/>
+        </div>
+    </t>
+
+    <t t-name="mart369_product_review.Dashboard">
+        <Note t-if="read.error and !read.data" title="'We could not reach the shop'" text="read.error.message" onRetry="read.reload"/>
+        <Note t-elif="!read.data" loading="true"/>
+        <div t-else="" class="rv-stack">
+            <Seg t-if="props.me.manager" value="state.view" onChange="(v) => state.view = v" options="[['team', 'Team today'], ['mine', 'My day']]"/>
+            <t t-if="state.view === 'mine'">
+                <div class="rv-card rv-goal">
+                    <div class="rv-goal-h"><b>Today's goal: <t t-esc="plural(goal, 'product')"/></b><span><t t-esc="d.checked"/> done · <t t-esc="pct"/>%</span></div>
+                    <div class="rv-bar"><i t-attf-style="width: {{ pct }}%"/></div>
+                    <div class="rv-hint">Everything to check today (<t t-esc="d.doneToday + d.waiting"/>) shared equally between <t t-esc="plural(d.reviewers || 1, 'reviewer')"/>.</div>
+                </div>
+                <div class="rv-tiles">
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="d.checked"/><t t-set="l" t-value="'Checked by you today'"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="d.putInShop"/><t t-set="l" t-value="'Put in shop'"/><t t-set="tone" t-value="'var(--rv-ok)'"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="d.asked"/><t t-set="l" t-value="'Questions asked'"/><t t-set="tone" t-value="'var(--rv-warn)'"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="d.sentBack"/><t t-set="l" t-value="'Sent back'"/><t t-set="tone" t-value="'var(--rv-bad)'"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="d.priceChanges"/><t t-set="l" t-value="'Info you fixed'"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="d.photoBad"/><t t-set="l" t-value="'Photos taken out'"/></t>
+                </div>
+                <div class="rv-row"><button type="button" class="rv-btn rv-main rv-attn" t-on-click="() => props.openRoom({})">Start reviewing → <t t-esc="d.waiting"/> waiting</button></div>
+            </t>
+            <t t-else="">
+                <div class="rv-tiles">
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="d.waiting"/><t t-set="l" t-value="'To check'"/>
+                        <t t-set="td" t-value="d.waiting ? 'Waiting for a reviewer' : 'All clear'"/><t t-set="tone" t-value="read.data.waiting ? 'var(--rv-warn)' : ''"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="read.data.doneToday"/><t t-set="l" t-value="'Checked today'"/><t t-set="td" t-value="''"/><t t-set="tone" t-value="''"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="read.data.openQuestions"/><t t-set="l" t-value="'Questions open'"/><t t-set="td" t-value="''"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="read.data.notReady"/><t t-set="l" t-value="'Missing info'"/><t t-set="td" t-value="''"/></t>
+                    <t t-call="mart369_product_review.Tile"><t t-set="n" t-value="goal"/><t t-set="l" t-value="'Goal each'"/>
+                        <t t-set="td" t-value="(read.data.doneToday + read.data.waiting) + ' ÷ ' + plural(read.data.reviewers || 1, 'reviewer')"/></t>
+                </div>
+                <div class="rv-card">
+                    <h3 class="rv-h3">Each reviewer <button t-if="props.me.manager" type="button" class="rv-link" t-on-click="() => props.go('report')">Full report →</button></h3>
+                    <div t-if="(read.data.team || []).length" class="rv-tablewrap"><table class="rv-table">
+                        <thead><tr><th>Reviewer</th><th class="num">Goal</th><th class="num">Checked</th><th class="num">In shop</th><th class="num">Asked</th><th class="num">Sent back</th><th>Started</th><th>Last</th></tr></thead>
+                        <tbody><tr t-foreach="read.data.team" t-as="t" t-key="t.userId" t-att-style="delay(t_index)">
+                            <td><span class="rv-pr"><Avatar name="t.name or '?'" size="26"/><t t-esc="t.name"/></span>
+                                <div class="rv-bar sm"><i t-att-style="barFor(t)"/></div></td>
+                            <td class="num" t-esc="goal"/><td class="num" t-esc="t.checked"/><td class="num" t-esc="t.putInShop"/>
+                            <td class="num" t-esc="t.asked"/><td class="num" t-esc="t.sentBack"/>
+                            <td t-esc="t.first ? at(t.first) : '—'"/><td t-esc="t.last ? ago(t.last) : 'Not started'"/>
+                        </tr></tbody>
+                    </table></div>
+                    <div t-else="" class="rv-hint">No reviewers yet. The Owner gives the Reviewer tick under Staff &amp; roles.</div>
+                </div>
+            </t>
+        </div>
+    </t>
+
+    <!-- ============================================================ items -->
+
+    <t t-name="mart369_product_review.Thumb">
+        <span class="rv-th" t-att-style="src ? 'background-image: url(' + src + ')' : ''"/>
+    </t>
+
+    <t t-name="mart369_product_review.Items">
+        <div class="rv-stack">
+            <div class="rv-filters">
+                <button t-foreach="STATE_FILTERS" t-as="f" t-key="f[0]" type="button"
+                        t-attf-class="rv-fbtn {{ state.st === f[0] ? 'on' : '' }}" t-on-click="() => this.setSt(f[0])">
+                    <t t-esc="f[1]"/><span class="rv-fcount" t-esc="countOf(f[0])"/>
+                </button>
+            </div>
+            <div class="rv-toolbar">
+                <Seg value="state.hours" onChange="(v) => this.setHours(v)" options="TIME_FILTERS"/>
+                <Search value="state.term" onChange="(v) => this.setTerm(v)" placeholder="'Product or uploader'" label="'Search products'"/>
+            </div>
+            <div class="rv-found">
+                <t t-if="read.data"><t t-esc="plural(found, 'product')"/> found</t>
+                <t t-if="read.loading and read.data"> · updating…</t>
+            </div>
+            <Note t-if="read.error and !read.data" title="'We could not reach the shop'" text="read.error.message" onRetry="read.reload"/>
+            <Note t-elif="!read.data" loading="true"/>
+            <Note t-elif="!rows.length" title="'Nothing here'" text="emptyText"/>
+            <div t-else="" class="rv-card rv-tablewrap"><table class="rv-table click">
+                <thead><tr><th>Product</th><th class="num">Price</th><th>Photos</th><th>Uploaded by</th><th>Sent</th><th>Status</th><th/></tr></thead>
+                <tbody><tr t-foreach="rows" t-as="r" t-key="r.id" t-att-style="delay(r_index)" t-on-click="() => props.openRoom({ startId: r.id })">
+                    <td><span class="rv-pr"><t t-call="mart369_product_review.Thumb"><t t-set="src" t-value="r.thumb"/></t><span><b t-esc="r.name"/>
+                        <small t-if="r.newPhoto" class="rv-tag">New photo</small>
+                        <small t-if="r.missing and r.missing.length" class="rv-miss" t-esc="r.missing.join(' · ')"/></span></span></td>
+                    <td class="num" t-esc="rupees(r.price)"/><td t-esc="r.photos"/>
+                    <td><span class="rv-pr"><Avatar name="r.uploader or '?'" size="26"/><t t-esc="r.uploader"/></span></td>
+                    <td t-esc="ago(r.sentAt)"/><td><span t-attf-class="rv-chip s-{{ r.state }}" t-esc="STATE_LABEL[r.state] or r.state"/></td>
+                    <td class="rv-go">›</td>
+                </tr></tbody>
+            </table></div>
+        </div>
+    </t>
+
+    <!-- ============================================================ doubts -->
+
+    <t t-name="mart369_product_review.DoubtItem">
+        <div t-attf-class="rv-dq {{ n.status === 'cleared' ? 'done' : '' }}">
+            <div class="rv-pr"><t t-call="mart369_product_review.Thumb"><t t-set="src" t-value="n.productId ? '/web/image/product.template/' + n.productId + '/image_128' : ''"/></t>
+                <div class="rv-grow"><b t-esc="n.product"/><small>to <t t-esc="n.uploader"/> · <t t-esc="ago(n.at)"/></small></div>
+                <span t-attf-class="rv-chip {{ n.kind === 'question' ? 's-doubt' : 's-rejected' }}" t-esc="n.kind === 'question' ? '❓ Question' : '↩ Sent back'"/></div>
+            <div t-if="n.reasons and n.reasons.length" class="rv-chips"><span t-foreach="n.reasons" t-as="r" t-key="r" class="rv-chip s-pending" t-esc="r"/></div>
+            <div t-if="n.note" class="rv-quote">“<t t-esc="n.note"/>”</div>
+            <div t-if="n.answer" class="rv-answer">💬 <b t-esc="n.answeredBy"/><t t-if="n.answeredAt"> · <t t-esc="at(n.answeredAt)"/></t>: <t t-esc="n.answer"/></div>
+            <button t-if="n.status === 'open'" type="button" class="rv-btn rv-line sm"
+                    t-on-click="() => props.openRoom({ startId: n.productId, startMode: 'answer', noteId: n.id })">💬 Answer this</button>
+            <button t-if="n.status === 'answered'" type="button" class="rv-btn rv-main sm"
+                    t-on-click="() => props.openRoom({ startId: n.productId, startMode: 'recheck', noteId: n.id })">Re-check now</button>
+            <div t-if="n.status === 'cleared'" class="rv-cleared" t-esc="clearedText(n)"/>
+        </div>
+    </t>
+
+    <t t-name="mart369_product_review.Doubts">
+        <div class="rv-stack">
+            <div class="rv-toolbar">
+                <Seg value="state.period" onChange="(v) => this.set('period', v)" options="[['day', 'Today'], ['week', 'This week'], ['all', 'All']]"/>
+                <Drop label="'Show'" value="state.kind" onChange="(v) => this.set('kind', v)"
+                      options="[['all', 'Questions and send-backs'], ['question', 'Questions only'], ['send_back', 'Send-backs only']]"/>
+            </div>
+            <Note t-if="read.error and !read.data" title="'We could not reach the shop'" text="read.error.message" onRetry="read.reload"/>
+            <Note t-elif="!read.data" loading="true"/>
+            <Note t-elif="!sections.length" title="'No questions or send-backs'" text="'When someone asks a question or sends a product back, it shows here.'"/>
+            <t t-else="">
+                <div t-foreach="sections" t-as="s" t-key="s.userId" t-attf-class="rv-card rv-sec {{ s.mine ? 'mine' : '' }}">
+                    <h3 class="rv-h3"><span class="rv-pr"><Avatar name="s.mine ? 'You' : (s.name or '?')" size="26"/>
+                        <t t-esc="s.mine ? 'My questions &amp; send-backs' : s.name + &quot;'s questions &amp; send-backs&quot;"/></span>
+                        <small><t t-esc="s.counts.open"/> open · <t t-esc="s.counts.answered"/> answered · <t t-esc="s.counts.cleared"/> cleared</small></h3>
+                    <div class="rv-cols">
+                        <div t-foreach="NOTE_COLS" t-as="c" t-key="c[0]" class="rv-col">
+                            <t t-set="colItems" t-value="of(s, c[0])"/>
+                            <div><b t-attf-style="color: {{ c[3] }}"><t t-esc="c[1]"/> · <t t-esc="colItems.length"/></b><small t-esc="c[2]"/></div>
+                            <t t-if="colItems.length">
+                                <t t-foreach="colItems" t-as="n" t-key="n.id"><t t-call="mart369_product_review.DoubtItem"/></t>
+                            </t>
+                            <small t-else="" class="rv-hint">Nothing here</small>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </t>
+
+    <!-- ============================================================ published -->
+
+    <t t-name="mart369_product_review.Published">
+        <div class="rv-stack">
+            <p class="rv-hint">Everything that went in the shop. If something is wrong, press <b>Take back</b>: it leaves the shop at once and goes back to To check, with your reason kept in its history.</p>
+            <div class="rv-toolbar">
+                <Seg value="state.hours" onChange="(v) => this.set('hours', v)" options="PUB_TIMES"/>
+                <Drop t-if="props.me.manager" label="'Put in shop by'" value="state.user" onChange="(v) => this.set('user', v)" options="people"/>
+                <Search value="state.term" onChange="(v) => state.term = v" placeholder="'Product name'" label="'Search products'"/>
+            </div>
+            <div class="rv-found"><t t-if="read.data"><t t-esc="plural(rows.length, 'product')"/> found</t></div>
+            <Note t-if="read.error and !read.data" title="'We could not reach the shop'" text="read.error.message" onRetry="read.reload"/>
+            <Note t-elif="!read.data" loading="true"/>
+            <Note t-elif="!rows.length" title="'Nothing put in shop in this time'" text="'Pick a longer time above.'"/>
+            <div t-else="" class="rv-card rv-tablewrap"><table class="rv-table">
+                <thead><tr><th>Product</th><th class="num">Price</th><th>Photos</th><th>Put in shop by</th><th>When</th><th/></tr></thead>
+                <tbody><tr t-foreach="rows" t-as="r" t-key="r.id" t-att-style="delay(r_index)">
+                    <td><button type="button" class="rv-pr rv-plain" t-on-click="() => props.openRoom({ startId: r.id })">
+                        <t t-call="mart369_product_review.Thumb"><t t-set="src" t-value="r.thumb"/></t><b t-esc="r.name"/></button></td>
+                    <td class="num" t-esc="rupees(r.price)"/><td t-esc="r.photos"/>
+                    <td><span class="rv-pr"><Avatar name="r.publishedBy or '?'" size="26"/><t t-esc="r.publishedBy"/></span></td>
+                    <td t-esc="ago(r.publishedAt)"/>
+                    <td><button type="button" class="rv-btn rv-bad sm" t-on-click="() => this.openTake(r)">Take back</button></td>
+                </tr></tbody>
+            </table></div>
+
+            <Modal t-if="state.take" title="'Take back &quot;' + state.take.name + '&quot;?'" onClose="() => this.closeTake()">
+                <p class="rv-hint">It leaves the shop now and goes back to To check. Customers can't buy it until it is put in the shop again.</p>
+                <label class="rv-lbl">Why? <span>(needed)</span>
+                    <textarea class="rv-ta" rows="3" autofocus="autofocus" placeholder="e.g. Wrong price" t-att-value="state.reason"
+                              t-on-input="onReason"/>
+                </label>
+                <div t-if="state.err" class="rv-err" t-esc="state.err"/>
+                <t t-set-slot="foot">
+                    <button type="button" class="rv-btn rv-line" t-on-click="() => this.closeTake()">Cancel</button>
+                    <button type="button" class="rv-btn rv-bad" t-att-disabled="state.busy" t-on-click="() => this.takeBack()"
+                            t-esc="state.busy ? 'Taking back…' : 'Take back'"/>
+                </t>
+            </Modal>
+        </div>
+    </t>
+
+    <!-- ============================================================ report -->
+
+    <t t-name="mart369_product_review.Report">
+        <div class="rv-stack">
+            <div class="rv-toolbar">
+                <div class="rv-seg">
+                    <button t-foreach="quick" t-as="qk" t-key="qk[0]" type="button"
+                            t-att-class="state.from === qk[1] and state.to === today ? 'on' : ''"
+                            t-on-click="() => this.set({ from: qk[1], to: today })" t-esc="qk[0]"/>
+                </div>
+                <label class="rv-date"><small>From</small><input type="date" t-att-value="state.from" t-att-max="state.to"
+                       t-on-change="(ev) => this.set({ from: ev.target.value })"/></label>
+                <label class="rv-date"><small>To</small><input type="date" t-att-value="state.to" t-att-min="state.from" t-att-max="today"
+                       t-on-change="(ev) => this.set({ to: ev.target.value })"/></label>
+                <Drop label="'Reviewer'" value="state.user" onChange="(v) => this.set({ user: v })" options="peopleOptions"/>
+            </div>
+            <Note t-if="read.error and !read.data" title="'We could not reach the shop'" text="read.error.message" onRetry="read.reload"/>
+            <Note t-elif="!read.data" loading="true"/>
+            <t t-else="">
+                <div class="rv-card rv-tablewrap"><table class="rv-table">
+                    <thead><tr><th>Reviewer</th><th class="num">Checked</th><th class="num">Put in shop</th><th class="num">Asked</th><th class="num">Sent back</th><th class="num">Info fixed</th><th class="num">Photos out</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="people" t-as="p" t-key="p.userId"><td><span class="rv-pr"><Avatar name="p.name or '?'" size="26"/><t t-esc="p.name"/></span></td>
+                            <td class="num"><b t-esc="p.checked"/></td><td class="num" t-esc="p.putInShop"/><td class="num" t-esc="p.asked"/>
+                            <td class="num" t-esc="p.sentBack"/><td class="num" t-esc="p.priceChanges"/><td class="num" t-esc="p.photoBad"/></tr>
+                        <tr t-if="!people.length"><td colspan="7" class="rv-hint">Nothing was checked in these days.</td></tr>
+                    </tbody>
+                </table></div>
+                <div class="rv-found"><t t-esc="plural(read.data.found || 0, 'step')"/> in these days<t t-if="read.data.found > 500"> · showing the newest 500</t></div>
+                <div t-if="read.data.rows and read.data.rows.length" class="rv-card rv-log">
+                    <div t-foreach="read.data.rows" t-as="l" t-key="l.id" class="rv-logrow">
+                        <span class="rv-logt"><t t-esc="dateShort(l.at)"/> <t t-esc="at(l.at)"/></span>
+                        <b t-esc="l.who"/><span t-esc="l.label"/>
+                        <span class="rv-grow"><t t-esc="l.product"/><t t-if="l.detail"> · <t t-esc="l.detail"/></t></span>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </t>
+
+    <!-- ============================================================ settings -->
+
+    <t t-name="mart369_product_review.Settings">
+        <Note t-if="state.error and !state.s" title="'We could not reach the shop'" text="state.error.message" onRetry="() => this.load()"/>
+        <Note t-elif="!state.s" loading="true"/>
+        <div t-else="" class="rv-stack rv-narrow">
+            <div class="rv-card rv-swrow big">
+                <span class="rv-swic">🛡</span>
+                <span class="rv-grow"><b>New products need a reviewer</b>
+                    <small>On: a new product goes in the shop only after a reviewer presses Put in shop. Off: new products go in the shop at once, as before.</small></span>
+                <Switch on="!!state.s.required" label="'New products need a reviewer'" onChange="() => this.askRequired()"/>
+            </div>
+            <div t-attf-class="rv-card {{ state.s.required ? '' : 'rv-dim' }}">
+                <h3 class="rv-h3">Before a product reaches a reviewer</h3>
+                <p class="rv-hint">A product that fails a check that is on stays with the uploader as Missing info, so reviewers only see products that are complete.</p>
+                <div t-foreach="SWITCHES" t-as="w" t-key="w[0]" class="rv-swrow">
+                    <span class="rv-swic" t-esc="w[3]"/>
+                    <span class="rv-grow"><b t-esc="w[1]"/><small t-esc="w[2]"/></span>
+                    <Switch on="!!state.s[w[0]]" label="w[1]" onChange="() => this.askSwitch(w)"/>
+                </div>
+            </div>
+            <div class="rv-card rv-hint">Welcome card comes back after <b><t t-esc="state.s.idleMinutes || 5"/> min</b> away · most photos per product: <b t-esc="state.s.maxPhotos || 5"/>.</div>
+            <Modal t-if="state.ask" title="state.ask.title" onClose="() => this.closeAsk()">
+                <p class="rv-hint" t-esc="state.ask.text"/>
+                <t t-set-slot="foot">
+                    <button type="button" class="rv-btn rv-line" t-att-disabled="state.busy" t-on-click="() => this.closeAsk()">Cancel</button>
+                    <button type="button" class="rv-btn rv-main" t-att-disabled="state.busy" t-on-click="() => this.save()"
+                            t-esc="state.busy ? 'Saving…' : state.ask.label"/>
+                </t>
+            </Modal>
+        </div>
+    </t>
+
+    <!-- ============================================================ review room -->
+
+    <t t-name="mart369_product_review.Room">
+        <t t-set="s" t-value="stats"/>
+        <div class="o_rv rr">
+            <div class="rr-bar">
+                <button type="button" class="rv-btn rv-line" style="padding: 7px 10px" t-on-click="() => props.onBack()">← Items</button>
+                <div class="rr-nav">
+                    <button type="button" t-on-click="() => this.go(-1)" t-att-disabled="pos &lt;= 0" aria-label="Previous item">‹ Back</button>
+                    <span t-esc="navText"/>
+                    <button type="button" t-on-click="() => this.go(1)" t-att-disabled="pos &lt; 0 or pos >= state.rows.length - 1" aria-label="Next item">Next ›</button>
+                </div>
+                <span class="rr-mut"><t t-if="props.me.name">Checking as <t t-esc="props.me.name"/></t></span>
+            </div>
+            <div t-if="state.tip" class="rr-tip"><span>💡</span>
+                <span><b>3 easy steps:</b> ① say if each photo is good or bad  ② check the info  ③ tap <b>Put in shop</b>. Not sure? Tap <b>Ask a question</b>.</span>
+                <button type="button" aria-label="Hide tip" t-on-click="() => state.tip = false">×</button>
+            </div>
+
+            <div class="rr-body" t-ref="body">
+                <!-- LEFT: items to check -->
+                <aside class="rr-q">
+                    <div class="rr-qhd">Items to check <span>· <t t-esc="nWaiting"/> waiting</span></div>
+                    <input class="rr-qs" placeholder="Search…" aria-label="Search items to check" t-att-value="state.q"
+                           t-on-input="(ev) => this.setQ(ev.target.value)"/>
+                    <div class="rr-ql">
+                        <button t-foreach="state.rows" t-as="r" t-key="r.id" type="button"
+                                t-attf-class="rr-qi {{ r.id === state.curId ? 'on' : '' }}" t-on-click="() => this.open(r.id)">
+                            <img t-att-src="r.thumb" alt="" loading="lazy"/>
+                            <div><b t-att-title="r.name" t-esc="r.name"/>
+                                <span t-attf-class="rv-chip s-{{ chipOf(r) }}" t-esc="STATE_LABEL[chipOf(r)] or chipOf(r)"/>
+                                <small t-if="r.newPhoto">+ new photo</small></div>
+                        </button>
+                        <div t-if="!state.rows.length" class="rr-none" t-esc="state.q ? 'Nothing matches your search' : 'Nothing to check right now 🎉'"/>
+                    </div>
+                </aside>
+
+                <!-- MIDDLE: the photo -->
+                <div class="rr-mid">
+                    <t t-if="photo">
+                        <span class="rr-ptag" t-esc="photoTag"/>
+                        <div class="rr-stage">
+                            <div t-attf-class="rr-big {{ photo.status === 'bad' ? 'bad' : '' }}" t-ref="big">
+                                <img t-key="photo.url" t-att-src="photo.url" t-att-alt="photo.name or card.name or 'Photo'"
+                                     t-on-mousemove="onZoom" t-on-mouseleave="() => state.zoom = null"/>
+                                <span t-if="state.zoom" class="rr-lens" t-att-style="state.zoom.lens"/>
+                            </div>
+                        </div>
+                        <div class="rr-thumbs">
+                            <span>Photos of this item</span>
+                            <div t-foreach="photos" t-as="p" t-key="p.key" style="position: relative">
+                                <button type="button" t-attf-class="rr-th {{ p_index === state.idx ? 'on' : '' }} {{ p.status === 'bad' ? 'bad' : '' }}"
+                                        t-on-click="() => this.setIdx(p_index)" t-att-aria-label="'Photo ' + (p_index + 1)">
+                                    <img t-att-src="p.url" alt="" loading="lazy"/><span class="n" t-esc="p_index + 1"/>
+                                    <span t-if="p.locked and !p.main" class="mk" style="background: var(--rv-bar)">🔒</span>
+                                    <span t-elif="p.status === 'good'" class="mk" style="background: var(--rv-ok)">✓</span>
+                                    <span t-elif="p.status === 'bad'" class="mk" style="background: var(--rv-bad)">✕</span>
+                                    <span t-if="!p.main and !p.locked" t-attf-class="x {{ p.status === 'bad' ? 'back' : '' }}" role="button" tabindex="-1"
+                                          t-att-title="p.status === 'bad' ? 'Use this photo again' : 'Bad photo'"
+                                          t-on-click="(ev) => this.thumbX(ev, p, p_index)" t-esc="p.status === 'bad' ? '↩' : '✕'"/>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="rr-pact">
+                            <button type="button" class="rv-btn rv-main" t-att-disabled="state.busy or photo.locked or photo.status === 'good'"
+                                    t-on-click="() => this.mark('good')">👍 Good photo <kbd>A</kbd></button>
+                            <button t-if="photo.status === 'bad'" type="button" class="rv-btn rv-line" t-att-disabled="state.busy"
+                                    t-on-click="() => this.mark('back')">↩ Use this photo again <kbd>R</kbd></button>
+                            <button t-else="" type="button" class="rv-btn rv-bad solid" t-att-disabled="state.busy or photo.locked"
+                                    t-on-click="() => this.mark('bad')">👎 Bad photo <kbd>R</kbd></button>
+                            <button type="button" class="rv-btn rv-line" t-att-disabled="state.busy or photo.main or photo.status === 'bad'"
+                                    title="Make this the first photo customers see" t-on-click="() => this.mark('first')">★ Show first</button>
+                        </div>
+                    </t>
+                    <div t-else="" class="rr-stage"><div class="rr-none" t-esc="state.loadErr or (state.curId ? 'Loading…' : 'Pick an item on the left')"/></div>
+                </div>
+
+                <!-- RIGHT: details -->
+                <aside class="rr-side">
+                    <div class="rr-tabs" role="tablist">
+                        <button type="button" role="tab" t-att-class="state.tab === 'd' ? 'on' : ''" t-on-click="() => state.tab = 'd'">Details</button>
+                        <button type="button" role="tab" t-att-class="state.tab === 'h' ? 'on' : ''" t-on-click="() => state.tab = 'h'">History</button>
+                    </div>
+
+                    <div t-if="card and state.tab === 'd'" class="rr-sec">
+                        <div t-if="answering" class="rr-q-box">
+                            <b><t t-esc="note.kind === 'question' ? '❓ Question' : '↩ Sent back'"/> from <t t-esc="note.raisedBy"/></b>
+                            <div t-if="note.reasons and note.reasons.length" class="rr-pills"><span t-foreach="note.reasons" t-as="r" t-key="r" class="rv-chip s-doubt" t-esc="r"/></div>
+                            <div t-if="note.note">“<t t-esc="note.note"/>”</div>
+                            <span class="rr-mut" t-esc="when(note.at)"/>
+                        </div>
+                        <div t-if="recheck" class="rr-q-box re">
+                            <b>🔁 Re-check</b>
+                            <div><span class="rr-mut">You asked:</span> <t t-esc="recheckAsked"/></div>
+                            <div t-if="note.answer" class="rr-ans"><b><t t-esc="note.answeredBy or 'They'"/>:</b> <t t-esc="note.answer"/></div>
+                        </div>
+
+                        <div>
+                            <div class="rr-name" t-esc="card.name"/>
+                            <div class="rr-sub">
+                                <span t-attf-class="rv-chip s-{{ chipOf(card) }}" t-esc="STATE_LABEL[chipOf(card)] or chipOf(card)"/>
+                                <span t-if="newPhoto" class="rv-chip s-draft">+ new photo</span>
+                                <span class="rv-chip s-pending">Step <t t-esc="s.step"/> of 3</span>
+                            </div>
+                            <div t-if="card.uploader" class="rr-mut" style="margin-top: 4px">Added by <t t-esc="card.uploader"/><t t-if="card.sentAt"> · <t t-esc="when(card.sentAt)"/></t></div>
+                        </div>
+
+                        <div class="rr-steps" aria-label="Steps">
+                            <t t-foreach="steps" t-as="st" t-key="st.t">
+                                <div t-attf-class="rr-step {{ st.cls }}"><i t-esc="st.n"/><t t-esc="st.t"/></div>
+                                <hr t-if="!st.last"/>
+                            </t>
+                        </div>
+                        <div class="rr-do" t-esc="instruction"/>
+
+                        <section class="rr-card">
+                            <h4>① Look at photos <em t-if="s.photosDone">✓ done</em></h4>
+                            <div class="rr-bar2"><div t-att-style="s.bar"/></div>
+                            <div class="rr-mut"><t t-esc="s.kept"/> kept · <t t-esc="s.removed"/> removed · <t t-esc="s.todo"/> to check</div>
+                            <div t-if="newPhoto" class="rr-mut">🔒 Photos already in the shop stay. Only the new ones need a look.</div>
+                        </section>
+
+                        <section t-attf-class="rr-card {{ s.photosDone ? '' : 'locked' }}" t-att-inert="s.photosDone ? false : 'inert'" t-att-aria-disabled="s.photosDone ? 'false' : 'true'">
+                            <h4>② Check info <em t-if="!s.photosDone">🔒</em><em t-elif="s.infoDone">✓ done</em></h4>
+                            <div t-if="!s.photosDone" class="rr-mut">Do the step above first</div>
+                            <div t-elif="newPhoto" class="rr-mut">Only new photos changed, so the info is fine as it is.</div>
+                            <t t-else="">
+                                <div t-foreach="state.item.problems || []" t-as="pb" t-key="pb" class="rr-warn">⚠ <t t-esc="pb"/></div>
+                                <div class="rr-fr">
+                                    <label for="rr-price">Selling price</label>
+                                    <input id="rr-price" type="number" min="0" step="0.01" inputmode="decimal" t-att-class="state.errs.price ? 'err' : ''"
+                                           t-att-value="state.form.price" t-on-input="(ev) => this.set('price', ev.target.value)"/>
+                                    <div t-if="state.errs.price" class="rr-ferr" role="alert" t-esc="state.errs.price"/>
+
+                                    <label for="rr-cost">Buying price</label>
+                                    <input id="rr-cost" type="number" min="0" step="0.01" inputmode="decimal" t-att-class="state.errs.cost ? 'err' : ''"
+                                           t-att-value="state.form.cost" t-on-input="(ev) => this.set('cost', ev.target.value)"/>
+                                    <div t-if="state.errs.cost" class="rr-ferr" role="alert" t-esc="state.errs.cost"/>
+
+                                    <label>Category</label>
+                                    <Picker value="state.form.categId" options="lists.categories || []" onChange="(v) => this.set('categId', v)"
+                                            placeholder="'Pick a category'" err="state.errs.categId"/>
+                                    <div t-if="state.errs.categId" class="rr-ferr" role="alert" t-esc="state.errs.categId"/>
+
+                                    <label>Kind of item</label>
+                                    <Picker value="state.form.type" options="KINDS" onChange="(v) => this.set('type', v)" err="state.errs.type"/>
+                                    <div t-if="state.errs.type" class="rr-ferr" role="alert" t-esc="state.errs.type"/>
+
+                                    <label for="rr-ref">Shop code</label>
+                                    <input id="rr-ref" t-att-class="state.errs.ref ? 'err' : ''" t-att-value="state.form.ref"
+                                           t-on-input="(ev) => this.set('ref', ev.target.value)"/>
+                                    <div t-if="state.errs.ref" class="rr-ferr" role="alert" t-esc="state.errs.ref"/>
+
+                                    <label for="rr-barcode">Barcode</label>
+                                    <input id="rr-barcode" inputmode="numeric" t-att-class="state.errs.barcode ? 'err' : ''" t-att-value="state.form.barcode"
+                                           t-on-input="(ev) => this.set('barcode', ev.target.value)"/>
+                                    <div t-if="state.errs.barcode" class="rr-ferr" role="alert" t-esc="state.errs.barcode"/>
+
+                                    <label>Sold as</label>
+                                    <Picker value="state.form.uomId" options="lists.uoms || []" onChange="(v) => this.set('uomId', v)"
+                                            placeholder="'Pick one'" err="state.errs.uomId"/>
+                                    <div t-if="state.errs.uomId" class="rr-ferr" role="alert" t-esc="state.errs.uomId"/>
+
+                                    <label>Tax (GST)</label>
+                                    <div class="rr-taxes">
+                                        <button t-foreach="lists.taxes || []" t-as="tx" t-key="tx.id" type="button"
+                                                t-att-class="taxOn(tx.id) ? 'on' : ''" t-on-click="() => this.flipTax(tx.id)" t-esc="tx.name"/>
+                                        <span t-if="!(lists.taxes || []).length" class="rr-mut">No taxes set up</span>
+                                    </div>
+
+                                    <label>In stock</label>
+                                    <div class="rr-ro" t-esc="inStock"/>
+                                </div>
+                                <button type="button" t-attf-class="rv-btn {{ s.infoDone ? 'rv-line' : 'rv-main' }}" t-att-disabled="state.busy"
+                                        t-on-click="() => this.infoOk()"
+                                        t-esc="s.infoDone ? 'Save changes · info looks right 👍' : 'Info looks right 👍'"/>
+                            </t>
+                        </section>
+
+                        <section t-if="answering and !fixMine" class="rr-card">
+                            <h4>③ Your answer to <t t-esc="note.raisedBy"/></h4>
+                            <div class="rr-pills"><button t-foreach="QUICK_ANSWERS" t-as="a" t-key="a" type="button" t-on-click="() => state.answer = a" t-esc="a"/></div>
+                            <textarea rows="3" placeholder="Write your answer…" aria-label="Your answer" t-att-value="state.answer"
+                                      t-on-input="(ev) => state.answer = ev.target.value"/>
+                            <div class="rr-mut">Answering as <t t-esc="props.me.name or 'you'"/></div>
+                        </section>
+                    </div>
+
+                    <div t-if="card and state.tab === 'h'" class="rr-sec rr-log">
+                        <h5>Questions and send-backs</h5>
+                        <div t-foreach="state.item.notes || []" t-as="n" t-key="n.id">
+                            <span><b><t t-esc="n.kind === 'question' ? '❓' : '↩'"/> <t t-esc="n.raisedBy"/></b>
+                                <span t-attf-class="rv-chip {{ n.status === 'open' ? 's-doubt' : 's-live' }}" t-esc="n.status === 'open' ? 'Waiting' : n.status === 'answered' ? 'Answered' : 'Done'"/></span>
+                            <span t-if="n.reasons and n.reasons.length" t-esc="n.reasons.join(' · ')"/>
+                            <span t-if="n.note">“<t t-esc="n.note"/>”</span>
+                            <span t-if="n.answer" class="rr-ans"><b><t t-esc="n.answeredBy"/>:</b> <t t-esc="n.answer"/></span>
+                            <span t-if="n.clearedBy" class="rr-mut" t-esc="n.fixedItself ? 'Fixed by themselves' : 'Closed by ' + n.clearedBy"/>
+                            <time t-esc="when(n.at)"/>
+                        </div>
+                        <span t-if="!(state.item.notes || []).length" class="rr-mut">None yet</span>
+                        <h5>What happened</h5>
+                        <div t-foreach="state.item.history || []" t-as="h" t-key="h.id or h_index">
+                            <span><b t-esc="h.who"/> · <t t-esc="h.label"/></span>
+                            <span t-if="h.detail" class="rr-mut" t-esc="h.detail"/>
+                            <time t-esc="when(h.at)"/>
+                        </div>
+                        <span t-if="!(state.item.history || []).length" class="rr-mut">Nothing yet</span>
+                    </div>
+
+                    <div t-if="card" class="rr-acts">
+                        <button t-if="answering" type="button" class="rv-btn rv-main" t-att-disabled="state.busy or (!fixMine and !state.answer.trim())"
+                                t-on-click="() => this.sendAnswer()" t-esc="fixMine ? '✓ Done, it is fixed' : '💬 Send answer'"/>
+                        <button t-else="" type="button"
+                                t-attf-class="rv-btn {{ s.ready and !(s.live and !newPhoto) ? 'rv-main' : 'wait' }}"
+                                t-att-aria-disabled="s.ready ? 'false' : 'true'" t-att-disabled="state.busy or (s.live and !newPhoto)"
+                                t-on-click="() => this.putInShop()" t-esc="mainLabel"/>
+                        <button type="button" class="rv-btn rv-warn" t-att-disabled="state.busy" t-on-click="() => this.openReason('ask')">❓ Ask a question</button>
+                        <button type="button" class="rv-btn rv-bad" t-att-disabled="state.busy" t-on-click="() => this.openReason('back')">↩ Send back</button>
+                    </div>
+                </aside>
+
+                <div t-if="state.zoom" class="rr-zpane" t-att-style="state.zoom.bg"><b>Zoom ×<t t-esc="ZOOM"/></b></div>
+            </div>
+
+            <Modal t-if="state.modal and state.modal.kind === 'confirm'" title="state.modal.title" onClose="() => this.closeModal()">
+                <p class="rv-hint" t-esc="state.modal.text"/>
+                <t t-set-slot="foot">
+                    <button type="button" class="rv-btn rv-line" t-on-click="() => this.closeModal()" t-esc="state.modal.no or 'Not now'"/>
+                    <button type="button" t-attf-class="rv-btn {{ state.modal.tone or 'rv-main' }}" t-att-disabled="state.modalBusy"
+                            autofocus="autofocus" t-on-click="() => this.confirmYes()" t-esc="state.modal.yes"/>
+                </t>
+            </Modal>
+            <Modal t-if="state.modal and (state.modal.kind === 'ask' or state.modal.kind === 'back')"
+                   title="state.modal.kind === 'ask' ? '❓ Ask a question' : '↩ Send back'" onClose="() => this.closeModal()" wide="true">
+                <p class="rv-hint" t-esc="state.modal.kind === 'ask' ? 'Pick what you want to know. The item waits until they answer.' : 'Pick what is wrong. It goes back so they can fix it.'"/>
+                <div class="rr-pills">
+                    <button t-foreach="reasonList" t-as="r" t-key="r" type="button" t-att-class="state.reasons.includes(r) ? 'on' : ''"
+                            t-att-aria-pressed="state.reasons.includes(r) ? 'true' : 'false'" t-on-click="() => this.flipReason(r)" t-esc="r"/>
+                </div>
+                <textarea class="rv-ta" rows="3" placeholder="Anything else? (you can leave this empty)" aria-label="Your words"
+                          t-att-value="state.reasonNote" t-on-input="(ev) => state.reasonNote = ev.target.value"/>
+                <div class="rr-prev"><b><t t-esc="(card and card.uploader) or 'The uploader'"/> will see:</b>
+                    <t t-if="said"> <t t-esc="said"/></t>
+                    <span t-else="" class="rr-mut"> pick at least one reason or write something</span>
+                </div>
+                <t t-set-slot="foot">
+                    <button type="button" class="rv-btn rv-line" t-on-click="() => this.closeModal()">Cancel</button>
+                    <button type="button" t-attf-class="rv-btn {{ state.modal.kind === 'ask' ? 'rv-warn' : 'rv-bad' }}"
+                            t-att-disabled="!said or state.modalBusy" t-on-click="() => this.sendReason()"
+                            t-esc="state.modal.kind === 'ask' ? 'Send question' : 'Send back'"/>
+                </t>
+            </Modal>
+        </div>
+    </t>
+
+</templates>
