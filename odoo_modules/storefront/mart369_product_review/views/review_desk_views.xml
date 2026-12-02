@@ -13,7 +13,7 @@
     <!-- Its own app in the main menu, not inside 369 Mart. -->
     <menuitem id="menu_review_desk"
               name="Product Review"
-              web_icon="mart369,static/description/icon.png"
+              web_icon="mart369_product_review,static/description/icon.png"
               action="action_review_desk"
               groups="mart369_product_review.group_reviewer,website.group_website_designer"
               sequence="46"/>
