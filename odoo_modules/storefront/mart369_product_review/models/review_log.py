@@ -35,6 +35,37 @@ class Mart369ProductReviewLog(models.Model):
                               ondelete='restrict', index=True)
     action = fields.Selection(ACTIONS, required=True, index=True)
     detail = fields.Char()
+    undo_data = fields.Text(help='JSON of the old values, to put this change back.')
+    put_back = fields.Boolean(help='This change was put back.')
+
+    # Checks that count as "a product looked at".
+    CHECKED = ('put_in_shop', 'asked', 'sent_back')
+
+    def _mart369_checked(self):
+        return self.filtered(lambda l: l.action in self.CHECKED)
+
+    def _mart369_per_hour(self, user=None):
+        """[[hour, count], ...] of checks, in the person's own time, from the
+        first hour with a check to the last (gaps show breaks)."""
+        user = user or self.env.user
+        hours = {}
+        for log in self._mart369_checked():
+            h = fields.Datetime.context_timestamp(user, log.create_date).hour
+            hours[h] = hours.get(h, 0) + 1
+        if not hours:
+            return []
+        return [[h, hours.get(h, 0)] for h in range(min(hours), max(hours) + 1)]
+
+    def _mart369_avg_seconds(self):
+        """Average time between one check and the next by the same person.
+        A gap over an hour is a break, not time on a product."""
+        gaps = []
+        for user in self.user_id:
+            times = sorted(self._mart369_checked().filtered(
+                lambda l, u=user: l.user_id == u).mapped('create_date'))
+            gaps += [g for g in ((b - a).total_seconds() for a, b in zip(times, times[1:]))
+                     if 0 < g <= 3600]
+        return round(sum(gaps) / len(gaps)) if gaps else None
 
     def _mart369_row(self, me=None):
         me = me or self.env.user
@@ -48,4 +79,6 @@ class Mart369ProductReviewLog(models.Model):
             'label': dict(ACTIONS).get(self.action, self.action),
             'detail': self.detail or '',
             'at': fields.Datetime.to_string(self.create_date),
+            'canPutBack': bool(self.undo_data) and not self.put_back,
+            'putBack': bool(self.put_back),
         }

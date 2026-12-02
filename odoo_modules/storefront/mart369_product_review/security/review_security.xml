@@ -1,20 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- Reviewer: checks new products and puts them in the shop. Like the
-         other staff roles in mart369_roles/security/roles.xml it carries no
-         privilege; it is a tick on the Staff page and the user form. -->
+    <!-- Shown on the user form under Access Rights as one line:
+         Product Review: (none) / Reviewer / Administrator. -->
+    <record id="privilege_review" model="res.groups.privilege">
+        <field name="name">Product Review</field>
+        <field name="sequence">45</field>
+        <field name="category_id" ref="mart369_roles.module_category_369mart"/>
+    </record>
+
+    <!-- Reviewer: checks new products and puts them in the shop. -->
     <record id="group_reviewer" model="res.groups">
         <field name="name">Reviewer</field>
-        <field name="sequence">15</field>
-        <field name="privilege_id" eval="False"/>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="privilege_review"/>
         <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
         <field name="comment">Checks new products: says if each photo is good or bad, checks the info, puts the item in the shop, asks a question or sends it back.</field>
     </record>
 
-    <!-- A Manager (and so an Owner) can review too. -->
+    <!-- Administrator: everything a reviewer does, plus the team dashboard,
+         the report, the review settings and sending old products for checking. -->
+    <record id="group_review_admin" model="res.groups">
+        <field name="name">Administrator</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="privilege_review"/>
+        <field name="implied_ids" eval="[(4, ref('group_reviewer'))]"/>
+        <field name="comment">Everything a reviewer does, plus the team dashboard, the reviewer report, the review settings and sending old products for checking.</field>
+        <field name="user_ids" eval="[(4, ref('base.user_admin'))]"/>
+    </record>
+
+    <!-- A Manager reviews; an Owner (and the system administrator) runs it. -->
     <record id="mart369_roles.group_manager" model="res.groups">
         <field name="implied_ids" eval="[(4, ref('group_reviewer'))]"/>
+    </record>
+    <record id="mart369_roles.group_owner" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_review_admin'))]"/>
+    </record>
+    <record id="base.group_system" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_review_admin'))]"/>
     </record>
 
 </odoo>

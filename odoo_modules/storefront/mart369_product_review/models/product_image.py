@@ -35,5 +35,9 @@ class ProductImage(models.Model):
         return photos
 
     def _mart369_row(self):
+        product = self.product_tmpl_id
         return {'id': self.id, 'name': self.name or '', 'status': self.review_status,
-                'active': self.active, 'url': '/web/image/product.image/%s/image_1024' % self.id}
+                'active': self.active,
+                # Already in the shop on a live item that only waits for a new photo.
+                'locked': bool(product.review_new_photo and self.active),
+                'url': '/web/image/product.image/%s/image_1024' % self.id}

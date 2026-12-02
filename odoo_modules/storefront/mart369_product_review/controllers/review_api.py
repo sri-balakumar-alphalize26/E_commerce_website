@@ -23,6 +23,7 @@ from datetime import timedelta
 from odoo import fields, http
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
+from odoo.tools import file_open
 
 _logger = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ _GET_POST = {'type': 'http', 'auth': 'user', 'methods': ['GET', 'POST'],
 REVIEWER_GROUP = 'mart369_product_review.group_reviewer'
 EDITOR_GROUP = 'website.group_website_designer'
 MANAGER_GROUP = 'mart369_roles.group_manager'
-OWNER_GROUP = 'base.group_system'
+OWNER_GROUP = 'mart369_product_review.group_review_admin'
 STATES = ('not_ready', 'pending', 'doubt', 'rejected', 'live')
 CHECKED = ('put_in_shop', 'asked', 'sent_back')
 ACTIONS = ('send', 'put_in_shop', 'ask', 'send_back', 'take_back', 'info_ok')
@@ -68,7 +69,7 @@ class Mart369ProductReviewApi(http.Controller):
         return user.has_group(REVIEWER_GROUP) or user.has_group(EDITOR_GROUP)
 
     def _is_manager(self):
-        return request.env.user.has_group(MANAGER_GROUP)
+        return request.env.user.has_group(MANAGER_GROUP) or request.env.user.has_group(OWNER_GROUP)
 
     def _run(self, fn):
         """Every route: group first, then Odoo's own errors as plain answers."""
@@ -119,8 +120,15 @@ class Mart369ProductReviewApi(http.Controller):
             'taxes': [],
         }
         if 'account.tax' in env:
-            lists['taxes'] = [{'id': t.id, 'name': t.name}
-                              for t in env['account.tax'].search([('type_tax_use', '=', 'sale')])]
+            # This company's active sale taxes, each name once - not every
+            # company's copy of "5%".
+            seen, taxes = set(), []
+            for t in env['account.tax'].search([('type_tax_use', '=', 'sale'), ('active', '=', True),
+                                                ('company_id', 'in', [env.company.id, False])]):
+                if t.name not in seen or t.id in product.taxes_id.ids:
+                    seen.add(t.name)
+                    taxes.append({'id': t.id, 'name': t.name})
+            lists['taxes'] = taxes
         return {
             'ok': True,
             'card': product._mart369_review_card(),
@@ -131,8 +139,14 @@ class Mart369ProductReviewApi(http.Controller):
                 'uomId': uom_id, 'uomName': uom_name,
                 'taxIds': product.taxes_id.ids, 'taxNames': product.taxes_id.mapped('name'),
                 'inStock': in_stock,
+                # The old price shown struck through, when the shop has one.
+                'mrp': product.compare_list_price if 'compare_list_price' in product._fields else None,
             },
-            'mainPhoto': '/web/image/product.template/%s/image_1024' % product.id,
+            'mainPhoto': '/web/image/product.template/%s/image_1024?u=%s' % (
+                product.id, fields.Datetime.to_string(product.write_date) or ''),
+            'hasMain': product._mart369_review_has_main(),
+            'mainStatus': product.review_main_status or 'todo',
+            'mainLocked': bool(product.review_new_photo),
             'photos': [i._mart369_row() for i in
                        product.with_context(active_test=False).product_template_image_ids],
             'problems': product._mart369_ready_problems(),
@@ -176,7 +190,7 @@ class Mart369ProductReviewApi(http.Controller):
         def go():
             product = self._product(pid)
             body = self._body()
-            vals, said = {}, []
+            vals, said, undo = {}, [], {}
 
             def money(key, label, zero_ok):
                 try:
@@ -194,6 +208,20 @@ class Mart369ProductReviewApi(http.Controller):
                 if value != product.list_price:
                     vals['list_price'] = value
                     said.append('Selling price %g → %g' % (product.list_price, value))
+            if 'mrp' in body and 'compare_list_price' in product._fields:
+                # MRP: the higher price shown crossed out (₹600) above our Sales Price (₹300).
+                if body['mrp'] in (None, '', 0, '0'):
+                    value = 0.0
+                else:
+                    value, err = money('mrp', 'MRP', True)
+                    if err:
+                        return err
+                price = vals.get('list_price', product.list_price)
+                if value and value <= price:
+                    return self._fail('MRP must be higher than the Sales Price (%g)' % price, 'mrp')
+                if value != (product.compare_list_price or 0.0):
+                    vals['compare_list_price'] = value
+                    said.append('MRP %g → %g' % (product.compare_list_price or 0, value))
             if 'cost' in body:
                 value, err = money('cost', 'Cost', True)
                 if err:
@@ -242,8 +270,15 @@ class Mart369ProductReviewApi(http.Controller):
                         ', '.join(product.taxes_id.mapped('name')) or '-',
                         ', '.join(request.env['account.tax'].browse(ids).mapped('name')) or '-'))
             if vals:
+                for key in vals:
+                    old = product[key]
+                    if key == 'taxes_id':
+                        old = old.ids
+                    elif key in ('categ_id', 'uom_id'):
+                        old = old.id or False
+                    undo[key] = old
                 product.write(vals)
-                product._mart369_review_log('changed', ' · '.join(said))
+                product._mart369_review_log('changed', ' · '.join(said), undo=undo)
             return self._json(self._item(product))
         return self._run(go)
 
@@ -270,6 +305,14 @@ class Mart369ProductReviewApi(http.Controller):
                 product.mart369_review_take_back(body.get('reason') or '')
             else:
                 product.mart369_review_info_ok(bool(body.get('ok', True)))
+            return self._json(self._item(product))
+        return self._run(go)
+
+    @http.route('/369mart/admin/review/item/<int:pid>/putback/<int:log_id>', **_POST)
+    def item_put_back(self, pid, log_id, **kwargs):
+        def go():
+            product = self._product(pid)
+            product.mart369_review_put_back(log_id)
             return self._json(self._item(product))
         return self._run(go)
 
@@ -339,8 +382,12 @@ class Mart369ProductReviewApi(http.Controller):
             waiting = Product.search_count([('review_state', '=', 'pending')])
             done_today = len(today.filtered(lambda l: l.action in CHECKED))
             reviewers = env['mart369.product.review.notice']._mart369_reviewers()
+            mine = today.filtered(lambda l: l.user_id == me)
             payload = {
-                'ok': True, **self._counts(today.filtered(lambda l: l.user_id == me)),
+                'ok': True, **self._counts(mine),
+                'perHour': mine._mart369_per_hour(me),
+                'avgSeconds': mine._mart369_avg_seconds(),
+                'feed': [l._mart369_row(me) for l in mine.sorted(lambda l: (l.create_date, l.id), reverse=True)[:30]],
                 'waiting': waiting,
                 'notReady': Product.search_count([('review_state', '=', 'not_ready')]),
                 'openQuestions': env['mart369.product.review.note'].search_count([('status', '=', 'open')]),
@@ -355,10 +402,13 @@ class Mart369ProductReviewApi(http.Controller):
                     team.append({
                         'userId': user.id, 'name': user.name, 'checked': c['checked'],
                         'putInShop': c['putInShop'], 'asked': c['asked'], 'sentBack': c['sentBack'],
+                        'avgSeconds': logs._mart369_avg_seconds(),
                         'first': fields.Datetime.to_string(logs[0].create_date) if logs else '',
                         'last': fields.Datetime.to_string(logs[-1].create_date) if logs else '',
                     })
                 payload['team'] = sorted(team, key=lambda r: -r['checked'])
+                payload['teamPerHour'] = today._mart369_per_hour(me)
+                payload['teamAvgSeconds'] = today._mart369_avg_seconds()
             return self._json(payload)
         return self._run(go)
 
@@ -396,7 +446,11 @@ class Mart369ProductReviewApi(http.Controller):
                        **self._counts(logs.filtered(lambda l, u=u: l.user_id == u))}
                       for u in logs.user_id]
             me = request.env.user
+            waits = [(l.create_date - l.product_id.review_submitted_at).total_seconds()
+                     for l in logs.filtered(lambda l: l.action == 'put_in_shop')
+                     if l.product_id.review_submitted_at and l.product_id.review_submitted_at <= l.create_date]
             return self._json({'ok': True, 'people': sorted(people, key=lambda r: -r['checked']),
+                               'avgWaitSeconds': round(sum(waits) / len(waits)) if waits else None,
                                'rows': [l._mart369_row(me) for l in logs[:500]], 'found': len(logs)})
         return self._run(go)
 
@@ -469,4 +523,35 @@ class Mart369ProductReviewApi(http.Controller):
         def go():
             row = request.env['res.users'].mart369_staff_set_reviewer(uid, bool(self._body().get('on')))
             return self._json({'ok': True, 'row': row})
+        return self._run(go)
+
+    # ------------------------------------------------------------- the app page
+
+    @http.route('/369mart/review/app', **_GET)
+    def review_app(self, **kwargs):
+        """The Review Room page itself, shown full size inside the back office."""
+        if not self._may_use():
+            return request.make_response('You do not have access to this.', status=403,
+                                         headers=[('Content-Type', 'text/plain; charset=utf-8')])
+        with file_open('mart369_product_review/static/app/review.html', 'rb') as fh:
+            body = fh.read()
+        return request.make_response(body, headers=[('Content-Type', 'text/html; charset=utf-8'),
+                                                    ('Cache-Control', 'no-store')])
+
+
+    # ------------------------------------------------------------ old products (Owner)
+
+    @http.route('/369mart/admin/review/old', **_GET_POST)
+    def old_products(self, **kwargs):
+        def go():
+            Template = request.env['product.template']
+            if request.httprequest.method == 'POST':
+                return self._json({'ok': True, **Template.mart369_review_send_old()})
+            return self._json({'ok': True, **Template.mart369_review_old_status()})
+        return self._run(go)
+
+    @http.route('/369mart/admin/review/old/undo', **_POST)
+    def old_products_undo(self, **kwargs):
+        def go():
+            return self._json({'ok': True, **request.env['product.template'].mart369_review_undo_old()})
         return self._run(go)

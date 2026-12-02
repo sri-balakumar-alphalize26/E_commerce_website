@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>369 Mart Review Room</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: app shell (green top bar + page nav) with 4 pages: Dashboard, Products, Review room, Reviewer report. Look: Fresh green */
+:root{--cr:14px;
+  --page:#f2f7f3; --fg:#10261a; --bar:#0f3d2b; --bar-fg:#ffffff; --stage:#e6efe9; --panel:#ffffff; --soft:#f2f7f3;
+  --line:#d5e3da; --mut:#557063; --acc:#14824f; --acc-soft:#ddf3e6; --ok:#14824f; --warn:#c98a00; --bad:#c9423a; --wait:#8a9a91;
+  --f:'Inter',system-ui,sans-serif; --fd:'Space Grotesk',system-ui,sans-serif; --r:7px;
+}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--fg);font-family:var(--f);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
+.top{background:var(--bar);color:var(--bar-fg);border-radius:var(--cr);display:flex;align-items:center;gap:14px;padding:10px 16px;flex-wrap:wrap}
+.logo{font:700 16px var(--fd);margin-right:8px}
+.top nav{display:flex;gap:4px;flex-wrap:wrap}
+.top nav a{color:var(--bar-fg);text-decoration:none;font-weight:600;font-size:13.5px;padding:7px 12px;border-radius:var(--cr);opacity:.8}
+.top nav a.on{background:rgba(255,255,255,.15);opacity:1}
+.top nav a:focus-visible{outline:2px solid #fff}
+.me{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:13px}
+.av{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;font:700 10px var(--f);color:#fff;flex:none}
+main{margin-top:16px}
+.pg{display:none}.pg.on{display:block}
+h2{font:700 22px var(--fd);margin:4px 0 2px}
+.hint{color:var(--mut);margin:0 0 16px;font-size:13.5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.tile .n{font:700 28px var(--fd);font-variant-numeric:tabular-nums}
+.tile .l{color:var(--mut);font-size:13px}
+.tile .d{font-size:12px;margin-top:4px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}}
+h3{font:700 15px var(--fd);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h3 a{margin-left:auto;font:600 12.5px var(--f);color:var(--acc);text-decoration:none}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--mut);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border:0}
+tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--soft)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+.pr{display:flex;gap:10px;align-items:center}
+.th{width:40px;height:40px;border-radius:var(--cr);flex:none}
+.chip{display:inline-block;font:600 11.5px var(--f);padding:3px 8px;border-radius:5px;white-space:nowrap}
+.s-pending{background:#eceff0;color:#4d5b55}.s-doubt{background:#fbefd2;color:#8a5f00}.s-rejected{background:#f8dcd9;color:#a1322b}.s-live{background:var(--acc-soft);color:var(--acc)}.s-draft{background:#e9eef9;color:#3a5590}.s-not_ready{background:#ffe8d6;color:#a4501a}
+.sw-row{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}.sw-row:last-child{border:0}
+.tg2{position:relative;width:46px;height:26px;border-radius:999px;background:#c9d4cd;border:0;cursor:pointer;flex:none;transition:background .25s}
+.tg2::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .25s}
+.tg2.on{background:var(--acc)}.tg2.on::after{transform:translateX(20px)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:var(--cr);padding:3px}
+.seg button{border:0;background:transparent;font:600 12.5px var(--f);color:var(--mut);padding:6px 10px;border-radius:var(--cr);cursor:pointer}
+.seg button.on{background:var(--acc);color:#fff}
+.search{flex:1;min-width:180px;border:1px solid var(--line);border-radius:var(--cr);padding:8px 12px;font:14px var(--f);background:var(--panel);color:var(--fg)}
+.btn{border:0;border-radius:var(--cr);padding:10px 14px;font:700 13px var(--f);cursor:pointer}
+.b-main{background:var(--acc);color:#fff}.b-warn{background:#fbefd2;color:#8a5f00}.b-bad{background:#f8dcd9;color:#a1322b}.b-line{background:var(--panel);border:1px solid var(--line);color:var(--fg)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:8px}
+.bars div{flex:1;background:var(--acc);border-radius:5px 5px 0 0;position:relative;min-height:3px}
+.bars div.lo{background:#c3dccd}
+.bars span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--mut)}
+.feed div{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.feed div:last-child{border:0}.feed time{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
+/* review room */
+.room{background:var(--panel);border:1px solid var(--line);border-radius:var(--cr);overflow:hidden}
+.rbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rbar .nav{margin:0 auto;display:flex;gap:10px;align-items:center;font-weight:700}
+.rbar .nav button{width:32px;height:32px;border-radius:var(--cr);border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:16px;color:var(--fg)}
+.rbody{display:grid;grid-template-columns:minmax(0,1fr) 320px}
+@media (max-width:820px){.rbody{grid-template-columns:1fr}}
+.stage{background:var(--stage);height:380px;display:grid;place-items:center;position:relative}
+.big{width:min(300px,70%);aspect-ratio:1;border-radius:var(--cr);display:grid;place-items:center;color:#fff;font:700 18px var(--fd);box-shadow:0 14px 30px rgba(15,61,43,.25);transition:transform .2s}
+.tag{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--panel);color:var(--acc);border-radius:999px;padding:4px 12px;font:600 12px var(--f)}
+.zoom{position:absolute;left:12px;bottom:12px;display:flex;gap:4px}
+.zoom button{border:1px solid var(--line);background:var(--panel);border-radius:var(--cr);width:28px;height:28px;cursor:pointer;color:var(--fg)}
+.zoom span{background:var(--panel);border-radius:var(--cr);padding:5px 8px;font-size:12px;font-weight:600}
+.pv{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;counter-reset:ph}
+.pv::before{content:"Photos of this item";font:700 11px var(--f);color:var(--fg);background:var(--panel);border-radius:999px;padding:3px 8px;text-align:center;margin-bottom:2px;white-space:nowrap}
+.pv div{counter-increment:ph}
+.pv div::before{content:counter(ph);position:absolute;left:4px;top:3px;font:700 10px var(--f);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.sth.cur::after{content:"Now";position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:var(--acc);color:#fff;font:700 9.5px var(--f);padding:1px 6px;border-radius:999px}
+.rbar .nav button.wide{width:auto;padding:0 12px;font:600 13px var(--f)}
+.pv div{width:46px;height:46px;border-radius:var(--cr);cursor:pointer;border:2px solid transparent;position:relative}
+.pv div.cur{border-color:var(--bar)}
+.mk{position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;border-radius:50%;color:#fff;font:700 10px var(--f);display:grid;place-items:center;border:2px solid var(--stage)}
+.strip{display:flex;gap:8px;padding:10px 12px;overflow-x:auto;border-top:1px solid var(--line)}
+.sth{flex:none;width:56px;height:56px;border-radius:var(--cr);cursor:pointer;border:2px solid transparent;position:relative}
+.sth.cur{border-color:var(--acc)}
+.side{border-left:1px solid var(--line);display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:none;padding:11px;font:600 13px var(--f);color:var(--mut);cursor:pointer}
+.tabs button.on{color:var(--acc);box-shadow:inset 0 -2px var(--acc)}
+.sec{padding:14px;display:flex;flex-direction:column;gap:12px}
+.k{font-size:12px;color:var(--mut);margin-bottom:4px}
+.price{display:flex;gap:8px;align-items:center}
+.price input{width:100px;font:600 14px var(--f);padding:7px 9px;border:1px solid var(--line);border-radius:var(--cr);background:var(--soft);color:var(--fg)}
+.pa{display:flex;gap:6px;margin-top:6px}
+textarea{width:100%;border:1px solid var(--line);border-radius:var(--cr);padding:8px;font:13px var(--f);background:var(--soft);color:var(--fg);resize:vertical}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px;border-top:1px solid var(--line);margin-top:auto}
+.acts .b-main{grid-column:1/-1}
+.log div{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
+.log time{margin-left:auto;color:var(--mut)}
+.rbody{position:relative}
+.big{position:relative;overflow:hidden;cursor:crosshair}
+.lens{position:absolute;border:1.5px solid rgba(255,255,255,.9);background:rgba(255,255,255,.25);box-shadow:0 0 0 9999px rgba(0,0,0,.12);pointer-events:none;border-radius:4px}
+.zpane{position:absolute;top:0;right:0;width:320px;height:380px;border-left:1px solid var(--line);background-repeat:no-repeat;z-index:5;box-shadow:-8px 0 24px rgba(15,61,43,.15);pointer-events:none}
+.zpane b{position:absolute;left:10px;top:10px;background:var(--panel);color:var(--acc);font:600 11.5px var(--f);padding:3px 8px;border-radius:999px}
+@media (hover:none),(max-width:820px){.lens,.zpane{display:none!important}}
+/* attention animations */
+@keyframes ring{0%,80%,100%{transform:rotate(0)}84%{transform:rotate(-16deg)}88%{transform:rotate(14deg)}92%{transform:rotate(-10deg)}96%{transform:rotate(6deg)}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(201,66,58,.7)}100%{box-shadow:0 0 0 10px rgba(201,66,58,0)}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(20,130,79,.55)}50%{box-shadow:0 0 0 8px rgba(20,130,79,0)}}
+@keyframes slideIn{from{transform:translateX(120%);opacity:0}to{transform:none;opacity:1}}
+@keyframes popIn{from{transform:scale(.85) translateY(20px);opacity:0}to{transform:none;opacity:1}}
+#bell.alert{animation:ring 2s ease-in-out infinite;transform-origin:50% 10%}
+#bellN:not([hidden]){animation:ping 1.6s ease-out infinite}
+.attn{animation:glow 1.8s ease-in-out infinite}
+.confirm .card{animation:popIn .35s ease-out}
+.wl{animation:slideIn .4s ease-out backwards}
+.nt{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));top:calc(70px + env(safe-area-inset-top,0px));background:var(--panel);color:var(--fg);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:var(--cr);padding:10px 14px;box-shadow:0 10px 24px rgba(0,0,0,.15);animation:slideIn .4s ease-out;z-index:30;font-size:13px;cursor:pointer}
+/* transitions on every switch */
+@keyframes pgIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes swapL{from{opacity:0;transform:translateX(30px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes swapR{from{opacity:0;transform:translateX(-30px) scale(.96)}to{opacity:1;transform:none}}
+.pg.on{animation:pgIn .35s ease-out}
+.seg button,.tabs button,.top nav a,.btn,.okk,.sth,.pv div,.th,tbody tr{transition:background .25s,color .25s,border-color .25s,box-shadow .25s,transform .2s,opacity .25s}
+.btn:active,.seg button:active{transform:scale(.96)}
+.sth:hover,.pv div:hover{transform:translateY(-2px)}
+.sth.cur{transform:scale(1.08)}
+tbody.anim tr{animation:fadeUp .3s ease-out backwards}
+.tiles.anim .tile{animation:fadeUp .35s ease-out backwards}
+.big.l{animation:swapL .3s ease-out}.big.r{animation:swapR .3s ease-out}
+.sec.anim{animation:fadeUp .3s ease-out}
+.top{transition:background .4s}
+#groups.anim>*{animation:fadeUp .3s ease-out backwards}
+@media (prefers-reduced-motion:reduce){.pg.on,tbody.anim tr,.tiles.anim .tile,.big.l,.big.r,.sec.anim,#groups.anim>*{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#bell.alert,#bellN,.attn,.confirm .card,.wl,.nt{animation:none!important}}
+/* photo fills the viewer at its own shape (like an <img> with object-fit:contain) */
+/* Layout A: list left · photo middle (photos row under it) · details right */
+#p-review .rbody{grid-template-columns:250px minmax(0,1fr) 330px}
+.qcol{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+.qhd{padding:12px 14px 6px;font:700 14px var(--fd);display:flex;align-items:baseline;gap:8px}.qhd span{font:600 12px var(--f);color:var(--mut)}
+.qsearch{margin:0 12px 8px;padding:7px 10px;border:1px solid var(--line);border-radius:var(--cr);font:13px var(--f);background:var(--soft);color:var(--fg)}
+#qlist{flex:1;min-height:0;overflow-y:auto;padding:0 8px 10px;display:flex;flex-direction:column;gap:4px}
+.qi{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:8px;border-radius:var(--cr);cursor:pointer;color:var(--fg);font:inherit;transition:background .2s}
+.qi:hover{background:var(--soft)}.qi.on{background:var(--acc-soft);box-shadow:inset 3px 0 0 var(--acc)}
+.qt{min-width:0;display:flex;flex-direction:column;gap:3px}.qt b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qt small{font-size:11.5px;color:var(--mut)}
+#p-review .strip{display:none}
+#p-review .stage{padding:44px 16px 150px;background:var(--stage)}
+#p-review .pv{top:auto;bottom:70px;left:50%;right:auto;transform:translateX(-50%);flex-direction:row;align-items:center;gap:8px;background:rgba(255,255,255,.7);padding:6px 10px;border-radius:var(--cr)}
+#p-review .pv::before{margin:0 4px 0 0}
+#p-review .pv div{width:50px;height:50px}
+/* photo column in normal flow: label · photo (shrinks to fit) · photo row · buttons — nothing can fall off the screen */
+#p-review .rbody>div,#p-review .rbody>aside{min-height:0}
+#p-review .stage{display:flex!important;flex-direction:column;align-items:center;gap:10px;padding:12px 16px!important;min-height:0;overflow:hidden;position:relative}
+#p-review .stage .tag{position:static;transform:none;order:1;flex:none}
+#p-review .big{order:2;flex:1 1 0;min-height:120px;height:auto;width:auto;max-width:100%;max-height:none;aspect-ratio:var(--ar,1)}
+#p-review .pv{order:3;position:static;transform:none;flex:none}
+#p-review .pact{order:4;position:static;transform:none;flex:none;flex-wrap:wrap;justify-content:center}
+#p-review .rbar .nav{margin:0 auto}
+@media (max-width:1100px){#p-review .rbody{grid-template-columns:200px minmax(0,1fr) 300px}}
+@media (max-width:820px){#p-review .rbody{grid-template-columns:1fr}.qcol{max-height:220px}}
+#p-review .stage-old{padding:44px 76px 70px 16px}
+#p-review .big{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:var(--ar,1);width:min(100%,calc((100dvh - 230px) * var(--ar,1)));box-shadow:0 14px 40px rgba(15,61,43,.28)}
+/* simpler review room */
+#p-review .zoom{display:none}
+#p-review .pact .btn{font-size:14.5px;padding:11px 18px}
+#p-review #main2{padding:11px 12px;font-size:13px}
+#p-review .pv div{width:56px;height:56px}
+.tip{display:flex;gap:10px;align-items:center;background:var(--acc-soft);color:var(--fg);border-radius:var(--cr);padding:8px 12px;font-size:13px;margin:6px 10px 0}
+.tip b{color:var(--acc)}
+.tip button{margin-left:auto;border:0;background:none;color:var(--mut);cursor:pointer;font-size:16px}
+.strip::before{content:"Next to check ›";align-self:center;font:600 11.5px var(--f);color:var(--mut);margin-right:4px}
+/* our own dropdown */
+.dd{position:relative;margin-top:2px}
+.dd-btn{width:100%;display:flex;align-items:center;gap:6px;font:13px var(--f);padding:6px 8px;border:1px solid var(--line);border-radius:var(--cr);background:var(--panel);color:var(--fg);cursor:pointer;text-align:left;transition:border-color .2s,box-shadow .2s}
+.dd-btn:hover{border-color:var(--acc)}
+.dd-btn.miss{border-color:#e3a572;background:#fff4ea;color:#a4501a}
+.dd-btn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-btn i{font-style:normal;color:var(--mut);transition:transform .2s}
+.dd.open .dd-btn{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}.dd.open .dd-btn i{transform:rotate(180deg)}
+.dd-pop{position:fixed;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:var(--cr);box-shadow:0 12px 28px rgba(15,61,43,.18);z-index:70;padding:6px;animation:fadeUp .18s ease-out}
+.dd-pop input{width:100%;font:13px var(--f);padding:6px 8px;border:1px solid var(--line);border-radius:var(--cr);background:var(--soft);color:var(--fg);margin-bottom:4px}
+.dd-list{max-height:var(--ddh,240px);overflow-y:auto}
+.dd-o{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:var(--cr);cursor:pointer;font-size:13px}
+.dd-o:hover,.dd-o.hi{background:var(--acc-soft)}
+.dd-o.sel{font-weight:700;color:var(--acc)}.dd-o.sel::after{content:"✓";margin-left:auto}
+.dd-none{padding:8px;color:var(--mut);font-size:12.5px}
+/* one corner style everywhere: curvy */
+body{--cr:14px}
+body :is(.card,.btn,.room,.chip,.th,.qi,.sth,.pv div,.big,.ed,.dd-btn,.dd-pop,.dd-o,.seg,.seg button,.tip,.pact,.tag,.search,.qsearch,textarea,.top,.toast,.nt,.warn,.log,.tile,.stage .tag,.cust,.zpane,.top nav a,#bellBox,.price input){border-radius:var(--cr)!important}
+body .grp,body .room{border-radius:calc(var(--cr) + 2px)!important}
+.confirm{z-index:50}.toast{z-index:60}.nt{z-index:55}
+.ed{width:100%;font:13px var(--f);padding:5px 7px;border:1px solid var(--line);border-radius:var(--cr);background:var(--panel);color:var(--fg);margin-top:2px}
+.ed:focus{outline:2px solid var(--acc);outline-offset:0}
+body:has(#p-review.on){height:100dvh;overflow:hidden;padding-block:8px}
+body:has(#p-review.on) main{margin-top:0}
+body:has(#p-review.on) header.top{display:none}
+#p-review .room{height:calc(100dvh - 16px);min-height:500px;display:flex;flex-direction:column}
+#p-review .rbar{padding:6px 12px}
+#p-review .strip{padding:6px 10px}#p-review .sth{width:44px;height:44px}
+#p-review .sec{padding:10px 12px;gap:8px}
+#p-review .acts{padding:10px 12px}
+@media (max-width:820px){body:has(#p-review.on){height:auto;overflow:auto}}
+#p-review .rbody{flex:1;min-height:0}
+#p-review .rbody>div:first-child{min-height:0}
+#p-review .stage{flex:1;height:auto;min-height:300px}
+#p-review .side{min-height:0;overflow:hidden}
+#p-review #tabD,#p-review #tabH{flex:1;min-height:0;overflow-y:auto}
+#p-review>.hint{display:none}
+.zpane{height:auto!important;bottom:0}
+@media (max-width:820px){#p-review .room{height:auto}#p-review .stage{min-height:340px}}
+.pact{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;background:rgba(255,255,255,.85);padding:6px;border-radius:var(--cr);box-shadow:0 6px 18px rgba(15,61,43,.18);z-index:4}
+.pact .btn{padding:8px 12px;white-space:nowrap}.pact kbd{font:600 10px var(--f);opacity:.75;margin-left:4px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+@media (max-width:560px){.pact{flex-wrap:wrap;justify-content:center;width:calc(100% - 24px)}}
+.pv div .x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#c9423a;color:#fff;font:700 10px var(--f);display:none;place-items:center;border:2px solid var(--stage)}
+.pv div:hover .x{display:grid}
+.confirm{position:fixed;inset:0;background:rgba(15,38,26,.45);display:grid;place-items:center;padding:16px}
+.confirm .card{max-width:360px}
+.grp{border:1px solid var(--line);border-radius:var(--cr);margin-bottom:8px;overflow:hidden}
+.grp summary{display:flex;align-items:center;gap:8px;padding:9px 10px;font-weight:700;font-size:13px;cursor:pointer;background:var(--soft);list-style:none}
+.grp summary::-webkit-details-marker{display:none}
+.grp .gb{padding:8px 10px;display:flex;flex-direction:column;gap:7px;font-size:13px}
+.fr{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center}
+.fr label{color:var(--mut);font-size:12px}
+.fr input,.fr select{width:100%;border:1px solid var(--line);border-radius:var(--cr);padding:6px 8px;font:13px var(--f);background:var(--panel);color:var(--fg)}
+.warn{font-size:12px;color:#8a5f00;background:#fbefd2;border-radius:var(--cr);padding:5px 8px}
+.okk{margin-left:auto;font:600 11.5px var(--f);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--panel);cursor:pointer;color:var(--mut)}
+.okk.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.opt{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line)}
+.opt:last-child{border:0}
+.spec{display:grid;grid-template-columns:1fr 1fr;font-size:12.5px}.spec span{padding:4px 0;border-bottom:1px solid var(--line)}.spec span:nth-child(odd){color:var(--mut)}
+/* customer preview (shop look) */
+.cust{background:#fff;color:#13212b;border-radius:var(--cr);max-width:820px;width:100%;max-height:90vh;overflow:auto;font-family:'Inter',system-ui,sans-serif}
+.cust .hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e7ecf0;position:sticky;top:0;background:#fff}
+.cust .tg{display:flex;background:#eef1f4;border-radius:var(--cr);padding:3px;margin-left:auto}
+.cust .tg button{border:0;background:none;padding:6px 10px;border-radius:var(--cr);font:600 12.5px var(--f);cursor:pointer;color:#13212b}
+.cust .tg button.on{background:#13212b;color:#fff}
+.pcard{width:190px;border:1px solid #e7ecf0;border-radius:var(--cr);padding:10px;position:relative}
+.pcard .im{aspect-ratio:1;border-radius:var(--cr);margin-bottom:8px}
+.pcard .lb{position:absolute;top:14px;left:14px;background:#8a4b05;color:#fff;font:700 10.5px var(--f);padding:2px 7px;border-radius:var(--cr)}
+.mrp{color:#7b8790;text-decoration:line-through;font-size:12.5px}
+.add{background:#8a4b05;color:#fff;border:0;border-radius:var(--cr);padding:7px 12px;font:700 12.5px var(--f)}
+.ppage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:18px}
+@media (max-width:640px){.ppage{grid-template-columns:1fr}}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--bar);color:#fff;padding:10px 16px;border-radius:var(--cr);font-weight:600}
+.toast{pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.18);animation:fadeUp .25s ease-out}
+
+#rCustom[hidden]{display:none!important}
+#big img{width:100%;height:100%;object-fit:contain}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">369 Mart · Review</span>
+  <nav>
+    <a href="#dashboard" data-p="dashboard">Dashboard</a>
+    <a href="#products" data-p="products">Products</a>
+    <a href="#review" data-p="review">Review room</a>
+    <a href="#doubts" data-p="doubts">Doubts</a>
+    <a href="#published" data-p="published">Published · undo</a>
+    <a href="#report" data-p="report">Reviewer report</a>
+    <a href="#settings" data-p="settings">Settings</a>
+  </nav>
+  <span class="me"><span style="position:relative"><button id="bell" aria-label="Notifications" style="position:relative;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:var(--cr);width:34px;height:32px;cursor:pointer;font-size:15px">🔔<span id="bellN" style="position:absolute;top:-6px;right:-6px;background:#c9423a;color:#fff;font:700 10.5px var(--f);min-width:18px;height:18px;border-radius:999px;display:grid;place-items:center;padding:0 4px;border:2px solid var(--bar)"></span></button>
+    <div id="bellBox" hidden style="position:absolute;right:0;top:40px;width:320px;max-width:calc(100vw - 32px);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:var(--cr);box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:20;overflow:hidden"></div></span></span><span id="meName" style="display:flex;gap:6px;align-items:center"></span></span>
+</header>
+
+<main>
+<!-- DASHBOARD -->
+<section class="pg" id="p-dashboard">
+  <h2>Loading…</h2>
+  
+  </section>
+
+<!-- PRODUCTS -->
+<section class="pg" id="p-products">
+  <h2>Products</h2>
+  <p class="hint">Every product and where it is in the check. Click a row to open it in the review room.</p>
+  <div class="filters">
+    <div class="seg" id="fSt"><button class="on" data-v="all">All</button><button data-v="not_ready">Missing info</button><button data-v="pending">To check</button><button data-v="doubt">Question asked</button><button data-v="rejected">Sent back</button><button data-v="live">In shop</button></div>
+    <div class="seg" id="fTm"><button data-v="1h">Last hour</button><button class="on" data-v="day">Today</button><button data-v="week">This week</button></div>
+    <input class="search" id="fQ" placeholder="Search name or uploader" aria-label="Search">
+  </div>
+  <div class="card tw"><table><thead><tr><th>Product</th><th>Status</th><th class="num">Price</th><th class="num">Photos</th><th>Uploaded</th><th>Last action</th></tr></thead><tbody id="pRows"></tbody></table></div>
+</section>
+
+<!-- REVIEW ROOM -->
+<section class="pg" id="p-review">
+  <div class="room">
+    <div class="rbar">
+      <a href="#products" class="btn b-line" style="text-decoration:none;padding:7px 10px">← Products</a>
+      <div class="nav"><button id="prev" class="wide" aria-label="Previous product">‹ Back</button><button class="btn b-line" id="kbtn" onclick="keyCard()" style="width:auto;height:32px;padding:0 12px;margin-right:6px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;font:600 13px var(--f)" title="Keyboard keys (?)">⌨ Keys <kbd style="font:700 10px var(--f);border:1px solid var(--line);border-radius:4px;padding:0 4px">?</kbd></button><span id="pos"></span><button id="next" class="wide" aria-label="Next product">Next ›</button></div>
+      <span id="who" style="display:flex;gap:4px"></span>
+    </div>
+    <div class="tip" id="tip"><span>💡</span><span><b>3 easy steps:</b> ① say if each photo is good or bad &nbsp;② check the info &nbsp;③ tap <b>Put in shop</b>. Not sure? Tap <b>Ask a question</b>. Press <b>?</b> for keyboard keys.</span><button aria-label="Hide tip" onclick="this.parentNode.remove()">×</button></div>
+    <div class="rbody">
+      <aside class="qcol"><div class="qhd">Items to check <span id="qN"></span></div><input id="qQ" class="qsearch" placeholder="Search…" aria-label="Search products to check"><div id="qlist"></div></aside>
+      <div style="min-width:0;display:flex;flex-direction:column">
+        <div class="stage"><span class="tag" id="ptag"></span><div class="big" id="big"></div>
+          <div class="pact"><button class="btn b-main" id="keep2">👍 Good photo <kbd>A</kbd></button><button class="btn b-bad" id="rej2" style="background:#c9423a;color:#fff">👎 Bad photo <kbd>R</kbd></button><button class="btn b-line" id="main2" title="Make this the first photo customers see">★ Show first</button></div>
+          <div class="zoom"><button id="zo" aria-label="Zoom out">−</button><span id="zl">100%</span><button id="zi" aria-label="Zoom in">+</button></div>
+          <div class="pv" id="pv"></div></div>
+        <div class="strip" id="strip"></div>
+      </div>
+      <aside class="side">
+        <div class="tabs"><button class="on" data-t="d">Details</button><button data-t="h">History</button></div>
+        <div class="sec" id="tabD">
+          <div><div style="font:700 17px var(--fd)" id="rName"></div><span id="rChip"></span> <span id="rDone" class="chip s-draft"></span></div>
+          <div id="groups"></div>
+        </div>
+        <div class="sec log" id="tabH" hidden></div>
+        <div class="acts"><button class="btn b-main" id="appr">✓ Put in shop</button><button class="btn b-warn" id="dbt">❓ Ask a question</button><button class="btn b-bad" id="rjt">↩ Send back</button></div>
+      </aside>
+    </div>
+  </div>
+  <p class="hint" style="margin-top:10px">Keys: ← → next product · ↑ ↓ next photo · A keep · R reject photo</p>
+</section>
+
+<!-- DOUBTS & REJECTS, one section per person -->
+<section class="pg" id="p-doubts">
+  <h2>Doubts &amp; rejects</h2>
+  <p class="hint">Everything sent back to uploaders, grouped by who sent it. Your own section is first. Items move by themselves: Open → Answered → Cleared.</p>
+  <div class="filters"><div class="seg" id="dqTm"><button class="on" data-v="day">Today</button><button data-v="week">This week</button><button data-v="all">All</button></div>
+    <div class="seg" id="dqKind"><button class="on" data-v="all">Both</button><button data-v="doubt">❓ Doubts</button><button data-v="reject">✕ Rejects</button></div></div>
+  <div id="dqBody" style="display:flex;flex-direction:column;gap:16px"></div>
+</section>
+
+<!-- SETTINGS (admin only) -->
+<section class="pg" id="p-settings">
+  <h2>Settings · Product review</h2>
+  <p class="hint">A product reaches the reviewers only when it passes every check that is <b>on</b>. Checks that are off are skipped.</p>
+  <div class="grid2">
+    <div class="card" id="swList"></div>
+    <div class="card"><h3>Right now</h3><div id="swNow"></div><p class="hint" style="margin-top:10px">Products already in the shop are never taken off by these switches. They only get a flag if they fail.</p></div>
+  </div>
+  <div class="card" id="oldBox" style="margin-top:16px" hidden></div>
+</section>
+
+<!-- PUBLISHED / REVERT -->
+<section class="pg" id="p-published">
+  <h2>Published products</h2>
+  <p class="hint">Everything that went live. If something is wrong, press <b>Take back</b>: it leaves the store at once and goes back to Waiting, with your reason kept in its history.</p>
+  <div class="filters">
+    <div class="seg" id="pbTm"><button data-v="1">Last hour</button><button class="on" data-v="24">Today</button><button data-v="48">Last day</button><button data-v="168">Last week</button><button data-v="720">Last month</button></div>
+    <div class="seg" id="pbWho"><button class="on" data-v="">Everyone</button></div>
+    <input class="search" id="pbQ" placeholder="Search product" aria-label="Search published">
+  </div>
+  <div class="card tw"><table><thead><tr><th>Product</th><th class="num">Price</th><th class="num">Photos</th><th>Published by</th><th>When</th><th></th></tr></thead><tbody id="pbRows"></tbody></table></div>
+  <p class="hint" id="pbCount" style="margin-top:8px"></p>
+</section>
+
+<!-- REPORT -->
+<section class="pg" id="p-report">
+  <h2>Reviewer report</h2>
+  <p class="hint">What each reviewer did. Managers see everyone; a reviewer sees only their own.</p>
+  <div class="filters">
+    <div class="seg" id="rTm"><button class="on">Today</button><button>Yesterday</button><button>This week</button><button>Custom…</button></div>
+    <span id="rCustom" hidden style="display:inline-flex;gap:6px;align-items:center"><input type="date" id="rA" class="search" style="min-width:0;flex:none"> – <input type="date" id="rB" class="search" style="min-width:0;flex:none"></span>
+    <div class="seg" id="rWho"><button class="on" data-v="">Everyone</button></div>
+    <button class="btn b-line" id="rXls" style="margin-left:auto">Download Excel</button>
+  </div>
+  <div class="tiles" id="rTiles"></div>
+  <div class="grid2">
+    <div class="card"><h3>Activity</h3><div class="feed" id="rFeed"></div></div>
+    <div class="card"><h3>Per reviewer</h3><div class="tw"><table><thead><tr><th>Reviewer</th><th class="num">Checked</th><th class="num">Live</th><th class="num">Doubt</th><th class="num">Rejected</th><th class="num">Price edits</th><th>Hours</th></tr></thead><tbody id="rTeam"></tbody></table></div>
+      <h3 style="margin-top:16px">Average wait before check</h3><div style="font:700 26px var(--fd)" id="rWait">—</div><div class="hint">Target under 1 hour</div></div>
+  </div>
+</section>
+</main>
+
+<div id="layer"></div>
+
+<script>
+/* ---------------------------------------------------------------- real data
+   Everything below reads and writes the shop through /369mart/admin/review.
+   The look is the approved Review Room page; only the data source changed. */
+const BASE='/369mart/admin/review';
+async function api(path,body){const o={credentials:'same-origin',headers:{'Content-Type':'application/json'}};
+ if(body!==undefined){o.method='POST';o.body=JSON.stringify(body)}
+ let r,d=null;try{r=await fetch(BASE+path,o)}catch(e){throw new Error('We could not reach the shop.')}
+ try{d=await r.json()}catch(e){d=null}
+ if(!r.ok||!d||d.ok===false){const e=new Error((d&&d.error)||'We could not reach the shop. Try again in a moment.');e.field=d&&d.field;throw e}
+ return d}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ts=s=>s?Date.parse(String(s).replace(' ','T')+'Z'):0;
+const hm=s=>{if(!s)return '—';const d=new Date(ts(s));return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const since=s=>{if(!s)return '—';const m=Math.max(0,Math.round((Date.now()-ts(s))/60000));if(m<60)return m+' m';const h=Math.floor(m/60);return h<24?h+' h '+(m%60)+' m':Math.floor(h/24)+' d'};
+const agoS=s=>{if(!s)return '';const m=Math.max(0,Math.round((Date.now()-ts(s))/60000));return m<1?'just now':m<60?m+' min':m<1440?Math.round(m/60)+' h':Math.round(m/1440)+' days'};
+const COLS=['#5b8cff','#b065d8','#2fa36b','#e0883a','#16a085','#c0392b','#2980b9','#8e44ad'];
+const colOf=n=>{let h=0;for(const ch of String(n))h=(h*31+ch.charCodeAt(0))>>>0;return COLS[h%COLS.length]};
+const ini=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const av=n=>`<span class="av" style="background:${colOf(n)}" title="${esc(n)}">${esc(ini(n))}</span>`;
+const thumb=(url,sz)=>`<span class="th" style="${sz?`width:${sz}px;height:${sz}px;`:''}background:var(--soft) url('${url}') center/cover no-repeat"></span>`;
+const tpl=id=>`/web/image/product.template/${id}/image_128`;
+const dur=s=>s===null||s===undefined?'—':s<60?Math.round(s)+' sec':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min';
+const bars=H=>{if(!H||!H.length)return '<div class="hint">No checks yet today.</div>';const mx=Math.max(1,...H.map(h=>h[1]));return `<div class="bars" style="margin-bottom:22px">${H.map(([h,v])=>`<div class="${v<3?'lo':''}" style="height:${v/mx*100}%" title="${h}:00 · ${v}"><span>${h}</span></div>`).join('')}</div>`};
+const money=v=>'₹'+(Math.round((+v||0)*100)/100);
+const SN={pending:'To check',doubt:'Question asked',rejected:'Sent back',live:'In shop',not_ready:'Missing info',draft:'Not sent yet'};
+const chip=s=>`<span class="chip s-${s}">${SN[s]||s}</span>`;
+const chipP=p=>p.upd&&p.st==='pending'?`<span class="chip s-live">Live</span> <span class="chip s-doubt">+ new photo</span>`:chip(p.st);
+const MK={ok:['✓','var(--ok)'],bad:['✕','var(--bad)'],wait:['','var(--wait)']};
+const PHS={todo:'wait',good:'ok',bad:'bad'};
+const $=id=>document.getElementById(id);
+let ME0={name:'',manager:false,owner:false,idleMinutes:5};
+const ADMIN=()=>!!ME0.manager;
+/* server card -> the item the drawing code expects */
+const card2p=c=>({id:c.id,n:c.name,thumb:c.thumb||tpl(c.id),price:c.price,st:c.state,upd:c.newPhoto,by:c.uploader||'—',sentAt:c.sentAt,up:hm(c.sentAt),
+ wait:c.state==='pending'?since(c.sentAt):'—',nph:c.photos||0,why:(c.missing||[]).join(' · '),
+ pb:c.publishedBy||'—',pat:c.publishedAt,fails:c.liveProblems||[],last:c.last?`${c.last.who} · ${c.last.label}${c.last.detail?': '+c.last.detail:''} · ${hm(c.last.at)}`:c.state==='live'&&c.publishedBy?c.publishedBy+' · put in shop '+hm(c.publishedAt):c.state==='not_ready'?'':(c.uploader||'')+' · sent '+hm(c.sentAt)});
+let COUNTS0={};let P=[],PR=[],COUNTS={},DET=null,waiting=0;
+
+/* routing */
+function go(){const p=(location.hash||'#dashboard').slice(1);let ok=['dashboard','products','review','doubts','published','report','settings'].includes(p)?p:'dashboard';
+ if(!ADMIN()&&(ok==='report'))ok='dashboard';
+ document.querySelectorAll('.pg').forEach(s=>s.classList.toggle('on',s.id==='p-'+ok));document.querySelectorAll('.top nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===ok));
+ if(ok==='review'){if(!DET&&P.length)openP(P[0].id);else drawRoom()}
+ if(ok==='dashboard')loadDash();if(ok==='products')rows();if(ok==='doubts')drawDQ();if(ok==='published')pbRows();if(ok==='report')report();if(ok==='settings')drawSettings()}
+addEventListener('hashchange',()=>go());
+/* full screen in the back office while the Review room is open */
+const _go=go;go=function(){_go();try{if(window.parent!==window){const on=document.getElementById('p-review').classList.contains('on');window.parent.postMessage({mart369Review:'room',on},location.origin)}}catch(e){}};
+
+/* products */
+let fs='all',fh='24',fT;
+async function loadRows(){const q=$('fQ').value.trim();
+ try{const d=await api(`/queue?state=${fs}&hours=${fh}&q=${encodeURIComponent(q)}`);PR=d.rows.map(card2p);COUNTS=d.counts}catch(e){toast(esc(e.message));PR=[]}
+ drawRows()}
+function rows(){loadRows()}
+function drawRows(){const q=$('fQ').value;
+ $('fSt').querySelectorAll('button').forEach(b=>{if(!b.dataset.t)b.dataset.t=b.textContent;const n=COUNTS[b.dataset.v]??0;b.innerHTML=`${esc(b.dataset.t)} <span style="display:inline-block;min-width:18px;padding:0 5px;margin-left:3px;border-radius:999px;font-size:11px;background:${b.classList.contains('on')?'rgba(255,255,255,.25)':'var(--soft)'}">${n}</span>`});
+ if(!$('pFound')){$('pRows').closest('.card').insertAdjacentHTML('beforebegin','<div id="pFound" style="font-weight:600;font-size:13.5px;margin:0 2px 8px"></div>')}
+ $('pFound').innerHTML=`<span style="color:var(--acc)">${PR.length}</span> found${fs!=='all'?' · '+esc($('fSt').querySelector('.on').dataset.t):''}${q?' · search “'+esc(q)+'”':''}`;
+ $('pRows').innerHTML=PR.map(p=>`<tr class="click" onclick="openP(${p.id})"><td><div class="pr">${thumb(p.thumb)}<b style="font-weight:600">${esc(p.n)}</b></div></td><td>${chipP(p)}</td><td class="num">${money(p.price)}</td><td class="num">${p.nph}</td><td><div class="pr">${av(p.by)}${p.up}</div></td><td style="color:${p.st==='not_ready'?'#a4501a':'var(--mut)'}">${p.st==='not_ready'?'⚠ '+esc(p.why)+' · hidden from reviewers':p.fails&&p.fails.length?`<span style="color:#a4501a">⚠ Fails new check: ${esc(p.fails.join(' · '))}</span>`:esc(p.last||'—')}</td></tr>`).join('')||'<tr><td colspan="6" style="color:var(--mut)">No products match. Clear the search or pick another status.</td></tr>'}
+function seg(id,cb){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));cb&&cb(b.dataset.v,b)})}
+seg('fSt',v=>{fs=v;rows()});seg('fTm',v=>{fh={'1h':'1',day:'24',week:'168'}[v];rows()});$('fQ').oninput=()=>{clearTimeout(fT);fT=setTimeout(rows,300)};
+
+/* the room's own list: everything a reviewer still has to look at */
+async function loadQueue(){try{const parts=await Promise.all(['pending','doubt','rejected','live'].map(s=>api('/queue?state='+s)));
+  const keep=P.filter(p=>p.st==='live'&&DET&&p.id===DET.card.id);P=parts.flatMap(d=>d.rows.map(card2p));keep.forEach(k=>{if(!P.some(p=>p.id===k.id))P.push(k)});
+  waiting=parts[0].counts.pending;COUNTS0=parts[0].counts}catch(e){toast(esc(e.message))}}
+
+/* review room */
+let cur=0,ph=0,z=1;const checked={};
+const PHOTOS=()=>{if(!DET)return [];const L=[];if(DET.hasMain)L.push({id:0,url:DET.mainPhoto,s:DET.mainLocked?'ok':PHS[DET.mainStatus]||'wait',main:1,lock:!!DET.mainLocked});DET.photos.forEach(x=>L.push({id:x.id,url:x.url,s:PHS[x.status]||'wait',lock:!!x.locked}));return L};
+async function loadItem(id){const d=await api('/item/'+id);setDet(d);return d}
+function setDet(d){const c=card2p(d.card);DET=d;
+ let i=P.findIndex(p=>p.id===c.id);if(i<0){P.push(c);i=P.length-1}else P[i]=c;cur=i;
+ P[cur].ph=PHOTOS().map(x=>x.s);P[cur].notes=d.notes}
+window.openP=async(id,keep)=>{try{await loadItem(id)}catch(e){toast(esc(e.message));return}if(!keep)ph=0;if(location.hash!=='#review')location.hash='review';else drawRoom()};
+function drawRoom(){if(!DET||!P[cur]){$('rName').textContent=P.length?'':'Nothing to check right now 🎉';$('qlist').innerHTML='<div class="hint" style="padding:10px">Nothing waiting</div>';$('pos').textContent='';return}
+ const p=P[cur],L=PHOTOS();ph=Math.min(ph,Math.max(0,L.length-1));const x=L[ph];
+ {const Q=P.filter(q=>q.st!=='not_ready');$('pos').innerHTML=`Item <b>${Q.indexOf(p)+1}</b> of ${Q.length}`;}$('who').innerHTML=av(p.by)+av(ME0.name);
+ $('big').style.background='var(--panel)';
+ $('big').innerHTML=x?`<img id="bigImg" src="${x.url}" alt="${esc(p.n)}" style="width:100%;height:100%;object-fit:contain;display:block"><span class="lens" id="lens" hidden></span>`:`<span style="background:rgba(0,0,0,.35);padding:4px 10px;border-radius:var(--cr)">${esc(p.n)}</span>`;
+ $('big').style.transform=`scale(${z})`;$('zl').textContent=Math.round(z*100)+'%';
+ {const gone=x&&x.s==='bad',r2=$('rej2');r2.innerHTML=gone?'↩ Use this photo again':'👎 Bad photo <kbd>R</kbd>';r2.style.background=gone?'var(--bar)':'#c9423a';$('keep2').hidden=gone;
+  $('big').style.filter=gone?'grayscale(.8) opacity(.55)':'none';$('big').parentNode.querySelector('.pact').hidden=!x}
+ $('big').style.setProperty('--ar',1);
+ $('ptag').textContent=L.length?`Photo ${ph+1} of ${L.length}${ph===0?' · main':''}`:'No photo';
+ const im=$('bigImg');if(im){const fit=()=>{if(im.naturalWidth){$('big').style.setProperty('--ar',im.naturalWidth/im.naturalHeight);$('ptag').textContent=`Photo ${ph+1} of ${L.length}${ph===0?' · main':''} · ${im.naturalWidth}×${im.naturalHeight}`}};im.complete?fit():im.onload=fit}
+ $('pv').innerHTML=L.map((q,i)=>`<div class="${i===ph?'cur':''}" style="background:var(--soft) url('${q.url}') center/cover no-repeat;opacity:${q.s==='bad'?.45:1}" onclick="ph=${i};drawRoom()" title="Photo ${i+1}: click to view">${q.main||q.lock?'':q.s==='bad'?`<span class="x" title="Bring back this photo" style="background:var(--bar)" onclick="event.stopPropagation();photo(${q.id},'back')">↩</span>`:`<span class="x" title="Remove this photo" onclick="event.stopPropagation();photo(${q.id},'bad')">✕</span>`}${q.s!=='wait'?`<span class="mk" style="background:${MK[q.s][1]}">${MK[q.s][0]}</span>`:''}</div>`).join('');
+ {const q=($('qQ').value||'').toLowerCase(),SC={pending:['Waiting','s-pending'],doubt:['Doubt','s-doubt'],rejected:['Rejected','s-rejected'],live:['Live','s-live']};
+  const Lq=P.filter(x=>x.st!=='not_ready');$('qN').textContent=waiting+' waiting';
+  $('qlist').innerHTML=Lq.filter(x=>x.n.toLowerCase().includes(q)).map(x=>`<button class="qi${x===p?' on':''}" onclick="openP(${x.id})">${thumb(x.thumb,38)}<span class="qt"><b>${esc(x.n)}</b><small>${x.upd?'<span class="chip s-live">Live</span> <span class="chip s-doubt">+ new photo</span>':`<span class="chip ${(SC[x.st]||SC.pending)[1]}">${(SC[x.st]||SC.pending)[0]}</span>`} ${x.wait&&x.wait!=='—'?'· '+x.wait:''}</small></span></button>`).join('')||'<div class="hint" style="padding:10px">No match</div>';
+  const on=$('qlist').querySelector('.qi.on');if(on)on.scrollIntoView({block:'nearest'})}
+ $('strip').innerHTML=P.map(q=>{if(q.st==='not_ready')return '';const m={live:['✓','var(--ok)'],rejected:['✕','var(--bad)'],doubt:['?','var(--warn)']}[q.st];return `<div class="sth ${q===p?'cur':''}" title="${esc(q.n)}" style="background:var(--soft) url('${q.thumb}') center/cover" onclick="openP(${q.id})">${m?`<span class="mk" style="background:${m[1]};border-color:var(--panel)">${m[0]}</span>`:''}</div>`}).join('');
+ $('rName').textContent=p.n;$('rChip').innerHTML=chipP(p);drawGroups();
+ $('tabH').innerHTML=histSets()}
+// History as sets: one card per visit (same person, gaps under 15 min), one plain sentence per change.
+const HFIELD={'Selling price':['the Sales Price',1],'MRP':['the MRP',1],'Cost':['the Cost',1],'Barcode':['the barcode'],'Code':['the Reference'],'Category':['the category'],'Type':['the Product Type'],'Unit':['the Unit'],'Taxes':['the Sales Taxes']};
+function hSay(l){const d=l.detail||'',ph=d||'a photo';
+ switch(l.action){
+  case 'changed':{if(d.startsWith('Put back: '))return ['Put back an earlier change: '+d.slice(10)];
+   return d?d.split(' · ').map(part=>{const m=part.match(/^(.+?) (.*) → (.*)$/);if(!m)return 'Changed '+part;const f=HFIELD[m[1]]||[m[1].toLowerCase()],v=x=>x==='-'?'nothing':(f[1]?'₹'+x:x);
+    if(m[1]==='Category')return 'Picked the category '+m[3];return `Changed ${f[0]} from ${v(m[2])} to ${v(m[3])}`}):['Changed the info']}
+  case 'photo_good':return ['Marked '+ph+' as good'];
+  case 'photo_bad':return ['Marked '+ph+' as bad'];
+  case 'photo_back':return ['Used '+ph+' again'];
+  case 'photo_first':return ['Showed '+ph+' first'];
+  case 'sent':return ['Sent it for checking'];
+  case 'missing':return ['It is missing info'+(d?': '+d:'')];
+  case 'ready':return ['It is ready to check'];
+  case 'asked':return ['Asked a question'+(d?': '+d:'')];
+  case 'sent_back':return ['Sent it back'+(d?': '+d:'')];
+  case 'answered':return ['Answered'+(d?': '+d:'')];
+  case 'put_in_shop':return ['Put it in the shop'];
+  case 'taken_back':return ['Took it out of the shop'+(d?': '+d:'')];
+  case 'new_photo':return ['Added a new photo'+(d?': '+d:'')];
+  default:return [(l.label||l.action)+(d?': '+d:'')]}}
+function hDay(s){const d=new Date(ts(s)),t=new Date(),y=new Date();y.setDate(t.getDate()-1);const same=(a,b)=>a.toDateString()===b.toDateString();
+ return same(d,t)?'Today':same(d,y)?'Yesterday':d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:d.getFullYear()===t.getFullYear()?undefined:'numeric'})}
+function hNote(l){if(l.action!=='asked'&&l.action!=='sent_back')return null;const k=l.action==='asked'?'question':'rejection',t=ts(l.at);let best=null,gap=120000;
+ (DET.notes||[]).forEach(n=>{if((n.kind==='question')!==(k==='question'))return;const g=Math.abs(ts(n.at)-t);if(g<=gap){gap=g;best=n}});return best}
+function histSets(){const rows=(DET.history||[]).slice().sort((a,b)=>ts(b.at)-ts(a.at)),sets=[];
+ rows.forEach(l=>{const s=sets[sets.length-1];if(s&&s.userId===l.userId&&ts(s.last)-ts(l.at)<=900000){s.rows.push(l);s.last=l.at}else sets.push({userId:l.userId,who:l.who,at:l.at,last:l.at,rows:[l]})});
+ if(!sets.length)return '<div class="hint">Nothing yet</div>';
+ return sets.map(s=>{const lines=[];s.rows.forEach(l=>{const say=hSay(l);say.forEach((t,i)=>lines.push({l,t,last:i===say.length-1}))});
+  return `<div style="flex-direction:column;align-items:stretch;gap:6px;cursor:default"><div style="display:flex;width:100%"><b>${esc(s.who)} · ${hDay(s.at)} ${hm(s.at)}</b><time>${lines.length} change${lines.length===1?'':'s'}</time></div>`+
+   lines.map(({l,t,last})=>{const n=last?hNote(l):null,q=n&&n.kind==='question';
+    return `<div style="display:flex;flex-direction:column;gap:4px;font-size:13px"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1" title="${esc(l.at)}">${esc(t)}</span>${last&&l.canPutBack?`<button class="btn b-line" style="padding:2px 8px;font-size:12px" onclick="event.stopPropagation();putBack(${l.id})">↩ Put back</button>`:''}${last&&l.putBack?'<span class="chip" style="background:var(--soft);color:var(--mut)">put back</span>':''}</div><div style="align-self:flex-end;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums">${hDay(l.at)} · ${hm(l.at)}</div>`+
+     (n?`${n.reasons.length?`<div style="display:flex;gap:4px;flex-wrap:wrap">${n.reasons.map(r=>`<span class="chip ${q?'s-doubt':'s-rejected'}">${esc(r)}</span>`).join('')}</div>`:''}${n.note?`<div style="font-size:12.5px;color:var(--mut)">“${esc(n.note)}”</div>`:''}${n.answer?`<div style="font-size:12.5px">💬 <b>${esc(n.answeredBy)}</b>: ${esc(n.answer)}</div>`:''}`:'')+'</div>'}).join('')+'</div>'}).join('')}
+const TYPES=[['consu','Goods'],['service','Service'],['combo','Combo']];
+function drawGroups(){const p=P[cur],F=DET.fields,LS=DET.lists,c=checked[p.id]||(checked[p.id]={});
+ const L=PHOTOS(),kept=L.filter(x=>x.s==='ok').length,rej=L.filter(x=>x.s==='bad').length,todo=L.length-kept-rej;
+ const dp=[...(DET.problems||[])];
+ if(F.mrp&&F.price>0&&F.mrp<=F.price)dp.push('MRP not higher than price, so the crossed-out price will be hidden');
+ if(DET.hasMain&&DET.mainStatus==='bad')dp.push('Main photo is bad and there is no good photo to show first. Ask for a new photo');
+ if(F.price>0&&F.cost&&F.price<F.cost)dp.push(`Sales Price ${money(F.price)} is below Cost ${money(F.cost)}: we lose money`);
+ if(!F.categId||F.categName==='All')dp.push('Category is empty');
+ if(!F.barcode)dp.push('Barcode is empty');
+ const s1=L.length>0&&todo===0&&kept>0, s2=!!DET.infoOk, ready=s1&&s2;
+ const firstWait=L.findIndex(x=>x.s==='wait')+1;
+ const next=p.upd?(!s1?`Already in the shop. Just look at new photo ${firstWait}: good or bad?`:'Done! Tap "Put in shop" to add the new photo.'):!L.length?'No photo yet. Tap "Ask a question" so the uploader adds one.':!s1?(kept===0&&todo===0?'At least one photo must be good.':`Look at photo ${firstWait} of ${L.length}. Good or bad? Tap 👍 or 👎 under it.`)
+  :!s2?(dp.length?`${dp.length} thing${dp.length>1?'s':''} look wrong below. Fix it, or tap "Ask a question".`:'Now look at the info. All fine? Tap "Info looks right".')
+  :'All done! Tap "Put in shop".';
+ $('rDone').textContent=ready?'Ready to publish':`Step ${s1?2:1} of 3`;$('rDone').className='chip '+(ready?'s-live':'s-draft');
+ const stp=(n,t,done,on)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:${done||on?'var(--fg)':'var(--mut)'}"><span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 12px var(--f);background:${done?'var(--ok)':on?'var(--bar)':'var(--soft)'};color:${done||on?'#fff':'var(--mut)'};border:1px solid var(--line);transition:background .3s">${done?'✓':n}</span>${t}</div>`;
+ const card=(n,t,done,on,body)=>{const lock=!(on||done);return `<div style="border:1.5px solid ${on?'var(--acc)':'var(--line)'};border-radius:var(--cr);padding:10px 12px;opacity:${lock?.5:1};transition:all .3s;${lock?'filter:grayscale(.6);':''}"><div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px"><span>${done?'✅':lock?'🔒':n}</span>${t}${lock?'<span style="margin-left:auto;font:600 11px var(--f);color:var(--mut)">Do the step above first</span>':''}</div><div ${lock?'inert aria-disabled="true"':''} style="margin-top:8px;display:flex;flex-direction:column;gap:8px;${lock?'pointer-events:none;user-select:none':''}">${body}</div></div>`};
+ const RC=c.recheck||null,AN=c.answering||null,MINE=AN&&AN.mine;
+ const KD=k=>k==='question';
+ const types=TYPES.some(t=>t[0]===F.type)?TYPES:[...TYPES,[F.type,F.type]];
+ const FL=[['price','Sales Price','num',F.price],['mrp','MRP','num',F.mrp||''],['cost','Cost','num',F.cost],['categId','Category','sel',F.categId,LS.categories.map(o=>[o.id,o.name])],['type','Product Type','sel',F.type,types],['ref','Reference','txt',F.ref],['barcode','Barcode','txt',F.barcode],['uomId','Unit','sel',F.uomId,LS.uoms.map(o=>[o.id,o.name])],['taxIds','Sales Taxes','sel',(F.taxIds||[])[0]||'',LS.taxes.map(o=>[o.id,o.name])]];
+ $('groups').innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">
+  ${AN?`<div style="border:1.5px solid ${KD(AN.kind)?'var(--warn)':'var(--bad)'};border-radius:var(--cr);padding:10px 12px;background:var(--panel);display:flex;flex-direction:column;gap:7px">
+   <b style="font-size:13px">${KD(AN.kind)?'❓':'↩'} ${esc(AN.raisedBy)} ${KD(AN.kind)?'asked':'sent this back'} at ${hm(AN.at)}</b>
+   <div style="display:flex;gap:4px;flex-wrap:wrap">${AN.reasons.map(r=>`<span class="chip ${KD(AN.kind)?'s-doubt':'s-rejected'}">${esc(r)}</span>`).join('')}</div>
+   ${AN.note?`<div style="font-size:12.5px;color:var(--mut)">“${esc(AN.note)}”</div>`:''}
+   <div style="font-size:12px;background:#fff7e6;color:#7a5200;border-radius:var(--cr);padding:6px 8px">👉 Fix it with the steps below. ${MINE?'It is your own, so no answer is needed.':'You will write your answer at the end.'}</div></div>`:''}
+  ${RC?`<div style="border:1.5px solid ${KD(RC.kind)?'var(--warn)':'var(--bad)'};border-radius:var(--cr);padding:10px 12px;background:var(--panel);display:flex;flex-direction:column;gap:6px">
+   <b style="font-size:13px">🔁 Re-check · ${esc(RC.raisedBy)} ${KD(RC.kind)?'asked':'sent back'} at ${hm(RC.at)}</b>
+   <div style="display:flex;gap:4px;flex-wrap:wrap">${RC.reasons.map(r=>`<span class="chip ${KD(RC.kind)?'s-doubt':'s-rejected'}">${esc(r)}</span>`).join('')}</div>
+   ${RC.note?`<div style="font-size:12.5px;color:var(--mut)">“${esc(RC.note)}”</div>`:''}
+   <div style="font-size:12.5px;background:var(--acc-soft);border-radius:var(--cr);padding:6px 8px">💬 <b>${esc(RC.answeredBy||RC.uploader)}</b>: ${esc(RC.answer)}</div>
+   <div style="font-size:11.5px;color:var(--mut)">Is it really fixed now? Check, then do the 3 steps below.</div></div>`:''}
+  <div style="display:flex">${stp(1,'Photos',s1,!s1)}${stp(2,'Info',s2,s1&&!s2)}${stp(3,'Put in shop',false,ready)}</div>
+  <div style="background:${ready?'var(--acc-soft)':'#fff7e6'};color:${ready?'var(--acc)':'#7a5200'};border-radius:var(--cr);padding:10px 12px;font-weight:600;font-size:13.5px">👉 ${next}</div>
+  ${card('①','Look at photos',s1,!s1,`<div style="height:8px;background:var(--soft);border-radius:999px;overflow:hidden"><div style="height:100%;width:${L.length?(kept+rej)/L.length*100:0}%;background:var(--ok);transition:width .3s"></div></div><div style="font-size:12.5px;color:var(--mut)">${kept} kept · ${rej} removed · ${todo} to check</div>`)}
+  ${card('②','Check info',s2,s1&&!s2,`
+   ${dp.map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12.5px">
+    ${FL.map(([f,k,t,v,opts])=>{const has=v!==''&&v!==null&&v!==undefined&&v!==false;return `<label style="min-width:0;display:block"><span style="color:var(--mut);font-size:11px">${k}</span>${t==='sel'
+      ?`<select class="ed" data-f="${f}" style="${has?'':'border-color:#e3a572;background:#fff4ea'}">${has?'':'<option value="">— choose —</option>'}${opts.map(([ov,ol])=>`<option value="${esc(ov)}" ${String(ov)===String(v)?'selected':''}>${esc(ol)}</option>`).join('')}</select>`
+      :`<input class="ed" data-f="${f}" ${t==='num'?'inputmode="decimal"':''} value="${esc(v??'')}" placeholder="missing" style="${has?'':'border-color:#e3a572;background:#fff4ea'}">`}</label>`}).join('')}
+    <div style="min-width:0"><span style="color:var(--mut);font-size:11px">Quantity On Hand</span><div style="padding:5px 0">${F.inStock===null||F.inStock===undefined||F.type==='service'?'Not tracked':F.inStock}</div></div>
+   </div>
+   <div style="font-size:11px;color:var(--mut)">${F.mrp&&F.price>0&&F.mrp>F.price?`<div class="mrpPrev" style="font-size:12.5px;background:var(--soft);border-radius:var(--cr);padding:6px 10px;margin-bottom:6px">Customers see: <s style="color:var(--mut)">${money(F.mrp)}</s> <b>${money(F.price)}</b> · <b style="color:var(--acc)">${Math.round((1-F.price/F.mrp)*100)}% off</b></div>`:''}Tap a box to change it. Lists come from the shop.</div>
+   <button class="btn ${s2?'b-main':'b-line'}" id="detOk" style="padding:9px" ${s1?'':'disabled'}>${s2?'✓ Info is right':'Info looks right 👍'}</button>`)}
+  ${AN&&!MINE?card('③','Your answer to '+esc(AN.raisedBy),false,ready,`
+   <div style="display:flex;gap:5px;flex-wrap:wrap">${(KD(AN.kind)?['Yes, that is right','I fixed it','Photo added','Price changed']:['Fixed it','New photo added','Price corrected','Info corrected']).map(t=>`<button class="chip s-pending" style="border:0;cursor:pointer" onclick="$('ansT2').value=this.textContent">${t}</button>`).join('')}</div>
+   <textarea id="ansT2" rows="2" placeholder="Or type your answer"></textarea>
+   <div style="font-size:11.5px;color:var(--mut)">Answering as <b>${esc(ME0.name)}</b>. Your name is saved.</div>`):''}
+ </div>`;
+ niceSelects($('groups'));
+ const err=(el,msg)=>{const lb=el.closest('label');lb.querySelector('.err')?.remove();el.style.borderColor=msg?'#c9423a':'';if(msg){lb.insertAdjacentHTML('beforeend',`<small class="err" style="display:block;color:#c9423a;font-size:11px;margin-top:2px">${esc(msg)}</small>`);el.focus()}return !msg};
+ const num=v=>parseFloat(String(v).replace(/[^\d.]/g,''));
+ function check(f,v){
+  if(f==='mrp'){if(!v)return'';const n=num(v);if(isNaN(n))return'Type a number, like 600';const pr=DET.fields.price;if(n<=pr)return'MRP must be higher than the Sales Price ('+money(pr)+')';return''}
+  if(f==='price'){const n=num(v);if(!v||isNaN(n))return'Type the Sales Price, like 449';if(n<=0)return'Sales Price can’t be 0';if(n>1000000)return'That looks too high'}
+  if(f==='cost'){const n=num(v);if(v&&isNaN(n))return'Type a number, like 300';if(n<0)return'Can’t be less than 0'}
+  if(f==='barcode'&&v){if(!/^\d+$/.test(v))return'Only numbers please';if(![8,12,13].includes(v.length))return'Barcode has 8, 12 or 13 numbers'}
+  if((f==='categId'||f==='uomId'||f==='taxIds'||f==='type')&&!v)return'Please pick one';return''}
+ const save=async(el,f,v)=>{const body={};body[f]=f==='price'||f==='cost'?(num(v)||0):f==='taxIds'?[+v]:f==='categId'||f==='uomId'?+v:v;
+  try{const d=await api(`/item/${p.id}/fields`,body);setDet(d);drawRoom();toast('Saved ✓')}catch(e){const t=$('groups').querySelector(`.ed[data-f="${e.field||f}"]`)||el;err(t,e.message)}};
+ $('groups').querySelectorAll('.ed').forEach(el=>{el.oninput=()=>err(el,'');el.onchange=()=>{const f=el.dataset.f,v=el.value.trim();if(!err(el,check(f,v)))return;
+  if(f==='price'){const o=F.price,n=num(v);if(o>0&&Math.abs(n-o)/o>.3){ask('Big price change!',`Sales Price goes from ${money(o)} to ${money(n)} (${n>o?'+':''}${Math.round((n-o)/o*100)}%). Is that right?`,'Yes, change it','b-main',()=>save(el,f,v));$('cx').onclick=()=>{$('layer').innerHTML='';el.value=o};return}
+   if(F.cost&&n<F.cost){ask('You will lose money',`We buy it for ${money(F.cost)} but sell for ${money(n)}. We lose money on every sale.`,'Keep this price','b-bad',()=>save(el,f,v));$('cx').onclick=()=>{$('layer').innerHTML='';el.value=o};return}}
+  save(el,f,v)}});
+ const infoOk=async ok=>{try{setDet(await api(`/item/${p.id}/info_ok`,{ok}));drawRoom()}catch(e){toast(esc(e.message))}};
+ $('detOk').onclick=()=>{if(s2)return infoOk(false);
+  if(dp.length){ask('Something still looks wrong',`${esc(dp.join(' · '))}. Are you sure it is fine?`,'Yes, it is fine','b-main',()=>infoOk(true));return}
+  infoOk(true)};
+ const a=$('appr');a.dataset.ans=AN?'1':'';const LIVE=P[cur].st==='live'&&!P[cur].upd&&!AN&&!DIRTY[P[cur].id];const UPD=P[cur].st==='live'&&!P[cur].upd&&!AN&&DIRTY[P[cur].id];a.textContent=UPD?'✓ Update shop':LIVE?'✓ Already in the shop':AN&&ready?(MINE?'✓ Done, it is fixed':'💬 Send answer'):ready?'✓ Put in shop':!s1?'Look at the photos first':'Check the info first';a.style.opacity=(UPD||(ready&&!LIVE))?1:.55;a.classList.toggle('attn',UPD||(ready&&!LIVE));
+ $('groups').dataset.all=ready?'1':''}
+/* hover zoom like the shop's product page: lens on the photo, magnified view on the right */
+const ZOOM=2.5;
+(function(){const rb=document.querySelector('#p-review .rbody'),pane=document.createElement('div');pane.className='zpane';pane.hidden=true;pane.innerHTML='<b>Zoom ×'+ZOOM+'</b>';rb.appendChild(pane);
+ const big=$('big');
+ big.addEventListener('mousemove',e=>{const im=$('bigImg');if(!im)return;const r=big.getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),L=1/ZOOM;
+  const lx=Math.min(1-L,Math.max(0,x-L/2)),ly=Math.min(1-L,Math.max(0,y-L/2));const lens=$('lens');if(!lens)return;lens.hidden=false;
+  Object.assign(lens.style,{left:lx*100+'%',top:ly*100+'%',width:L*100+'%',height:L*100+'%'});
+  pane.hidden=false;pane.style.background=`#fff url('${im.src}') no-repeat`;pane.style.backgroundSize=`${ZOOM*100}% ${ZOOM*100}%`;
+  pane.style.backgroundPosition=`${lx/(1-L)*100}% ${ly/(1-L)*100}%`});
+ big.addEventListener('mouseleave',()=>{pane.hidden=true;const l=$('lens');if(l)l.hidden=true});})();
+/* reviewers never see Missing info products */
+const step=d=>{const w=($('qQ').value||'').trim().toLowerCase();const Q=P.filter(q=>q.st!=='not_ready'&&(!w||String(q.n||q.name||'').toLowerCase().includes(w)));if(!Q.length){if(w)toast('Nothing left for "'+esc(w)+'" · tap × in the search to clear');return null};if(Q.indexOf(P[cur])<0)return Q[0].id;let i=Q.indexOf(P[cur]);i=(i+d+Q.length)%Q.length;return Q[i].id};
+/* after an action: next item that matches the search words; if none, stay on this one (reloaded) */
+/* items in the shop that were changed here: button shows Update shop until confirmed */
+const DIRTY={};
+const nextOpen=async()=>{const id=P[cur]&&P[cur].id;await loadQueue();const w=($('qQ').value||'').trim().toLowerCase();
+ const hit=q=>!w||String(q.n||q.name||'').toLowerCase().includes(w);
+ const Q=P.filter(q=>q.st!=='not_ready'&&q.st!=='live'&&q.id!==id&&hit(q));
+ if(Q.length)return openP(Q[0].id);
+ if(id&&P.some(q=>q.id===id)){if(w)toast('Nothing else left for "'+esc(w)+'" · tap × in the search to see all');return openP(id)}
+ DET=null;drawRoom()};
+$('qQ').oninput=()=>drawRoom();$('prev').onclick=()=>{const s=step(-1);if(s)openP(s)};$('next').onclick=()=>{const s=step(1);if(s)openP(s)};
+/* settings switches */
+const SW=[['required','Reviewer check','New products go in the shop only after a reviewer taps Put in shop. Off: they go in at once.','✅'],['requirePrice','Price check','Price must be more than 0.','₹'],['requireStock','Stock check','Must be in stock. Services and items with no stock count are skipped.','📦'],['requireImage','Photo check','At least 1 photo that is not removed.','🖼']];
+let GATE={};
+async function drawSettings(){try{GATE=(await api('/settings')).settings||{}}catch(e){toast(esc(e.message))}
+ $('swList').innerHTML=SW.map(([k,t,d,ic])=>`<div class="sw-row"><span style="font-size:20px;width:28px;text-align:center">${ic}</span><span style="flex:1"><b>${t}</b><div style="font-size:12.5px;color:var(--mut)">${d}</div></span><button class="tg2 ${GATE[k]?'on':''}" data-k="${k}" aria-label="${t}" aria-pressed="${!!GATE[k]}"></button></div>`).join('');
+ $('swList').querySelectorAll('.tg2').forEach(b=>b.onclick=()=>{const k=b.dataset.k,t=SW.find(s=>s[0]===k)[1],on=!GATE[k];
+  if(!ME0.owner){toast('Only the Owner can change this.');return}
+  ask(`Turn ${t} ${on?'on':'off'}?`,k==='required'?(on?'New products wait for a reviewer before they go in the shop.':'New products go in the shop at once.'):on?`Products waiting that fail this check go back to the uploader. Products already in the shop stay there.`:`Products held only by this check go to the reviewers.`,`Turn ${on?'on':'off'}`,'b-main',async()=>{
+   const before=COUNTS0.not_ready||0;try{await api('/settings',{[k]:on})}catch(e){toast(esc(e.message));return}
+   await loadQueue();await drawSettings();drawBell();const m=Math.abs((COUNTS0.not_ready||0)-before);toast(`${t} ${on?'on':'off'} · ${m} product${m===1?'':'s'} moved`)})});
+ let nr=[];try{nr=(await api('/queue?state=not_ready')).rows.map(card2p)}catch(e){}
+ $('swNow').innerHTML=`<div class="tiles" style="grid-template-columns:1fr 1fr"><div class="card tile"><div class="n">${waiting}</div><div class="l">Go to reviewers</div></div><div class="card tile"><div class="n" style="color:#a4501a">${nr.length}</div><div class="l">Not ready (hidden)</div></div></div>`+
+  (nr.length?nr.map(p=>`<div class="pr" style="padding:6px 0;border-bottom:1px solid var(--line)">${thumb(p.thumb,30)}<span style="flex:1">${esc(p.n)}</span><span class="chip s-not_ready">${esc(p.why)}</span></div>`).join(''):'<div class="hint">Everything passes the checks that are on.</div>')}
+$('zi').onclick=()=>{z=Math.min(2.5,z+.25);drawRoom()};$('zo').onclick=()=>{z=Math.max(.5,z-.25);drawRoom()};
+window.putBack=logId=>{const p=P[cur],l=(DET.history||[]).find(x=>x.id===logId);if(!p||!l)return;
+ ask('Put this back?',`${esc(l.detail||l.label)} will be undone. Your other changes stay.`,'Yes, put back','b-good',async()=>{try{setDet(await api(`/item/${p.id}/putback/${logId}`,{}));drawRoom();toast('Put back ✓')}catch(e){toast(esc(e.message))}})};
+window.photo=async(id,status)=>{const p=P[cur];try{setDet(await api(`/item/${p.id}/photo/${id}`,{status}));return true}catch(e){toast(esc(e.message));drawRoom();return false}finally{drawRoom()}};
+const mark=async s=>{const L=PHOTOS(),x=L[ph];if(!x)return;
+ if(x.lock){const nx=L.findIndex(q=>q.s==='wait');toast('🔒 This photo is already in the shop. Just check the new one');if(nx>=0){ph=nx;drawRoom()}return}
+ if(!await photo(x.id,s==='ok'?'good':'bad'))return;const nx=PHOTOS().findIndex(q=>q.s==='wait');if(nx>=0)ph=nx;drawRoom();if(nx<0)toast('✓ Photos done · now check the info')};
+$('keep2').onclick=()=>mark('ok');
+$('rej2').onclick=async()=>{const x=PHOTOS()[ph];if(x&&x.s==='bad'){if(await photo(x.id,'back'))toast('↩ Photo brought back · it will show in the shop');return}mark('bad')};
+$('main2').onclick=async()=>{const x=PHOTOS()[ph];if(!x)return;if(x.s==='bad'){toast('A removed photo can\'t be the main one');return}if(ph===0){toast('This is already the main photo');return}if(await photo(x.id,'first')){ph=0;drawRoom();toast('Now the first photo customers see')}};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('tabD').hidden=b.dataset.t!=='d';$('tabH').hidden=b.dataset.t!=='h'});
+/* Messages stay long enough to read: about 2 s plus time for each word (3 to 10 s).
+   Pointing at one keeps it open; clicking it closes it. */
+let toastT=null;
+function toast(t){const L=$('layer');L.innerHTML='<div class="toast" title="Click to close">'+t+'</div>';const el=L.querySelector('.toast');
+ const words=String(t).replace(/<[^>]*>/g,'').split(/s+/).length,ms=Math.min(10000,Math.max(3000,2000+words*350));
+ const hide=()=>{if(L.querySelector('.toast')===el)L.innerHTML=''};clearTimeout(toastT);toastT=setTimeout(hide,ms);
+ el.style.pointerEvents='auto';el.style.cursor='pointer';el.onclick=hide;
+ el.onmouseenter=()=>clearTimeout(toastT);el.onmouseleave=()=>{toastT=setTimeout(hide,1500)}}
+function ask(title,body,ok,cls,fn){$('layer').innerHTML=`<div class="confirm"><div class="card"><h3>${title}</h3><p class="hint">${body}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn b-line" id="cx">Stay</button><button class="btn ${cls}" id="cy">${ok}</button></div></div></div>`;$('cx').onclick=()=>$('layer').innerHTML='';$('cy').onclick=()=>{$('layer').innerHTML='';fn()}}
+$('appr').onclick=()=>{if(!DET)return;const p=P[cur],c=checked[p.id]||{};if(p.st==='live'&&!p.upd&&!c.answering&&DIRTY[p.id]){return ask('Update the shop?','Your changes to '+esc(p.n)+' are already saved. Confirm they are right: the item stays in the shop.','Yes, update shop','b-main',async()=>{try{await api('/item/'+p.id+'/put_in_shop',{});delete DIRTY[p.id];toast('Shop updated ✓');await loadQueue();openP(p.id)}catch(e){toast(esc(e.message))}})}
+ if(p.st==='live'&&!p.upd&&!c.answering){toast('This item is already in the shop. To change it, use Published · undo › Take back.');return}if(c.answering){if(!$('groups').dataset.all){toast('Do the photos and info first');return}return sendAns()}
+ const L=PHOTOS(),k=L.filter(x=>x.s==='ok').length;if(!k){toast('At least one photo must be good');return}
+ if(L.some(x=>x.s==='wait')){toast('Say good or bad for every photo first');return}
+ if(!$('groups').dataset.all){toast('Tap "Info looks right" first');return}
+ const doIt=async(msg)=>{try{await api(`/item/${p.id}/put_in_shop`,{})}catch(e){toast('Can\'t publish: '+esc(e.message));return}
+  const rc=c.recheck;delete checked[p.id];toast(msg||(rc&&!rc.mine?`Published · ${esc(rc.raisedBy)} has been told`:'In the shop now ✓ · next one'));drawBell();nextOpen()};
+ if(p.upd){ask('Update the live product?','The new photos you kept will show in the shop. The product stays live the whole time.','Update shop','b-main',()=>doIt('Shop updated with the new photo'));return}
+ ask('Put this in the shop?',`Customers will see ${esc(p.n)} with ${k} good photo${k>1?'s':''}. Bad photos stay hidden.`,'Yes, put in shop','b-main',()=>doIt())};
+const needNote=(lbl)=>()=>{if(!DET)return;const p=P[cur],isD=lbl==='doubt';
+ $('layer').innerHTML=`<div class="confirm"><div class="card" style="max-width:380px;width:100%"><h3>${isD?'❓ Ask the uploader a question':'↩ Send it back to fix'}</h3><p class="hint">${esc(p.n)} goes back to ${esc(p.by)} with your note.</p>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${(isD?['Is the price right?','Which size is it?','Please add a clearer photo','Is this the right item?','How many in one pack?']:['Photo is blurry','Wrong photo','Need more photos','Price is wrong','Selling below buying price','Wrong category','Barcode is wrong','Name is wrong','Already in the shop']).map(t=>`<button class="chip s-pending qn" style="border:0;cursor:pointer">${t}</button>`).join('')}</div>
+  <textarea id="nt" rows="2" placeholder="Or type your own note"></textarea>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn b-line" id="cx">Cancel</button><button class="btn ${isD?'b-warn':'b-bad'}" id="cy">${isD?'Send question':'Send back'}</button></div></div></div>`;
+ const picked=new Set();
+ const sum=()=>{const txt=$('nt').value.trim(),all=[...picked,...(txt?[txt]:[])];$('ntSum').innerHTML=all.length?`<b>${esc(p.by)} will see:</b> ${all.map(x=>'• '+esc(x)).join('<br>')}`:'Pick one or more reasons, or type your own.';return all};
+ $('nt').insertAdjacentHTML('afterend','<div id="ntSum" style="font-size:12.5px;color:var(--mut);background:var(--soft);border-radius:var(--cr);padding:8px 10px;margin-top:8px"></div>');sum();
+ $('layer').querySelectorAll('.qn').forEach(b=>b.onclick=()=>{const t=b.textContent;picked.has(t)?picked.delete(t):picked.add(t);
+  const on=picked.has(t);b.style.background=on?'var(--acc)':'';b.style.color=on?'#fff':'';b.setAttribute('aria-pressed',on);sum()});
+ $('nt').oninput=sum;
+ $('cx').onclick=()=>$('layer').innerHTML='';
+ $('cy').onclick=async()=>{const all=sum();if(!all.length){$('nt').focus();$('ntSum').style.color='#c9423a';$('ntSum').textContent='Pick a reason above or type one first';return}
+  try{await api(`/item/${p.id}/${isD?'ask':'send_back'}`,{reasons:[...picked],note:$('nt').value.trim()})}catch(e){toast(esc(e.message));return}
+  $('layer').innerHTML='';drawBell();toast(isD?'Question saved and sent to '+esc(p.by):'Sent back · reason saved and sent to '+esc(p.by));nextOpen()}};
+$('dbt').onclick=needNote('doubt');$('rjt').onclick=needNote('rejected');
+const KEYS=[['A','Good photo'],['R','Bad photo (on a bad one: use it again)'],['↑ ↓','Previous / next photo'],['F','Show this photo first'],['I','Info looks right'],['Enter','Put in shop (Enter again = Yes)'],['Q','Ask a question'],['S','Send back'],['← →','Previous / next item'],['/','Search the list'],['?','Show / hide these keys'],['Esc','Close a box'],['1 – 9','In a question or send-back box: tick reason 1, 2, 3…'],['Ctrl + Enter','Send the question, send-back or answer']];
+function keyCard(){if($('kc')){$('kc').remove();return}const d=document.createElement('div');d.id='kc';d.className='kcwrap';
+ d.innerHTML='<div class="kc" role="dialog" aria-label="Keyboard keys"><div class="kch"><b>⌨ Keyboard keys</b><button class="kcx" aria-label="Close">×</button></div><div class="kcg">'+KEYS.map(([k,t])=>'<div class="kr"><kbd>'+k+'</kbd><span>'+t+'</span></div>').join('')+'</div><div class="kcf">Press <kbd>?</kbd> or <kbd>Esc</kbd> to close</div></div>';
+ d.onclick=e=>{if(e.target===d||e.target.classList.contains('kcx'))d.remove()};document.body.appendChild(d)}
+function lockedMsg(){toast('Do the step above first')}
+addEventListener('keydown',e=>{
+ const box=$('layer').querySelector('.confirm');
+ if(box){
+  if(e.key==='Escape'){e.preventDefault();($('cx')||{click(){$('layer').innerHTML=''}}).click();return}
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey||!e.target.matches('textarea'))){if($('cy')){e.preventDefault();$('cy').click()}return}
+  if(/^[1-9]$/.test(e.key)&&!e.target.matches('input,textarea')){const p=box.querySelectorAll('.qn,.qa')[+e.key-1];if(p){e.preventDefault();p.click()}}
+  return}
+ if(e.key==='Escape'){if($('kc'))$('kc').remove();if(document.activeElement)document.activeElement.blur();return}
+ if(e.target.matches('input,textarea')){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&e.target.id==='ansT2'){e.preventDefault();$('appr').click()}return}
+ if(e.key==='?'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();return keyCard()}
+ if(!$('p-review').classList.contains('on'))return;
+ if(e.ctrlKey||e.metaKey||e.altKey||/^F[0-9]+$/.test(e.key))return; /* leave browser keys alone: Ctrl+Shift+R, F5, Ctrl+F... */
+ const k=e.key.length===1?e.key.toLowerCase():e.key;
+ if(k==='ArrowRight')$('next').click();else if(k==='ArrowLeft')$('prev').click();
+ else if(k==='ArrowDown'){ph=Math.min(ph+1,PHOTOS().length-1);drawRoom()}else if(k==='ArrowUp'){ph=Math.max(ph-1,0);drawRoom()}
+ else if(k==='a')mark('ok');
+ else if(k==='r')$('rej2').click();
+ else if(k==='f')$('main2')&&$('main2').click();
+ else if(k==='i'){const d=$('detOk');if(!d||d.disabled)return lockedMsg();d.click()}
+ else if(k==='Enter')$('appr').click();
+ else if(k==='q')$('dbt').click();
+ else if(k==='s')$('rjt').click();
+ else if(k==='/')$('qQ').focus();
+ else return;
+ e.preventDefault()});
+
+/* report (managers) */
+let rFrom='',rTo='',rUser='',RP=null;
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function rRange(i){const t=new Date(),a=new Date(t);if(i===1){a.setDate(t.getDate()-1);return[iso(a),iso(a)]}if(i===2){a.setDate(t.getDate()-((t.getDay()+6)%7));return[iso(a),iso(t)]}return[iso(t),iso(t)]}
+async function report(){if(!ADMIN())return;if(!rFrom)[rFrom,rTo]=rRange(0);
+ try{RP=await api(`/report?from=${rFrom}&to=${rTo}${rUser?'&user='+rUser:''}`)}catch(e){toast(esc(e.message));return}
+ if(!rUser){$('rWho').innerHTML='<button class="on" data-v="">Everyone</button>'+RP.people.map(u=>`<button data-v="${u.userId}">${esc(u.name)}</button>`).join('');seg('rWho',v=>{rUser=v;report()})}
+ const T=RP.people,s=k=>T.reduce((a,t)=>a+(t[k]||0),0);
+ $('rTiles').innerHTML=[['Checked',s('checked')],['Went live',s('putInShop')],['Doubt',s('asked')],['Rejected',s('sentBack')],['Price edits',s('priceChanges')]].map(([l,n])=>`<div class="card tile"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+ const hours=id=>{const r=RP.rows.filter(x=>x.userId===id);return r.length?hm(r[r.length-1].at)+'–'+hm(r[0].at):'—'};
+ $('rTeam').innerHTML=T.map(t=>`<tr><td><div class="pr">${av(t.name)}${esc(t.name)}</div></td>${['checked','putInShop','asked','sentBack','priceChanges'].map(k=>`<td class="num">${t[k]}</td>`).join('')}<td style="color:var(--mut)">${hours(t.userId)}</td></tr>`).join('')||'<tr><td colspan="7" style="color:var(--mut)">Nothing in this period.</td></tr>';
+ $('rWait').textContent=dur(RP.avgWaitSeconds);
+ $('rFeed').innerHTML=RP.rows.slice(0,60).map(f=>`<div>${av(f.who)}${thumb(tpl(f.productId),28)}<span>${esc(f.label)} ${esc(f.product)}${f.detail?': '+esc(f.detail):''}</span><time>${hm(f.at)}</time></div>`).join('')||'<div class="hint">Nothing in this period.</div>'}
+seg('rTm',(v,b)=>{const i=[...$('rTm').children].indexOf(b);const box=$('rCustom');if(i===3){box.hidden=false;return}box.hidden=true;[rFrom,rTo]=rRange(i);report()});
+$('rCustom').querySelectorAll('input').forEach(el=>el.onchange=()=>{const a=$('rA').value,b=$('rB').value;if(a&&b){rFrom=a;rTo=b;report()}});
+$('rXls').onclick=()=>{if(!RP)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[['When','Who','What','Product','Detail'],...RP.rows.map(r=>[r.at,r.who,r.label,r.product,r.detail])].map(r=>r.map(q).join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download=`review-report-${rFrom}-${rTo}.csv`;a.click()};
+
+/* each reviewer gets their own dashboard */
+let DB=null,MYN=null;
+async function loadDash(){try{[DB,MYN]=await Promise.all([api('/dashboard'),api('/notes?period=week')]);waiting=DB.waiting}catch(e){toast(esc(e.message));return}dash()}
+const oldest=()=>{const w=P.filter(p=>p.st==='pending').sort((a,b)=>ts(a.sentAt)-ts(b.sentAt))[0];return w?'Oldest '+since(w.sentAt):'Nothing waiting'};
+const myNotes=()=>((MYN&&MYN.sections)||[]).filter(s=>s.mine).flatMap(s=>s.items);
+function dash(){if(!DB)return;const el=$('p-dashboard'),m=DB;
+ if(ADMIN()){const T=m.team||[],s=k=>T.reduce((a,t)=>a+(t[k]||0),0);
+  el.innerHTML=`<h2>Team today</h2><p class="hint">Manager view: every reviewer.</p>
+  <div class="tiles"><div class="card tile"><div class="n">${m.waiting}</div><div class="l">Waiting for check</div><div class="d" style="color:var(--warn)">${oldest()}</div></div><div class="card tile"><div class="n">${m.doneToday}</div><div class="l">Checked today</div></div><div class="card tile"><div class="n">${m.goalEach}</div><div class="l">Goal each</div><div class="d" style="color:var(--mut)">${m.doneToday+m.waiting} ÷ ${m.reviewers} reviewers</div></div><div class="card tile"><div class="n">${s('putInShop')}</div><div class="l">Went live</div></div><div class="card tile"><div class="n">${m.openQuestions}</div><div class="l">Doubts open</div></div><div class="card tile"><div class="n">${s('sentBack')}</div><div class="l">Rejected</div></div><a href="#settings" class="card tile" style="text-decoration:none;color:inherit"><div class="n" style="color:#a4501a">${m.notReady}</div><div class="l">Not ready (hidden from reviewers)</div></a></div>
+  <div class="card tw"><h3>Each reviewer <a href="#report">Full report →</a></h3><table><thead><tr><th>Reviewer</th><th class="num">Goal</th><th class="num">Checked</th><th class="num">Live</th><th class="num">Doubt</th><th class="num">Rejected</th><th class="num">Avg time</th><th>Started</th><th>Last</th></tr></thead><tbody>
+  ${T.map(t=>`<tr><td><div class="pr">${av(t.name)}${esc(t.name)}</div></td><td class="num">${m.goalEach}</td><td class="num">${t.checked}</td><td class="num">${t.putInShop}</td><td class="num">${t.asked}</td><td class="num">${t.sentBack}</td><td class="num">${dur(t.avgSeconds)}</td><td>${hm(t.first)}</td><td>${hm(t.last)}</td></tr>`).join('')||'<tr><td colspan="9" style="color:var(--mut)">Nobody has checked anything yet today.</td></tr>'}</tbody></table></div>
+  <div class="card" style="margin-top:14px"><h3>Checks per hour · team</h3>${bars(m.teamPerHour)}<p class="hint">Average time per product: <b>${dur(m.teamAvgSeconds)}</b>. Gaps show breaks.</p></div>`;drawBell();return}
+ const goal=Math.max(1,m.goalEach),pct=Math.min(100,Math.round(m.checked/goal*100)),u=ME0.name.split(' ')[0];
+ const W=myNotes().filter(n=>n.status!=='cleared');
+ el.innerHTML=`<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${av(ME0.name)}<div><h2>Hi ${esc(u)}, here's your day</h2><p class="hint" style="margin:0">Only your own work.</p></div>
+   <a href="#review" class="btn b-main" style="margin-left:auto;text-decoration:none">Start reviewing · ${m.waiting} waiting →</a></div>
+  <div class="card" style="margin:14px 0"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:13.5px"><span>Today's goal: ${m.goalEach} products</span><span>${m.checked} done · ${pct}%</span></div><div style="font-size:12px;color:var(--mut);margin-top:4px">${m.doneToday+m.waiting} products to check today (${m.doneToday} done + ${m.waiting} waiting) ÷ ${m.reviewers} reviewers = ${m.goalEach} each. Goes up when more products are uploaded.</div>
+   <div style="height:12px;background:var(--acc-soft);border-radius:999px;margin-top:8px;overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--acc);border-radius:999px"></div></div></div>
+  <div class="tiles"><div class="card tile"><div class="n">${m.checked}</div><div class="l">I checked</div></div><div class="card tile"><div class="n">${m.putInShop}</div><div class="l">I published</div></div><div class="card tile"><div class="n">${m.sentBack}</div><div class="l">I rejected</div></div><div class="card tile"><div class="n">${m.asked}</div><div class="l">I asked today</div></div><div class="card tile"><div class="n">${m.priceChanges}</div><div class="l">Prices I fixed</div></div><div class="card tile"><div class="n">${m.photoBad}</div><div class="l">Photos I removed</div></div><div class="card tile"><div class="n">${dur(m.avgSeconds)}</div><div class="l">My time per product</div></div></div>
+  <div class="grid2">
+   <div class="card"><h3>Needs me</h3>${W.map(w=>`<div class="pr click" style="padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer" onclick="openP(${w.productId})">${thumb(tpl(w.productId))}<div><div style="font-weight:600">${esc(w.product)}</div><div style="font-size:12.5px;color:var(--mut)">${w.status==='answered'?esc(w.answeredBy)+' answered: "'+esc(w.answer)+'" · check again':'Waiting for '+esc(w.uploader)+' to answer'}</div></div></div>`).join('')||'<div class="hint">Nothing waiting on you.</div>'}
+    <h3 style="margin-top:16px">What I did today</h3><div class="feed">${(m.feed||[]).map(f=>`<div style="cursor:pointer" onclick="openP(${f.productId})">${thumb(tpl(f.productId),28)}<span>${esc(f.label)} ${esc(f.product)}${f.detail?': '+esc(f.detail):''}</span><time>${hm(f.at)}</time></div>`).join('')||'<div class="hint">Nothing yet today.</div>'}</div></div>
+   <div class="card"><h3>Waiting longest <a href="#products">See all →</a></h3><div class="feed">${P.filter(p=>p.st==='pending').slice(0,8).map(p=>`<div style="cursor:pointer" onclick="openP(${p.id})">${thumb(p.thumb,28)}<span>${esc(p.n)}</span><time>${p.wait}</time></div>`).join('')||'<div class="hint">Nothing waiting.</div>'}</div>
+    <h3 style="margin-top:16px">My checks per hour</h3>${bars(m.perHour)}<p class="hint">Gaps show breaks. Nobody else sees this page except the manager.</p></div></div>`;drawBell()}
+/* published list with undo */
+let pbH=24,pbW='',PBL=[];
+async function pbRows(fetchIt=true){if(fetchIt){try{PBL=(await api(`/published?hours=${pbH}${pbW?'&user='+pbW:''}`)).rows.map(card2p)}catch(e){toast(esc(e.message));PBL=[]}}
+ const q=$('pbQ').value.toLowerCase();const L=PBL.filter(r=>r.n.toLowerCase().includes(q));
+ $('pbRows').innerHTML=L.map(r=>`<tr><td><div class="pr">${thumb(r.thumb)}<b style="font-weight:600">${esc(r.n)}</b></div></td><td class="num">${money(r.price)}</td><td class="num">${r.nph}</td><td><div class="pr">${av(r.pb)}${esc(r.pb)}</div></td><td style="color:var(--mut)">${agoS(r.pat)} ago</td><td><button class="btn b-bad" style="padding:6px 10px" onclick="takeBack(${r.id})">Take back</button></td></tr>`).join('')||'<tr><td colspan="6" style="color:var(--mut)">Nothing published in this period. Pick a longer time.</td></tr>';
+ $('pbCount').textContent=L.length+' published in this period'}
+window.takeBack=id=>{const r=PBL.find(x=>x.id===id);if(!r)return;$('layer').innerHTML=`<div class="confirm"><div class="card" style="max-width:380px"><h3>Take back "${esc(r.n)}"?</h3><p class="hint">It leaves the store now and goes back to Waiting. Customers can't buy it until it is approved again.</p><label class="k" for="tbWhy">Reason (kept in history)</label><textarea id="tbWhy" rows="2" placeholder="e.g. Wrong price, should be ₹249"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn b-line" id="cx">Keep it live</button><button class="btn b-bad" id="cy">Take back</button></div></div></div>`;
+ $('cx').onclick=()=>$('layer').innerHTML='';$('cy').onclick=async()=>{const why=$('tbWhy').value.trim();if(!why){$('tbWhy').focus();return}
+  try{await api(`/item/${id}/take_back`,{reason:why})}catch(e){toast(esc(e.message));return}$('layer').innerHTML='';pbRows();loadQueue();toast(`"${esc(r.n)}" taken out of the store · back to Waiting`)}};
+seg('pbTm',v=>{pbH=+v;pbRows()});$('pbQ').oninput=()=>pbRows(false);
+/* admin and reviewer see separate apps */
+function role(){const admin=ADMIN();
+ document.querySelector('.logo').textContent=admin?'369 Mart · Review Admin':'369 Mart · My Review';
+ document.querySelector('.top').style.background=admin?'#123528':'var(--bar)';
+ const show={dashboard:1,products:1,review:1,doubts:1,published:1,report:admin,settings:admin};
+ document.querySelectorAll('.top nav a').forEach(a=>a.hidden=!show[a.dataset.p]);
+ document.querySelector('[data-p="dashboard"]').textContent=admin?'Team dashboard':'My dashboard';
+ document.querySelector('[data-p="published"]').textContent=admin?'Published · undo (all)':'My published · undo';
+ $('pbWho').hidden=!admin;
+ $('p-published').querySelector('h2').textContent=admin?'All published products':'Products I published';
+ $('meName').innerHTML=av(ME0.name)+'<span>'+esc(ME0.name)+'</span>'}
+async function fillWho(){if(!ADMIN()||!DB)return;$('pbWho').innerHTML='<button class="on" data-v="">Everyone</button>'+(DB.team||[]).map(t=>`<button data-v="${t.userId}">${esc(t.name)}</button>`).join('');seg('pbWho',v=>{pbW=v;pbRows()})}
+/* welcome card right after sign-in */
+function welcome(away){const admin=ADMIN(),m=DB||{goalEach:0,checked:0,doneToday:0,reviewers:1};
+ const D=P.filter(p=>p.st==='doubt'),ans=myNotes().filter(n=>n.status==='answered'),tb=NOTE.filter(x=>x[3]&&x[1].toLowerCase().includes('took back'));
+ const items=admin?[['⏳',waiting+' products waiting',oldest(),'#review'],['❓',`${D.length} in Doubt`,D.slice(0,4).map(p=>esc(p.n)).join(' | ')||'None open','#doubts'],['👥',`${(m.team||[]).filter(t=>t.checked).length} reviewers working`,(m.team||[]).filter(t=>t.first).map(t=>esc(t.name)+' since '+hm(t.first)).join(' · ')||'Nobody yet today','#dashboard']]
+  :[['⏳',waiting+' products waiting for you',oldest(),'#review'],
+    ...ans.map(w=>['💬',esc(w.product),esc(w.answeredBy)+' answered: "'+esc(w.answer)+'" · check again','#doubts']),
+    ...(D.length?[['❓',`${D.length} in Doubt · waiting for the uploader`,D.slice(0,4).map(p=>esc(p.n)).join(' | '),'#doubts']]:[]),
+    ...tb.map(x=>['↩️',esc(x[1]),'check again','#review']),
+    ['🎯',`Goal today: ${m.goalEach} products`,`${m.checked} done so far · ${m.doneToday+waiting} today ÷ ${m.reviewers} reviewers`,'#dashboard']];
+ $('layer').innerHTML=`<div class="confirm"><div class="card" style="max-width:420px;width:100%;padding:20px">
+  <div style="display:flex;gap:10px;align-items:center">${av(ME0.name)}<div><div style="font:700 18px var(--fd)">Welcome back, ${esc(ME0.name.split(' ')[0])}</div><div class="hint" style="margin:0">${away?`You've been away ${ME0.idleMinutes} min. Here's what's waiting now`:"Here's what needs you right now"}</div></div></div>
+  <div style="display:flex;flex-direction:column;gap:8px;margin:16px 0">${items.map(([i,t,s,h],k)=>`<a href="${h}" class="wl" style="animation-delay:${.1+k*.08}s;display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--cr);text-decoration:none;color:var(--fg);background:var(--soft)"><span style="font-size:20px">${i}</span><span style="min-width:0"><b style="display:block;font-size:14px">${t}</b><span style="font-size:12.5px;color:var(--mut)">${s}</span></span><span style="margin-left:auto;color:var(--acc)">›</span></a>`).join('')}</div>
+  <div style="display:flex;gap:8px"><button class="btn b-line" id="wLater" style="flex:1">Later</button><a href="#review" class="btn b-main attn" id="wGo" style="flex:2;text-align:center;text-decoration:none">Start reviewing →</a></div></div></div>`;
+ const close=()=>$('layer').innerHTML='';
+ $('wLater').onclick=()=>{/* Later: the card flies into the bell */
+  const card=$('layer').querySelector('.card'),b=$('bell').getBoundingClientRect(),r=card.getBoundingClientRect();
+  card.style.transition='transform .45s ease-in, opacity .45s ease-in';
+  card.style.transform=`translate(${b.left+b.width/2-(r.left+r.width/2)}px,${b.top+b.height/2-(r.top+r.height/2)}px) scale(.05)`;card.style.opacity='0';
+  $('layer').firstChild.style.transition='background .45s';$('layer').firstChild.style.background='transparent';
+  setTimeout(()=>{close();$('bell').animate([{transform:'scale(1)'},{transform:'scale(1.35) rotate(-12deg)'},{transform:'scale(1) rotate(10deg)'},{transform:'scale(1)'}],{duration:600});toast('Saved in 🔔 for later')},450)};
+ $('wGo').onclick=close;$('layer').querySelectorAll('.wl').forEach(a=>a.addEventListener('click',close))}
+/* bell with count · count on the browser tab */
+let NOTE=[],unread=0;
+async function loadBell(){try{const d=await api('/notices');NOTE=d.rows.map(n=>[n.icon||'🔔',n.text,agoS(n.at),n.read?0:1,n.id,n.productId]);unread=d.unread;const w=waiting;waiting=d.waiting;return w}catch(e){return waiting}}
+function drawBell(){const n=unread;$('bellN').textContent=n;$('bellN').hidden=!n;$('bell').classList.toggle('alert',!!n);
+ document.querySelectorAll('a[href="#review"].b-main').forEach(a=>a.classList.toggle('attn',waiting>0));
+ $('bellBox').innerHTML=`<div style="display:flex;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)"><b>Notifications</b><button id="bAll" style="margin-left:auto;border:0;background:none;color:var(--acc);font:600 12px var(--f);cursor:pointer">Mark all read</button></div>`+
+  (NOTE.map((x,i)=>`<a href="#review" data-i="${i}" style="display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--fg);background:${x[3]?'var(--acc-soft)':'transparent'}"><span>${esc(x[0])}</span><span style="flex:1;font-size:13px">${esc(x[1])}<br><span style="color:var(--mut);font-size:11.5px">${x[2]==='just now'?x[2]:x[2]+' ago'}</span></span>${x[3]?'<span style="width:8px;height:8px;border-radius:50%;background:var(--acc);margin-top:5px"></span>':''}</a>`).join('')||'<div class="hint" style="padding:12px">No notifications yet.</div>');
+ $('bAll').onclick=async e=>{e.stopPropagation();try{await api('/notices/read',{})}catch(err){}await loadBell();drawBell()};
+ $('bellBox').querySelectorAll('a').forEach(a=>a.onclick=async e=>{e.preventDefault();const x=NOTE[a.dataset.i];$('bellBox').hidden=true;try{await api('/notices/read',{ids:[x[4]]})}catch(err){}await loadBell();drawBell();if(x[5])openP(x[5]);else location.hash='review'});
+ document.title=`(${waiting}) Review · 369 Mart`}
+$('bell').onclick=e=>{e.stopPropagation();$('bellBox').hidden=!$('bellBox').hidden};
+document.addEventListener('click',e=>{if(!e.target.closest('#bellBox'))$('bellBox').hidden=true});
+function pop(t){const d=document.createElement('div');d.className='nt';d.innerHTML=`🔔 <b>${esc(t)}</b><div style="color:var(--mut);font-size:12px">Tap to open</div>`;d.onclick=()=>{location.hash='review';d.remove()};document.body.appendChild(d);setTimeout(()=>d.remove(),4500)}
+/* turn every <select> into our own dropdown: search box, keyboard, tick on the chosen one */
+function niceSelects(root){root.querySelectorAll('select.ed').forEach(sel=>{if(sel.dataset.nice)return;sel.dataset.nice=1;sel.hidden=true;
+ const opts=[...sel.options].filter(o=>o.value).map(o=>[o.value,o.textContent]),dd=document.createElement('div');dd.className='dd';
+ const label=()=>{const o=opts.find(x=>x[0]===sel.value);return o?o[1]:'— choose —'};
+ dd.innerHTML=`<button type="button" class="dd-btn${sel.value?'':' miss'}" aria-haspopup="listbox"><span>${esc(label())}</span><i>▾</i></button>`;sel.after(dd);
+ const btn=dd.firstChild;let pop,hi=0;
+ const close=()=>{pop&&pop.remove();pop=null;dd.classList.remove('open')};
+ const pick=v=>{sel.value=v;close();sel.dispatchEvent(new Event('change'))};
+ function draw(q=''){const L=opts.filter(o=>o[1].toLowerCase().includes(q.toLowerCase()));hi=Math.min(hi,Math.max(0,L.length-1));
+  pop.querySelector('.dd-list').innerHTML=L.map((o,i)=>`<div class="dd-o${o[0]===sel.value?' sel':''}${i===hi?' hi':''}" role="option" data-v="${esc(o[0])}">${esc(o[1])}</div>`).join('')||'<div class="dd-none">Nothing matches</div>';
+  pop.querySelectorAll('.dd-o').forEach(el=>el.onmousedown=e=>{e.preventDefault();pick(el.dataset.v)});return L}
+ btn.onclick=()=>{if(pop)return close();document.querySelectorAll('.dd.open').forEach(d=>d.querySelector('.dd-btn').click());
+  dd.classList.add('open');pop=document.createElement('div');pop.className='dd-pop';pop.innerHTML=`<input placeholder="Search…" aria-label="Search"><div class="dd-list" role="listbox"></div>`;document.body.appendChild(pop);
+  {const r=btn.getBoundingClientRect(),below=innerHeight-r.bottom-12,above=r.top-12,up=below<220&&above>below,room=Math.max(120,(up?above:below)-50),w=Math.max(r.width,200);
+   pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';pop.style.width=w+'px';pop.style.setProperty('--ddh',Math.min(260,room)+'px');
+   if(up)pop.style.bottom=(innerHeight-r.top+4)+'px';else pop.style.top=(r.bottom+4)+'px';
+   const sc=dd.closest('.sec');if(sc)sc.addEventListener('scroll',close,{once:true});addEventListener('resize',close,{once:true})}
+  hi=Math.max(0,opts.findIndex(o=>o[0]===sel.value));const inp=pop.querySelector('input');let L=draw();inp.focus();
+  inp.oninput=()=>{hi=0;L=draw(inp.value)};
+  inp.onkeydown=e=>{if(e.key==='ArrowDown'){hi=Math.min(hi+1,L.length-1);L=draw(inp.value);e.preventDefault()}else if(e.key==='ArrowUp'){hi=Math.max(hi-1,0);L=draw(inp.value);e.preventDefault()}else if(e.key==='Enter'&&L[hi]){pick(L[hi][0])}else if(e.key==='Escape'){close();btn.focus()}};
+  inp.onblur=()=>setTimeout(close,120)}})}
+/* every minute: look for new uploads and notices (real check) */
+setInterval(async()=>{const before=waiting;await loadBell();drawBell();if(waiting>before){const n=waiting-before;pop(`${n} new product${n>1?'s':''} to check`);await loadQueue();if($('p-review').classList.contains('on'))drawRoom();if($('p-dashboard').classList.contains('on'))loadDash()}},60000);
+/* replay a small animation whenever content is swapped */
+function replay(el,cls='anim'){if(!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);
+ el.querySelectorAll&&el.querySelectorAll(':scope>tr,:scope>.tile').forEach((r,i)=>r.style.animationDelay=Math.min(i*35,300)+'ms')}
+new MutationObserver(ms=>ms.forEach(m=>{const t=m.target;if(t.tagName==='TBODY'||t.classList?.contains('tiles'))replay(t);if(t.id==='groups')replay(t)}))
+ .observe(document.querySelector('main'),{childList:true,subtree:true});
+let lastId=null;const _draw=drawRoom;drawRoom=function(){const id=P[cur]&&P[cur].id,changed=id!==lastId,dir=cur>=P.findIndex(p=>p.id===lastId)?'l':'r';lastId=id;_draw();if(changed){const b=$('big');b.classList.remove('l','r');void b.offsetWidth;b.classList.add(dir)}};
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>replay(b.dataset.t==='d'?$('tabD'):$('tabH'))));
+/* idle: no mouse, key, touch or scroll for a while → show the welcome card again */
+let idleT;
+function resetIdle(){clearTimeout(idleT);idleT=setTimeout(async()=>{if(!$('layer').querySelector('.confirm')){await Promise.all([loadQueue(),loadBell()]);await loadDash();welcome(true)}else resetIdle()},(ME0.idleMinutes||5)*60000)}
+['mousemove','keydown','click','scroll','touchstart','wheel'].forEach(e=>addEventListener(e,resetIdle,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resetIdle()});
+/* doubts & rejects, grouped by who raised them */
+let dqT='day',dqK='all',DQS=[];
+async function drawDQ(){try{DQS=(await api(`/notes?period=${dqT}&kind=${{all:'all',doubt:'question',reject:'send_back'}[dqK]}`)).sections}catch(e){toast(esc(e.message));DQS=[]}
+ const G=[['open','Open','Waiting for the uploader','var(--warn)'],['answered','Answered','Uploader replied · re-check','var(--acc)'],['cleared','Cleared','Done · kept 7 days','var(--mut)']];
+ const item=d=>{const isD=d.kind==='question';return `<div style="border:1px solid var(--line);border-radius:var(--cr);padding:10px;background:var(--panel);opacity:${d.status==='cleared'?.6:1};display:flex;flex-direction:column;gap:6px">
+   <div class="pr">${thumb(tpl(d.productId),34)}<div style="min-width:0;flex:1"><b style="font-size:13.5px">${esc(d.product)}</b><div style="font-size:11.5px;color:var(--mut)">to ${esc(d.uploader)} · ${hm(d.at)}</div></div><span class="chip ${isD?'s-doubt':'s-rejected'}">${isD?'❓ Doubt':'✕ Reject'}</span></div>
+   <div style="display:flex;gap:4px;flex-wrap:wrap">${d.reasons.map(r=>`<span class="chip s-pending">${esc(r)}</span>`).join('')}</div>${d.note?`<div style="font-size:12.5px;color:var(--mut)">“${esc(d.note)}”</div>`:''}
+   ${d.answer?`<div style="font-size:12.5px;background:var(--acc-soft);border-radius:var(--cr);padding:5px 8px">💬 <b>${esc(d.answeredBy||d.uploader)}</b>${d.answeredAt?' · '+hm(d.answeredAt):''}: ${esc(d.answer)}</div>`:''}
+   ${d.status==='open'?`<button class="btn b-line" style="padding:6px;font-size:12px" onclick="dqAnswer(${d.id})">💬 Answer this</button>`:''}
+   ${d.status==='answered'?`<button class="btn b-main" style="padding:7px;font-size:12.5px" onclick="dqClear(${d.id})">Re-check now</button>`:''}
+   ${d.status==='cleared'?`<div style="font-size:12px;color:var(--ok);font-weight:600">✅ ${d.fixedItself?(d.mine?'You fixed it yourself':esc(d.clearedBy)+' fixed it'):d.clearedBy==='You'?'Cleared by you':'Cleared by '+esc(d.clearedBy)} · ${hm(d.clearedAt)}</div>`:''}</div>`};
+ $('dqBody').innerHTML=DQS.map(sc=>{const mine=sc.mine,P2=sc.items,cnt=s=>P2.filter(d=>d.status===s).length;
+  return `<div class="card" style="${mine?'border:1.5px solid var(--acc)':''}"><h3>${av(mine?ME0.name:sc.name)} ${mine?'My doubts &amp; rejects':esc(sc.name)+"'s doubts &amp; rejects"}<span style="margin-left:auto;font:500 12.5px var(--f);color:var(--mut)">${cnt('open')} open · ${cnt('answered')} answered · ${cnt('cleared')} cleared</span></h3>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${G.map(([s,t,sub,col])=>`<div style="background:var(--soft);border-radius:var(--cr);padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0"><div><b style="color:${col}">${t} · ${cnt(s)}</b><div style="font-size:11.5px;color:var(--mut)">${sub}</div></div>${P2.filter(d=>d.status===s).map(item).join('')||'<div style="font-size:12px;color:var(--mut)">Nothing here</div>'}</div>`).join('')}</div></div>`}).join('')||'<div class="card hint">No doubts or rejects in this period.</div>'}
+const noteById=id=>DQS.flatMap(s=>s.items).find(n=>n.id===id);
+/* Answer this → open the item first, so it is really fixed before answering */
+window.dqAnswer=async id=>{const d=noteById(id);if(!d)return;(checked[d.productId]=checked[d.productId]||{}).answering=d;await openP(d.productId)};
+window.sendAns=async()=>{const p=P[cur],c=checked[p.id],d=c.answering,v=d.mine?'':(($('ansT2')||{}).value||'').trim();
+ if(!d.mine&&!v){$('ansT2').focus();$('ansT2').placeholder='Tap an answer above or type one';return}
+ try{await api(`/note/${d.id}/answer`,{answer:v})}catch(e){toast(esc(e.message));return}
+ delete c.answering;await loadBell();drawBell();toast(d.mine?'Answer saved':`Answer saved · ${esc(d.raisedBy)} has been told`);location.hash='doubts'};
+/* Re-check now → open the product in the Review room with the question + answer on top */
+window.dqClear=async id=>{const d=noteById(id);if(!d)return;(checked[d.productId]=checked[d.productId]||{}).recheck=d;await openP(d.productId)};
+seg('dqTm',v=>{dqT=v;drawDQ()});seg('dqKind',v=>{dqK=v;drawDQ()});
+/* start */
+(async()=>{try{ME0=await api('/me')}catch(e){document.querySelector('main').innerHTML=`<div class="card hint" style="margin-top:20px">${esc(e.message)}</div>`;return}
+ role();await Promise.all([loadQueue(),loadBell()]);await loadDash();fillWho();drawBell();resetIdle();
+ go();welcome(false)})();
+</script>
+<style>
+.kcwrap{position:fixed;inset:0;z-index:70;background:rgba(15,38,26,.35);display:grid;place-items:center;padding:16px;animation:fadeUp .2s ease-out}
+.kc{width:620px;max-width:100%;max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border-radius:var(--cr);box-shadow:0 20px 50px rgba(15,61,43,.28);padding:18px 20px;font-size:13.5px;animation:popIn .25s ease-out}
+.kch{display:flex;align-items:center;margin-bottom:12px;font-size:15px}.kcx{margin-left:auto;border:0;background:var(--soft);width:30px;height:30px;border-radius:50%;font-size:16px;cursor:pointer;color:var(--mut)}
+.kcg{display:grid;grid-template-columns:1fr 1fr;gap:4px 22px}@media (max-width:560px){.kcg{grid-template-columns:1fr}}
+.kcf{margin-top:12px;color:var(--mut);font-size:12px;text-align:center}
+.kc .kr{display:flex;gap:12px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}.kc .kr kbd{flex:none;min-width:74px;white-space:nowrap}
+.kc kbd,.acts kbd,.pact kbd{font:700 11px var(--f);background:var(--soft);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 7px;min-width:22px;text-align:center;color:var(--fg)}
+.acts .btn::after{font:700 10px var(--f);opacity:.7;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+#appr::after{content:"Enter"}#dbt::after{content:"Q"}#rjt::after{content:"S"}#detOk::after{content:"I";font:700 10px var(--f);opacity:.7;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+#main2::after{content:"F";font:700 10px var(--f);opacity:.7;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+
+</style>
+</body>
+</html>
+<style>
+/* the three columns of the Review room as rounded boxes with a small gap */
+#p-review .rbody{gap:10px;padding:10px;background:var(--stage)}
+#p-review .qcol,#p-review .side,#p-review .stage{border-radius:var(--cr,14px);overflow:hidden}
+#p-review .qcol,#p-review .side{border:1px solid var(--line);box-shadow:0 4px 14px rgba(15,61,43,.06)}
+#p-review .room{border-radius:var(--cr,14px)}
+</style>
+<style>
+/* short messages sit just under the green bar, on the right under the bell, so they never cover the menu */
+.toast{top:calc(84px + env(safe-area-inset-top,0px))!important;left:auto!important;right:calc(20px + env(safe-area-inset-right,0px))!important;transform:none!important}
+/* in the Review room (no green bar) they sit at the top right, clear of the buttons */
+body:has(#p-review.on) .toast{top:calc(14px + env(safe-area-inset-top,0px))!important}
+</style>
+<style>
+/* The preview page ran inside a frame that added these basics; outside it they must be here. */
+[hidden]{display:none!important}
+html,body{margin:0}
+img{max-width:100%}
+</style>
+<style>
+/* centred just under the green bar: the right side is covered by another app's floating bell */
+.toast{top:calc(100px + env(safe-area-inset-top,0px))!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;z-index:80!important}
+body:has(#p-review.on) .toast{top:calc(64px + env(safe-area-inset-top,0px))!important}
+</style>
+<style>
+/* new-notice cards: bottom right, clear of the green bar, the menu and the other app's bell */
+.nt{top:auto!important;bottom:calc(20px + env(safe-area-inset-bottom,0px))!important;right:calc(20px + env(safe-area-inset-right,0px))!important;z-index:75!important}
+/* in the Review room the right bottom holds Put in shop, so they go bottom left over the list */
+body:has(#p-review.on) .nt{right:auto!important;left:calc(20px + env(safe-area-inset-left,0px))!important}
+</style>
+<script>
+/* When a box opens, put the keyboard on it: the main button (Enter = yes),
+   or the text box if it has one. So Enter works even if the page had lost focus. */
+(function(){const L=document.getElementById('layer');if(!L)return;
+ new MutationObserver(()=>{const box=L.querySelector('.confirm');if(!box)return;
+  window.focus();const t=box.querySelector('textarea'),y=box.querySelector('#cy');
+  setTimeout(()=>{if(t){const c=box.querySelector(".card");c.tabIndex=-1;c.focus()}else if(y)y.focus()},30)}).observe(L,{childList:true});})();
+</script>
+
+<style>
+.dz{border:1.5px solid #e9b4ae!important;background:#fff6f5!important}
+.dz h3{color:#a1322b}
+.dzbar{height:10px;background:#f8dcd9;border-radius:999px;overflow:hidden;margin:8px 0}.dzbar>div{height:100%;background:var(--acc);transition:width .4s}
+.dzwarn{display:flex;gap:10px;align-items:flex-start;background:#fdecea;color:#8f2a22;border-radius:var(--cr);padding:10px 12px;margin:10px 0;font-size:13.5px}
+.dzbtn{background:#c9423a!important;color:#fff!important}
+.dzrem{display:flex;gap:10px;align-items:center;border:1.5px solid #e9b4ae;background:#fff6f5;border-radius:var(--cr);padding:12px 14px;margin:0 0 14px;cursor:pointer}
+</style>
+<script>
+/* ===== Old products (Owner only): send the ones that were in the shop before review for checking ===== */
+let OLD=null,oldTick=null;
+async function loadOld(){if(!ME0.owner){OLD=null;return}try{OLD=await api('/old')}catch(e){OLD=null}}
+function left(until){const ms=new Date(until.replace(' ','T')+'Z')-Date.now();if(ms<=0)return '';const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000);return m+':'+String(s).padStart(2,'0')}
+function drawOld(){const box=$('oldBox');if(!box)return;if(!ME0.owner||!OLD){box.hidden=true;return}box.hidden=false;box.classList.add('dz');
+ const o=OLD,pct=o.sent?Math.round(o.checked/o.sent*100):0,t=o.undoUntil?left(o.undoUntil):'';
+ box.innerHTML='<h3>⚠ Old products in the shop</h3>'+
+  (o.notChecked?'<p class="hint" style="margin:0"><b>'+o.notChecked+'</b> items were in the shop before review started. Nobody has checked them yet.</p>'+
+   '<div class="dzwarn">⚠ <span>Sending them puts <b>all '+o.notChecked+'</b> in the reviewers&#39; list. They <b>stay in the shop</b> while they are checked. You can undo for 10 minutes.</span></div>'+
+   '<button class="btn dzbtn" id="oldGo">Send them for checking</button>':'')+
+  (o.sent?'<div style="margin-top:12px;font-weight:600">'+(o.checked>=o.sent?'All old products checked ✓':o.checked+' of '+o.sent+' checked')+'</div><div class="dzbar"><div style="width:'+pct+'%"></div></div>':'')+
+  (t?'<div class="dzwarn" style="background:#fff7e6;color:#7a5200">↩ <span>Changed your mind? <b>'+o.undoLeft+'</b> not checked yet can go back to In shop. Undo closes in <b id="oldLeft">'+t+'</b>.</span></div><button class="btn b-line" id="oldUndo">↩ Undo sending</button>':'')+
+  (!o.notChecked&&!o.sent?'<p class="hint" style="margin:0">Nothing to do: every item in the shop was put there by a reviewer.</p>':'');
+ const g=$('oldGo');if(g)g.onclick=()=>danger('Send '+o.notChecked+' old products for checking?','All '+o.notChecked+' items go into the reviewers&#39; list as <b>To check</b>. They stay in the shop, so customers can still buy them. You can undo for 10 minutes.','Yes, send '+o.notChecked,async()=>{try{OLD=await api('/old',{});toast('Sent '+o.notChecked+' old products for checking. They stay in the shop.');drawOld();if(typeof loadQueue==='function')loadQueue()}catch(e){toast(esc(e.message))}});
+ const u=$('oldUndo');if(u)u.onclick=()=>danger('Undo sending?',o.undoLeft+' items nobody has checked yet go back to <b>In shop</b> without checking. Items already checked stay checked.','Yes, undo',async()=>{try{OLD=await api('/old/undo',{});toast('Undone. Unchecked old products are back to In shop.');drawOld();if(typeof loadQueue==='function')loadQueue()}catch(e){toast(esc(e.message))}});
+ clearInterval(oldTick);if(t)oldTick=setInterval(()=>{const l=left(OLD.undoUntil||'');if(!l){clearInterval(oldTick);loadOld().then(drawOld);return}const e=$('oldLeft');if(e)e.textContent=l},1000)}
+/* the red confirm box */
+function danger(title,body,ok,fn){$('layer').innerHTML='<div class="confirm"><div class="card" style="max-width:440px;border:2px solid #e9b4ae"><h3 style="color:#a1322b;display:flex;gap:8px;align-items:center">⚠ '+title+'</h3><p class="hint">'+body+'</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn b-line" id="cx">Cancel</button><button class="btn dzbtn" id="cy">'+ok+'</button></div></div></div>';
+ $('cx').onclick=()=>$('layer').innerHTML='';$('cy').onclick=()=>{$('layer').innerHTML='';fn()}}
+/* reminder on the Team dashboard (Owner only) */
+function oldReminder(){const el=$('p-dashboard');if(!el||!ME0.owner||!OLD||!OLD.notChecked)return;if(el.querySelector('.dzrem'))return;
+ el.insertAdjacentHTML('afterbegin','<div class="dzrem" onclick="location.hash=&quot;settings&quot;">⚠ <span><b>'+OLD.notChecked+' old items</b> in the shop were never checked. Open Settings to send them for checking.</span><b style="margin-left:auto;color:var(--acc)">Settings ›</b></div>')}
+(function(){const ds=drawSettings;window.drawSettings=drawSettings=async function(){await ds.apply(this,arguments);await loadOld();drawOld()};
+ const d0=dash;window.dash=dash=function(){d0.apply(this,arguments);oldReminder()};
+ loadOld().then(()=>{oldReminder()})})();
+</script>
+<style>
+/* While something is saving or loading, the page is frozen: no second tap, no other button, no keys. */
+body.rv-busy{cursor:progress}
+.rv-lock{position:fixed;inset:0;z-index:95;background:rgba(242,247,243,.35);display:none;place-items:center;cursor:progress}
+body.rv-busy .rv-lock{display:grid}
+.rv-lock span{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--cr);padding:10px 16px;font:600 13.5px var(--f);box-shadow:0 10px 24px rgba(15,61,43,.15);opacity:0;transition:opacity .2s .25s}
+body.rv-busy .rv-lock span{opacity:1}
+.rv-lock i{width:16px;height:16px;border:2.5px solid var(--acc-soft);border-top-color:var(--acc);border-radius:50%;animation:rvspin .7s linear infinite}
+@keyframes rvspin{to{transform:rotate(360deg)}}
+</style>
+<script>
+(function(){const lock=document.createElement('div');lock.className='rv-lock';lock.innerHTML='<span><i></i>Saving… please wait</span>';document.body.appendChild(lock);
+ let busy=0;const on=t=>{busy++;lock.querySelector('span').lastChild.textContent=t;document.body.classList.add('rv-busy')},off=()=>{busy=Math.max(0,busy-1);if(!busy)document.body.classList.remove('rv-busy')};
+ /* every call to the shop goes through api(): count it, freeze the page until it answers */
+ const base=api;window.api=api=async function(path,body){const write=body!==undefined;on(write?'Saving… please wait':'Loading…');try{return await base(path,body)}finally{off()}};
+ /* swallow clicks and keys while frozen (capture phase, before any button sees them) */
+ ['click','dblclick','mousedown','keydown','touchstart'].forEach(ev=>addEventListener(ev,e=>{if(busy){e.stopPropagation();e.preventDefault()}},true));
+})();
+</script>
+<style>
+.sx{position:relative;display:inline-flex;align-items:center;flex:1;min-width:180px}
+.sx>input{width:100%;padding-right:34px!important}
+.sx>button{position:absolute;right:8px;width:22px;height:22px;border:0;border-radius:50%;background:var(--soft);color:var(--mut);font-size:14px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center}
+.sx.has>button{display:flex}.sx>button:hover{background:var(--acc-soft);color:var(--acc)}
+.qcol .sx{flex:none;margin:0 12px 8px;min-width:0}.qcol .sx>input{margin:0!important}
+</style>
+<script>
+/* × inside every search box: shown while something is typed; clears and reloads the full list.
+   Esc in a search box does the same. The words otherwise stay until the user removes them. */
+(function(){['fQ','qQ','pbQ'].forEach(id=>{const inp=document.getElementById(id);if(!inp||inp.parentNode.classList.contains('sx'))return;
+ const w=document.createElement('span');w.className='sx';inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+ const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Clear search');b.title='Clear search';b.textContent='×';w.appendChild(b);
+ const sync=()=>w.classList.toggle('has',!!inp.value);
+ const clear=()=>{inp.value='';sync();inp.dispatchEvent(new Event('input',{bubbles:true}));inp.focus()};
+ b.onclick=e=>{e.preventDefault();clear()};inp.addEventListener('input',sync);
+ inp.addEventListener('keydown',e=>{if(e.key==='Escape'&&inp.value){e.preventDefault();e.stopPropagation();clear()}});sync()})})();
+</script>
+
+<script>
+(function(){const base=api;window.api=api=async function(path,body){const r=await base(path,body);
+ const seg=String(path).split("/"),m=body!==undefined&&seg[1]==="item"&&["fields","photo","putback"].includes(seg[3])?[0,seg[2]]:null;
+ if(m){const id=+m[1],p=P.find(q=>q.id===id);if(p&&p.st==='live'&&!p.upd){DIRTY[id]=true;if(typeof drawGroups==='function'&&DET)try{drawGroups()}catch(e){}}}
+ return r}})();
+</script>
