@@ -7,7 +7,7 @@
             <!-- WhatsApp: which number speaks, and what it says. -->
             <div t-if="state.tab === 'whatsapp' and state.draft.whatsapp" class="st-form">
                 <div class="st-field st-span2">
-                    <span>Send order updates from</span>
+                    <span>Sign-in codes and order updates are sent from</span>
                     <div class="st-wa-session">
                         <Pick label="'WhatsApp session'"
                               value="waSessionValue()"
@@ -28,11 +28,17 @@
                     <!-- The first line is the sentence; what follows is the gateway's stack. -->
                     <small t-if="waSpeaker() and waSpeaker().detail" class="st-wa-detail"
                            t-esc="waSpeaker().detail.split('\n')[0]"/>
+                    <!-- Sign-in codes leave from the same number (phone_link.py), so a
+                         number that is not connected locks customers out too. -->
+                    <p t-if="waNotConnected()" class="st-hint st-warn-red" role="alert">
+                        Customers can't sign in or get order updates until this number is connected.
+                    </p>
                 </div>
                 <p class="st-hint st-span2">
                     The number is set on the WhatsApp panel, not here. Deactivating
                     this database on the panel stops these updates too, and the
                     panel's no-reply footer, when ticked, is added to every one of them.
+                    <button class="mart-link" t-on-click="() => this.openWaPanel()">Open WhatsApp panel</button>
                 </p>
                 <p class="st-hint st-span2">
                     The WhatsApp NEW ORDER menu follows the website's category

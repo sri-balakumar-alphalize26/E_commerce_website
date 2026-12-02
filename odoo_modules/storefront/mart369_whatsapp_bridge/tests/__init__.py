@@ -25,3 +25,4 @@ from . import test_delivery_autosetup
 from . import test_delivery_settings_page
 from . import test_track_places
 from . import test_fleet_map_browser
+from . import test_settings_texts

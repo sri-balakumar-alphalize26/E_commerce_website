@@ -69,6 +69,23 @@ patch(SettingsDesk.prototype, {
         );
     },
 
+    /** The number in use (picked, or the one "Whichever" would use) is not
+     *  connected - or there is no number at all. */
+    waNotConnected() {
+        const speaker = this.waSpeaker();
+        return !speaker || speaker.status !== "connected";
+    },
+
+    /** The WhatsApp gateway's numbers list. Guarded: without the gateway the
+     *  action is not there, and the screen says so instead of breaking. */
+    async openWaPanel() {
+        try {
+            await this.action.doAction("whatsapp_gateway.action_whatsapp_session");
+        } catch {
+            this.state.error = _t("The WhatsApp panel isn't installed on this database.");
+        }
+    },
+
     setWaOn(step, value) {
         this.state.draft.whatsapp.on[step] = value;
     },

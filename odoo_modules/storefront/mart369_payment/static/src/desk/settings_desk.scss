@@ -186,3 +186,13 @@
     font-size: 13px;
     resize: vertical;
 }
+
+// A warning that stops customers: red, not the usual grey hint.
+.st-warn-red {
+    color: #b42318 !important;
+    background: #fef3f2;
+    border: 1px solid #fecdca;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-weight: 600;
+}

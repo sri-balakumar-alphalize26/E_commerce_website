@@ -104,6 +104,23 @@ function waitLabel(mins) {
 // The usual choices for "New for" and "Dormant after"; anything else is Custom.
 const DAY_PRESETS = [15, 30, 45, 60, 90, 120, 150];
 
+/** Leaving a tab with unsaved changes: Save, Discard or Stay. Save only
+ *  saves the tab being left, so this is asked before the edits are lost. */
+export class LeaveTabDialog extends Component {
+    static template = "mart369_payment.LeaveTabDialog";
+    static components = { Dialog };
+    static props = {
+        close: { type: Function },
+        onSave: { type: Function },
+        onDiscard: { type: Function },
+    };
+
+    pick(fn) {
+        this.props.close();
+        fn?.();
+    }
+}
+
 /** Custom number of days, asked for in a small dialog. */
 export class DaysDialog extends Component {
     static template = "mart369_payment.DaysDialog";
@@ -234,8 +251,33 @@ export class SettingsDesk extends Component {
     }
 
     pickTab(tab) {
-        this.state.tab = tab;
-        this.state.error = "";
+        if (tab === this.state.tab) {
+            return;
+        }
+        if (!this.dirty) {
+            this.state.tab = tab;
+            this.state.error = "";
+            return;
+        }
+        this.dialog.add(LeaveTabDialog, {
+            onSave: async () => {
+                await this.save();
+                // A failed save keeps the tab and its edits, with the error shown.
+                if (!this.dirty) {
+                    this.state.tab = tab;
+                }
+            },
+            onDiscard: () => {
+                this.reset();
+                this.state.tab = tab;
+            },
+        });
+    }
+
+    /** Every way of paying is switched off: the checkout can take nothing. */
+    get allPayOff() {
+        const providers = this.state.draft?.pay?.providers || [];
+        return providers.length > 0 && providers.every((p) => p.state === "disabled");
     }
 
     setField(group, key, value) {
