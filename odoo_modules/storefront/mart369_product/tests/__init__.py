@@ -9,3 +9,4 @@ from . import test_variant_reset
 from . import test_variant_media
 from . import test_desk_no_download
 from . import test_show_in_store
+from . import test_settings_badges

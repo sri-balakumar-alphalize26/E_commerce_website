@@ -45,7 +45,16 @@ const VISIBILITY = [
     { key: "requireStock", icon: "box", label: _t("Show only products in stock"), help: _t("Products with no stock left, or whose stock is not counted, are hidden") },
 ];
 
-const PAY_ICON = { cod: "money", wallet: "wallet", gateway: "lock" };
+// The pills under the price on every product (mart369_product, Settings > Badges).
+const BADGES = [
+    { key: "returns", icon: "refresh", label: _t("Returns"), placeholder: _t("7-day replacement") },
+    { key: "warranty", icon: "check", label: _t("Warranty"), placeholder: _t("Warranty as listed"),
+      help: _t("A product's own “Warranty: 1 year” detail is shown instead when it has one") },
+    { key: "cod", icon: "money", label: _t("Cash on delivery"), placeholder: _t("Cash on delivery") },
+    { key: "secure", icon: "lock", label: _t("Secure payment"), placeholder: _t("Secure payment") },
+];
+
+const PAY_ICON ={ cod: "money", wallet: "wallet", gateway: "lock" };
 const PAY_STATE = {
     enabled: [_t("On"), "green"],
     test: [_t("Test mode"), "orange"],
@@ -176,6 +185,7 @@ export class SettingsDesk extends Component {
         this.STORE_FIELDS = STORE_FIELDS;
         this.ALERTS = ALERTS;
         this.VISIBILITY = VISIBILITY;
+        this.BADGES = BADGES;
         this.PAY_ICON = PAY_ICON;
 
         this.state = useState({
@@ -237,6 +247,10 @@ export class SettingsDesk extends Component {
         }
         if (this.state.saved?.visibility) {
             tabs.push(["products", _t("Products"), null]);
+        }
+        // Added by mart369_product: the pills under the price.
+        if (this.state.saved?.badges) {
+            tabs.push(["badges", _t("Badges"), null]);
         }
         tabs.push(["alerts", _t("Alerts"), null]);
         return tabs;
@@ -383,6 +397,10 @@ export class SettingsDesk extends Component {
                 this.state.draft.customers[key] = days;
             },
         });
+    }
+
+    setBadge(key, prop, value) {
+        this.state.draft.badges[key][prop] = value;
     }
 
     setCod(value) {

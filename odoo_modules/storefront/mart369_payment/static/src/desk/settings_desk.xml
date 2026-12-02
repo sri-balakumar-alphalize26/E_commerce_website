@@ -189,6 +189,30 @@
                             </p>
                         </div>
 
+                        <!-- Badges: the pills under the price, for every product (mart369_product). -->
+                        <div t-if="state.tab === 'badges' and state.draft.badges" class="st-rows">
+                            <t t-foreach="BADGES" t-as="b" t-key="b.key">
+                                <div t-if="state.draft.badges[b.key]" class="st-row">
+                                    <span class="st-ic"><Icon n="b.icon" size="18"/></span>
+                                    <span class="st-txt">
+                                        <b t-esc="b.label"/>
+                                        <input type="text" class="form-control form-control-sm mt-1"
+                                               t-att-value="state.draft.badges[b.key].text"
+                                               t-att-placeholder="b.placeholder" t-att-disabled="state.busy"
+                                               t-on-input="(ev) => this.setBadge(b.key, 'text', ev.target.value)"/>
+                                        <small t-if="b.help" t-esc="b.help"/>
+                                    </span>
+                                    <Switch on="!!state.draft.badges[b.key].on" label="b.label"
+                                            disabled="state.busy"
+                                            onChange="(on) => this.setBadge(b.key, 'on', on)"/>
+                                </div>
+                            </t>
+                            <p class="st-hint">
+                                <Icon n="'info'" size="14"/>
+                                <span>These show under the price on every product. One product can still be set to always show or always hide a badge, or have its own words, in Product Page.</span>
+                            </p>
+                        </div>
+
                         <!-- Alerts: the shared settings record. -->
                         <div t-if="state.tab === 'alerts'" class="st-rows">
                             <div t-foreach="ALERTS" t-as="a" t-key="a.key" class="st-row">
