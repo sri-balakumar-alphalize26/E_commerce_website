@@ -207,7 +207,7 @@ export default function ReviewRoom({ startId, startMode, noteId, onBack, flash, 
   const loadItem = useCallback(async (id, keepIdx) => {
     if (!id) return null;
     try {
-      const d = await api(`/admin/review/item/${id}`, { fresh: true });
+      const d = await api(`/admin/review/item/${id}?lists=1`, { fresh: true });
       setItem(d);
       setLoadErr("");
       fillForm(d);
