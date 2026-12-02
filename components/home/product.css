@@ -130,6 +130,13 @@
 .pd-add:hover { background: var(--hm-blue); color: #fff !important; }
 .pd-add:active { transform: scale(0.98); }
 .pd-notify { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid #c9d4dc; background: #fff; color: #51616d !important; }
+.pd-notify:disabled { opacity: 1; cursor: default; }
+.pd-notify-ask { display: grid; gap: 8px; width: 100%; }
+.pd-notify-ask label > span:first-child { font-size: 13.5px; color: #51616d; }
+.pd-notify-row { display: flex; align-items: center; gap: 6px; border: 1.5px solid #c9d4dc; border-radius: 10px; padding: 0 10px; background: #fff; }
+.pd-notify-row input { flex: 1; min-width: 0; height: 42px; border: 0; outline: 0; font-size: 15px; background: transparent; }
+.pd-notify-ask small { color: #7a8893; font-size: 12.5px; }
+.pd-notify-err { color: #b3261e; font-size: 13px; margin: 6px 0 0; }
 .pd-stepper { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; background: linear-gradient(180deg, #0c86be, var(--hm-blue-d)); color: #fff; overflow: hidden; box-shadow: 0 10px 20px -14px rgba(8, 101, 143, 0.9); animation: pd-expand 360ms var(--hm-spring) both; }
 .pd-stepper button { height: 100%; border: 0; background: none; color: #fff !important; font-size: 22px; font-weight: 600; transition: background-color 160ms; }
 .pd-stepper button:hover { background: rgba(255, 255, 255, 0.14); }

@@ -28,6 +28,7 @@ import { STAR_WORDS, fmtDate, useRemote } from "./accountStore";
 import Lightbox, { ReviewMedia } from "./Lightbox";
 import { addressText } from "@/lib/address";
 import { api } from "@/lib/api";
+import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
 import { galleryOf, preload, whenIdle } from "@/lib/images";
 import { toSafeHtml } from "@/lib/safeHtml";
 import { startPreviewBridge } from "./previewBridge";
@@ -643,6 +644,64 @@ function unitPrice(v) {
 }
 
 /* ---------------- page ---------------- */
+/* "Notify me when back in stock". Signed in, the account's own number is
+   used; signed out, the shop answers needPhone and a small mobile box shows.
+   The shop sends one WhatsApp message when the product is back. */
+function NotifyMe({ productId }) {
+  const [state, setState] = useState("idle"); /* idle | ask | busy | done */
+  const [phone, setPhone] = useState("");
+  const [rule, setRule] = useState(null);
+  const [error, setError] = useState("");
+  const send = async (withPhone) => {
+    setState("busy");
+    setError("");
+    try {
+      const body = { product: String(productId) };
+      if (withPhone) {
+        body.phone = (rule?.dial || "") + phone;
+        if (rule?.region) body.country = rule.region;
+      }
+      await api("/stock-alert", { method: "POST", body });
+      setState("done");
+    } catch (e) {
+      if (e?.data?.needPhone && !withPhone) {
+        setState("ask");
+        fetchMobileRule().then((r) => setRule(r));
+        return;
+      }
+      setError(e?.message || "Couldn't save that. Try again in a moment.");
+      setState(withPhone ? "ask" : "idle");
+    }
+  };
+  if (state === "done") {
+    return <button className="pd-notify" disabled><Icon n="bell" size={16} />We'll message you on WhatsApp when it's back.</button>;
+  }
+  if (state === "ask" || (state === "busy" && phone)) {
+    const bad = mobileError(phone, rule);
+    return (
+      <form className="pd-notify-ask" onSubmit={(e) => { e.preventDefault(); if (!bad) send(true); else setError(bad); }}>
+        <label>
+          <span>Your mobile number for a WhatsApp message</span>
+          <span className="pd-notify-row">
+            {rule?.dial ? <b>{rule.dial}</b> : null}
+            <input type="tel" inputMode="numeric" autoComplete="tel-national" value={phone}
+              onChange={(e) => setPhone(cleanMobile(e.target.value, rule))}
+              placeholder={rule?.example || "Mobile number"} aria-label="Mobile number" />
+          </span>
+        </label>
+        {error ? <p className="pd-notify-err" role="alert">{error}</p> : rule ? <small>{mobileHint(rule)}</small> : null}
+        <button className="pd-notify" type="submit" disabled={state === "busy"}><Icon n="bell" size={16} />Notify me</button>
+      </form>
+    );
+  }
+  return (
+    <>
+      <button className="pd-notify" disabled={state === "busy"} onClick={() => send(false)}><Icon n="bell" size={16} />Notify me</button>
+      {error ? <p className="pd-notify-err" role="alert">{error}</p> : null}
+    </>
+  );
+}
+
 export default function ProductDetail({
   p, cart, setQty, address, onBack, onChangeAddress, onExplore, fromRect,
   related = [], variants = [], attrs = [], onVariant, bundle = [], similar = [], recent = [], onViewSimilar, onEditReview,
@@ -813,7 +872,7 @@ export default function ProductDetail({
 
             <div className="pd-cta">
               {oos ? (
-                <button className="pd-notify" onClick={() => flash("We'll notify you when it's back")}><Icon n="bell" size={16} />Notify me</button>
+                <NotifyMe key={p.id} productId={p.id} />
               ) : (
                 <>
                   {qty === 0 && (

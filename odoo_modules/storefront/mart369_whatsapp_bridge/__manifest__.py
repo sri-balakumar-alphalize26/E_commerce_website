@@ -1,6 +1,6 @@
 {
     'name': '369 Mart: WhatsApp Bridge',
-    'version': '19.0.1.11.1',
+    'version': '19.0.1.12.0',
     'category': 'Website',
     'summary': 'One shop across the website and the WhatsApp selling flow',
     'description': """
@@ -48,6 +48,7 @@ What it does:
         'views/product_photos_views.xml',
         'data/bot_rules_rider.xml',
         'views/new_customer_views.xml',
+        'views/stock_alert_views.xml',
     ],
     'assets': {
         'web.assets_backend': [
