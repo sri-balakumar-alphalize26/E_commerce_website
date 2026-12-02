@@ -38,6 +38,23 @@ class PaymentTransaction(models.Model):
                     [('mart369_ref', '=', tx.mart369_order_ref)], limit=1)
             tx.mart369_order_id = order
 
+    def _mart369_group_parts(self):
+        """The orders one online payment covers when it pays a basket from
+        several hubs at once: every part sharing the checkout number this
+        payment was made for. Empty for a payment of one order.
+
+        Found by the number each time rather than stored, because the parts
+        are drafts until paid and going back to change the slot rewrites
+        them; the number they share stays the same."""
+        self.ensure_one()
+        Order = self.env['sale.order'].sudo()
+        if self.mart369_order_id or not self.mart369_order_ref or self.mart369_kind != 'order':
+            return Order.browse()
+        return Order.search([
+            ('mart369_group', '=', self.mart369_order_ref),
+            ('partner_id', '=', self.partner_id.id),
+        ], order='id')
+
     # ------------------------------------------------------------ the money
 
     @api.model
@@ -77,7 +94,8 @@ class PaymentTransaction(models.Model):
         super()._mart369_on_paid()
         order = self.mart369_order_id
         if not order:
-            return False
+            parts = self._mart369_group_parts()
+            return self._mart369_parts_paid(parts) if parts else False
 
         order = order.sudo()
         first_time = order.mart369_state in ('draft', False)
@@ -97,6 +115,35 @@ class PaymentTransaction(models.Model):
         # Every time, not only the first: cash collected at the door lands here
         # long after the order was placed, and its payment must meet the bill.
         order._mart369_settle_invoice()
+        return True
+
+    def _mart369_parts_paid(self, parts):
+        """One payment covered every hub's part: each part is paid in full.
+
+        Each part is placed exactly as a part paid on its own would be. The
+        wallet's share is handed out part by part, in order, so every part
+        records what it really took from the wallet. All or nothing: this
+        only runs once the whole payment is done.
+        """
+        wallet_left = self.mart369_wallet_used or 0.0
+        for order in parts:
+            currency = order.currency_id
+            wallet = currency.round(min(wallet_left, order.amount_total))
+            wallet_left -= wallet
+            first_time = order.mart369_state in ('draft', False)
+            order.write({
+                'mart369_paid': currency.round(order.amount_total),
+                'mart369_wallet_used': wallet,
+                'mart369_txn': self.mart369_txn or self.reference,
+                'mart369_method': self.mart369_app_method or '',
+                'mart369_pay_note': self._mart369_pay_note(),
+            })
+            if first_time:
+                order.write({'mart369_placed_at': fields.Datetime.now()})
+                order._mart369_set_state('placed')
+                order._mart369_spend_coupon()
+                order._mart369_confirm()
+                order._mart369_issue_otp()
         return True
 
     def _mart369_on_accepted(self):
@@ -138,7 +185,14 @@ class PaymentTransaction(models.Model):
         # super() just put the wallet money back; the books follow.
         self._mart369_unbook_wallet_leg()
         order = self.mart369_order_id
-        if not order or order.mart369_state not in ('draft', False):
+        if not order:
+            # One payment for several hubs failed: none of the parts is
+            # placed, and each one's slot is freed.
+            for part in self._mart369_group_parts().filtered(
+                    lambda o: o.mart369_state in ('draft', False)):
+                part._mart369_release_slot()
+            return False
+        if order.mart369_state not in ('draft', False):
             # Already placed: a later failed retry must not unplace it.
             return False
         order.sudo()._mart369_release_slot()

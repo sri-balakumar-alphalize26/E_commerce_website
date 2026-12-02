@@ -28,6 +28,9 @@ _DELETE = {'type': 'http', 'auth': 'user', 'methods': ['DELETE'], 'csrf': False,
 
 # Keys that would mean the browser is trying to hand us a card. Refused loudly,
 # so a well-meaning change to the app cannot quietly start posting one.
+# The ways of paying that go through a gateway, as opposed to cash or the wallet.
+ONLINE = ('upi', 'card', 'netbanking')
+
 _FORBIDDEN = ('num', 'number', 'card', 'cardnum', 'card_number', 'pan', 'cvv', 'cvc')
 
 
@@ -216,6 +219,11 @@ class Mart369PaymentApi(http.Controller):
             if not Provider._mart369_provider_for('cod', self._me(), gross, currency, order=part):
                 cod_ok = False
         methods = ['cod'] if cod_ok else []
+        # One online payment for the whole basket, to the shop, which then
+        # marks every hub's part paid (`_pay_group_online`).
+        online = [code for code in ONLINE if total > 0 and Provider._mart369_provider_for(
+            code, self._me(), currency.round(total), currency)]
+        methods = online + methods
         balance = self._wallet()._mart369_balance()
         if currency.compare_amounts(balance, total) >= 0 and all(
                 Provider._mart369_wallet_provider(p.company_id) for p in parts):
@@ -226,9 +234,10 @@ class Mart369PaymentApi(http.Controller):
             'methods': methods,
             'codLimit': cod.sudo().maximum_amount if cod else 0.0,
             'walletBalance': balance,
-            # Says why there is no online payment, for the checkout to show.
+            # How many parts, and whether online payment is off (only when
+            # no gateway can take the whole basket), for the checkout to show.
             'parts': len(parts),
-            'onlineOff': True,
+            'onlineOff': not online,
         }
 
     def _pay_group(self, parts, method, body):
@@ -240,10 +249,10 @@ class Mart369PaymentApi(http.Controller):
         cannot be paid leaves the wallet untouched. Then the parts are paid in
         turn inside one savepoint: a failure half-way rolls them all back.
         """
+        if method in ONLINE:
+            return self._pay_group_online(parts, method, body)
         if method not in ('cod', 'wallet'):
-            return self._fail(_(
-                "Online payment isn't available yet for a basket from several "
-                "hubs. Pay cash on delivery or with your 369 Wallet."), 'method')
+            return self._fail(_("Choose how you want to pay."), 'method')
         card = self._wallet()
         currency = card.currency_id or request.env.company.currency_id
         Tx = request.env['payment.transaction']
@@ -311,6 +320,77 @@ class Mart369PaymentApi(http.Controller):
             'wallet_used': sum(p[1] for p in plan),
             'payable': sum(p[2] for p in plan),
             'parts': len(txs),
+        }, status=201)
+
+    def _pay_group_online(self, parts, method, body):
+        """ONE online payment for a basket from several hubs.
+
+        Started exactly like the payment of one order - the wallet's share
+        first, then one transaction for the rest, waiting on the gateway -
+        but made out to the checkout number every part shares. When the
+        gateway says paid, every part is placed and marked paid
+        (mart369_order `_mart369_parts_paid`); when it fails or is
+        cancelled, none is, and the wallet's share comes back.
+
+        It is taken by the shop's own gateway, because one card payment can
+        only go to one account; the hubs' parts are settled with the shop
+        in the books afterwards, as with any order taken centrally.
+        """
+        card = self._wallet()
+        currency = card.currency_id or request.env.company.currency_id
+        Tx = request.env['payment.transaction']
+        gross, client_priced = 0.0, False
+        for part in parts:
+            try:
+                amount, priced = Tx._mart369_amount_for(part.mart369_ref, None, currency)
+            except UserError as exc:
+                return self._fail(str(exc), 'amount')
+            gross += amount
+            client_priced = client_priced or priced
+        gross = currency.round(gross)
+        ref = parts[:1].mart369_group
+
+        wallet_used = 0.0
+        if body.get('wallet_use'):
+            wallet_used = currency.round(min(card._mart369_balance(), gross))
+        payable = currency.round(gross - wallet_used)
+        if currency.is_zero(payable):
+            # The wallet covers it all: that is the wallet's own way of paying.
+            return self._pay_group(parts, 'wallet', body)
+
+        token = None
+        if body.get('token_id'):
+            token = self._own_token(body.get('token_id'))
+            if not token:
+                return self._fail(_("No such payment method."), status=404)
+
+        provider = request.env['payment.provider']._mart369_provider_for(
+            method, self._me(), payable, currency)
+        if not provider:
+            return self._fail(_("That way of paying is not available right now."), 'method')
+
+        try:
+            with request.env.cr.savepoint():
+                if wallet_used:
+                    card._mart369_move(
+                        wallet_used, 'spend', _("Order"), sub=_("Order #%s", ref))
+                tx = self._create_tx(
+                    provider, payable, currency, kind='order', card=card, token=token,
+                    order_ref=ref, wallet_used=wallet_used, client_priced=client_priced)
+                tx._set_pending()
+        except UserError as exc:
+            return self._fail(str(exc), 'wallet')
+
+        return self._json({
+            'ok': True,
+            'reference': tx.reference,
+            'references': [tx.reference],
+            'txn': tx.mart369_txn,
+            'state': tx.state,
+            'wallet_used': wallet_used,
+            'payable': payable,
+            'parts': len(parts),
+            'onePayment': True,
         }, status=201)
 
     # -------------------------------------------------------- saved methods

@@ -338,7 +338,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
             <p className="ct-card ct-parts">
               <Icon n="truck" size={16} />
               <span>
-                <b>Arrives in {bill.parts.length} parts</b>, one from each hub:{" "}
+                <b>From {bill.parts.length} hubs: delivered separately</b>, one part from each:{" "}
                 {bill.parts.map((p) => p.seller?.name).filter(Boolean).join(" · ")}. Each part has its own
                 delivery and its own delivery fee.
               </span>

@@ -4,7 +4,7 @@ Priya's bananas come Quick from the Ruwi hub (the shop's own company); the
 cable belongs to Sohar Hub, another company. Her one basket becomes two
 orders - each in its own company, at its own delivery fee, sharing the coupon
 by what each is worth - and one cash-on-delivery payment becomes one per hub.
-Online payment is refused for such a basket for now. A basket from one hub,
+One online payment covers every part. A basket from one hub,
 or a shop with one company, is one order exactly as before.
 """
 
@@ -179,24 +179,90 @@ class TestSplitOrders(SplitFixtures, Mart369OrderHttpCase):
         # One checkout, one use of the coupon.
         self.assertEqual(self.coupon.used_count, 1)
 
-    def test_online_payment_is_refused_for_several_hubs(self):
-        self._place_split()
+    # ------------------------------------------------- one online payment
+
+    def _start_online(self, **overrides):
+        orders = self._place_split(**overrides)
         self.authenticate('order.tester@369mart.test', 'order-tester-369')
         status, answer = self._post('/369mart/payment/pay',
                                     {'order_ref': '369M-SPLIT1', 'method': 'upi'})
-        self.assertEqual(status, 400)
-        self.assertIn('several', answer['error'])
-        self.assertFalse(self.env['payment.transaction'].sudo().search_count(
-            [('mart369_order_ref', 'like', '369M-SPLIT1')]))
+        tx = self.env['payment.transaction'].sudo().search(
+            [('mart369_order_ref', '=', '369M-SPLIT1')])
+        return orders, status, answer, tx
 
-    def test_the_options_offer_only_cash_and_wallet(self):
+    def test_several_hubs_can_start_one_online_payment(self):
+        orders, status, answer, tx = self._start_online()
+        self.assertEqual(status, 201, answer)
+        self.assertTrue(answer['onePayment'])
+        self.assertEqual(answer['parts'], 2)
+        # ONE payment for the whole basket, for what every part comes to.
+        self.assertEqual(len(tx), 1)
+        self.assertEqual(answer['reference'], tx.reference)
+        self.assertEqual(tx.currency_id.compare_amounts(
+            tx.amount, sum(orders.mapped('amount_total'))), 0)
+        self.assertEqual(tx.state, 'pending')
+        self.assertEqual(tx._mart369_group_parts(), orders.sorted('id'))
+        # Nothing is placed until the gateway says paid.
+        self.assertEqual(set(orders.mapped('mart369_state')), {'draft'})
+        self.assertFalse(self.env['payment.transaction'].sudo().search_count(
+            [('mart369_order_ref', 'in', orders.mapped('mart369_ref'))]))
+
+    def test_success_marks_every_part_paid(self):
+        orders, status, answer, tx = self._start_online(coupon='ZZSPLIT10')
+        self.assertEqual(status, 201, answer)
+        tx._set_done()
+        tx._post_process()
+        for order in orders:
+            self.assertEqual(order.mart369_state, 'placed')
+            self.assertEqual(order.currency_id.compare_amounts(
+                order.mart369_paid, order.amount_total), 0)
+            self.assertEqual(order.mart369_txn, tx.mart369_txn)
+        # One checkout, one use of the coupon.
+        self.assertEqual(self.coupon.used_count, 1)
+        # A repeated webhook changes nothing.
+        tx._post_process()
+        self.assertEqual(self.coupon.used_count, 1)
+
+    def test_failure_marks_no_part_paid(self):
+        orders, status, answer, tx = self._start_online()
+        self.assertEqual(status, 201, answer)
+        status, __ = self._post('/369mart/payment/%s/cancel' % tx.reference, {})
+        self.assertEqual(status, 200)
+        self.assertEqual(tx.state, 'cancel')
+        self.assertEqual(set(orders.mapped('mart369_state')), {'draft'})
+        self.assertFalse(any(orders.mapped('mart369_paid')))
+
+    def test_an_errored_payment_marks_no_part_paid(self):
+        orders, status, answer, tx = self._start_online()
+        tx._set_error('Declined')
+        tx._post_process()
+        self.assertEqual(set(orders.mapped('mart369_state')), {'draft'})
+        self.assertFalse(any(orders.mapped('mart369_paid')))
+
+    def test_one_hub_online_payment_is_unchanged(self):
+        order = self._place(address_id=self.pinned.id, ref='369M-ONEHUB2')
+        self.assertFalse(order.mart369_group)
+        self.authenticate('order.tester@369mart.test', 'order-tester-369')
+        status, answer = self._post('/369mart/payment/pay',
+                                    {'order_ref': '369M-ONEHUB2', 'method': 'upi'})
+        self.assertEqual(status, 201, answer)
+        self.assertNotIn('onePayment', answer)
+        tx = self.env['payment.transaction'].sudo().search(
+            [('reference', '=', answer['reference'])])
+        self.assertEqual(tx.mart369_order_id, order)
+        self.assertFalse(tx._mart369_group_parts())
+        tx._set_done()
+        tx._post_process()
+        self.assertEqual(order.mart369_state, 'placed')
+
+    def test_the_options_offer_online_cash_and_wallet(self):
         self._place_split()
         self.authenticate('order.tester@369mart.test', 'order-tester-369')
         response = self.url_open('/369mart/payment/options?amount=260&order_ref=369M-SPLIT1')
         answer = response.json()
-        self.assertTrue(answer['onlineOff'])
+        self.assertFalse(answer['onlineOff'])
         self.assertEqual(answer['parts'], 2)
-        self.assertNotIn('upi', answer['methods'])
+        self.assertIn('upi', answer['methods'])
         self.assertIn('cod', answer['methods'])
 
     def test_the_checkout_number_finds_every_part_once_paid(self):

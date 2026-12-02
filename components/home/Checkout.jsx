@@ -805,7 +805,9 @@ export default function CheckoutPage({
                   <Icon n="truck" size={15} />
                   <span>
                     This basket comes from {bill.parts?.length || options?.parts} hubs, so it arrives in {bill.parts?.length || options?.parts} parts.
-                    Pay cash on delivery (each rider collects their part) or with your 369 Wallet. Paying online for several hubs is coming soon.
+                    {options && !options.onlineOff
+                      ? " One payment covers every part: if it goes through, all parts are paid; if it fails, none is."
+                      : " Pay cash on delivery (each rider collects their part) or with your 369 Wallet."}
                   </span>
                 </p>
               )}
