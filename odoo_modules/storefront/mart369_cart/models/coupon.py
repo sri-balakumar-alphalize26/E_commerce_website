@@ -124,6 +124,36 @@ class Mart369Coupon(models.Model):
             return False
         return True
 
+    @api.model
+    def _mart369_why(self, code, sums, today=None):
+        """Why a typed code does or does not work on this basket.
+
+        The same rules as picking a code from the list - `_mart369_live`,
+        then `_mart369_discount` - read one step at a time so the cart can say
+        which one stopped it. One of: 'ok', 'empty', 'unknown', 'not_started',
+        'expired', 'used_up', 'items' (meant for the other storefront's
+        items), 'min' (spend more), 'nothing' (works, but saves nothing yet).
+        """
+        if not (code or '').strip():
+            return 'empty'
+        coupon = self._mart369_find(code)
+        if not coupon:
+            return 'unknown'
+        today = today or fields.Date.context_today(self)
+        if coupon.starts_on and today < coupon.starts_on:
+            return 'not_started'
+        if coupon.ends_on and today > coupon.ends_on:
+            return 'expired'
+        if coupon.limit_total and coupon.used_count >= coupon.limit_total:
+            return 'used_up'
+        if coupon.group and not sums.get(coupon.group):
+            return 'items'
+        if coupon._mart369_base(sums) < (coupon.min_spend or 0.0):
+            return 'min'
+        if coupon._mart369_discount(sums) <= 0:
+            return 'nothing'
+        return 'ok'
+
     # ----------------------------------------------------------- the money
 
     def _mart369_base(self, sums):
@@ -146,6 +176,10 @@ class Mart369Coupon(models.Model):
             return 0.0
         base = self._mart369_base(sums)
         if base < (self.min_spend or 0.0):
+            return 0.0
+        if self.group and base <= 0:
+            # A code for Quick (or Express) items cuts nothing off a basket
+            # with none of them - not even a flat amount.
             return 0.0
 
         if self.kind == 'free_delivery':

@@ -476,6 +476,15 @@ class Mart369Cart(models.AbstractModel):
         coupon_record = self.env['mart369.coupon']._mart369_find(coupon)
         coupon_off = coupon_record._mart369_discount(sums) if coupon_record else 0.0
         coupon_valid = bool(coupon_record) and coupon_off > 0
+        # Why a typed code did or did not apply, for the "Enter coupon code"
+        # box. Empty when no code was sent, so old callers see nothing new.
+        coupon_text = coupon if isinstance(coupon, str) else ''
+        coupon_reason = (self.env['mart369.coupon']._mart369_why(coupon_text, sums)
+                         if coupon_text.strip() else '')
+        coupon_need = 0.0
+        if coupon_reason == 'min':
+            coupon_need = max(0.0, (coupon_record.min_spend or 0.0)
+                              - coupon_record._mart369_base(sums))
 
         blocked = self._mart369_blocked(rules, present, sub, gross)
 
@@ -488,6 +497,9 @@ class Mart369Cart(models.AbstractModel):
             'coupons': offers,
             'couponValid': coupon_valid,
             'couponOff': round(coupon_off, 2),
+            'couponCode': coupon_record.code if coupon_record else '',
+            'couponReason': coupon_reason,
+            'couponNeed': round(coupon_need, 2),
             'total': round(total, 2),
             'saved': round(mrp - gross + coupon_off, 2),
             'count': count,

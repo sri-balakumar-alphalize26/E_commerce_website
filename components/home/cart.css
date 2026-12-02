@@ -266,3 +266,16 @@
   .ct-page *, .ct-page *::before, .ct-page *::after, .hm-view-cart { animation: none !important; transition: none !important; }
   .ct-coupon { opacity: 1; transform: none; }
 }
+
+/* "Enter coupon code" box (cart and checkout) */
+.ct-codebox { padding: 12px 14px; display: grid; gap: 8px; }
+.ct-codebox-row { display: flex; gap: 8px; align-items: stretch; }
+.ct-codebox-row input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid #d5e0e8; border-radius: 10px; font: inherit; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; background: #fff; color: inherit; }
+.ct-codebox-row input::placeholder { text-transform: none; letter-spacing: 0; color: #8a9aa6; }
+.ct-codebox-row input:focus { outline: none; border-color: var(--hm-blue); box-shadow: 0 0 0 3px rgba(0, 110, 200, 0.12); }
+.ct-codebox-btn { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--hm-blue); color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; }
+.ct-codebox-btn:disabled { background: #c9d5de; cursor: not-allowed; }
+.ct-codebox-msg { margin: 0; font-size: 13px; font-weight: 700; }
+.ct-codebox-msg.ct-ok { color: #1a8a4a; }
+.ct-codebox-msg.ct-bad { color: #c0392b; }
+.ct-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

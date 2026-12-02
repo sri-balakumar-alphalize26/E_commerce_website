@@ -568,3 +568,6 @@
 }
 .co-contact { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .co-contact-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #fff; border: 1px solid currentColor; color: inherit; font-weight: 700; text-decoration: none; font-size: 13px; }
+
+/* "Enter coupon code" at checkout (the box itself is styled in cart.css) */
+.ct-codebox.co-codebox { padding: 0; margin: 12px 0 4px; }

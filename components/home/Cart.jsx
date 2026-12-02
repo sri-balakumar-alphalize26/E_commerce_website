@@ -218,6 +218,66 @@ function CouponSheet({ open, onClose, coupons, offers, applied, onApply }) {
   );
 }
 
+/* Why a typed code did not work, in the shop's words. The reason comes from
+   the shop (`couponReason` on the bill), which applies exactly the rules a
+   code picked from the list goes through. */
+export function couponMessage(reason, need = 0) {
+  switch (reason) {
+    case "unknown": return "This code isn't valid";
+    case "expired": return "This code has expired";
+    case "not_started": return "This code isn't active yet";
+    case "used_up": return "This code has been fully used";
+    case "items": return "This code isn't for these items";
+    case "min": return need > 0 ? `Add ${money(need)} more to use this code` : "Add a little more to use this code";
+    case "nothing": return "This code saves nothing on this cart yet";
+    default: return "This code can't be used right now";
+  }
+}
+
+/* "Enter coupon code" with an Apply button - for a code from a flyer, which
+   may not be in the list. It asks the shop for this basket's bill with the
+   typed code and only applies it when the shop says it saves something. */
+export function CouponCodeBox({ cart, addressId = null, slotFee = 0, applied = null, onApply, className = "" }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const submit = async (e) => {
+    e?.preventDefault?.();
+    const typed = code.trim().toUpperCase();
+    if (!typed || busy) return;
+    if (applied && applied.toUpperCase() === typed) { setMsg({ ok: false, text: "Already applied" }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      const body = { items: cart, coupon: typed, slotFee };
+      if (addressId) body.addressId = addressId;
+      const r = await api("/cart/bill", { method: "POST", body });
+      if (r?.couponValid) {
+        const name = r.couponCode || typed;
+        setMsg({ ok: true, text: `${name} applied · You save ${money(r.couponOff)}` });
+        setCode("");
+        onApply?.(name, r.couponOff);
+      } else {
+        setMsg({ ok: false, text: couponMessage(r?.couponReason, r?.couponNeed) });
+      }
+    } catch {
+      setMsg({ ok: false, text: "Couldn't check this code. Please try again." });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className={"ct-codebox " + className} onSubmit={submit}>
+      <label className="ct-codebox-row">
+        <span className="ct-sr">Enter coupon code</span>
+        <input value={code} onChange={(e) => { setCode(e.target.value); setMsg(null); }} placeholder="Enter coupon code"
+          autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={40} aria-label="Enter coupon code" />
+        <button type="submit" className="ct-codebox-btn" disabled={!code.trim() || busy}>{busy ? "Checking…" : "Apply"}</button>
+      </label>
+      {msg && <p className={"ct-codebox-msg" + (msg.ok ? " ct-ok" : " ct-bad")} role="status">{msg.text}</p>}
+    </form>
+  );
+}
+
 const INSTRUCTIONS = [
   { key: "note", label: "Leave a note", icon: "note" },
   { key: "nocall", label: "Avoid calling", icon: "phoneOff" },
@@ -308,6 +368,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
             </span>
             <Icon n="right" size={18} />
           </button>
+          <CouponCodeBox cart={cart} addressId={addressId} applied={couponValid ? coupon : null} onApply={(c) => setCoupon(c)} className="ct-card" />
 
           {nextFree > 0 ? (
             <div className="ct-card ct-free">

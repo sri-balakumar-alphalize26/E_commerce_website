@@ -17,7 +17,7 @@ import { createPortal } from "react-dom";
 import { Icon, Thumb, money } from "./shared";
 import AddressForm from "./AddressForm";
 import { addressLines, addressText, phoneText } from "@/lib/address";
-import { Amount, computeBill, useBill, useRules } from "./Cart";
+import { Amount, CouponCodeBox, computeBill, useBill, useRules } from "./Cart";
 import { useRemote } from "./accountStore";
 import { BANKS, BRAND_LABEL, UPI_APPS, newOrderId } from "./payment";
 import { EARN_WHEN, pointsText, pointsWhy } from "./points";
@@ -549,7 +549,8 @@ export default function CheckoutPage({
   cart, byId, draft = {}, addresses, onSaveAddress, addressForm, me, address, onSelectAddress, addrBusy = false,
   walletBalance = 0, onBack, onPlaced, ready = true,
 }) {
-  const coupon = draft.coupon || null;
+  /* The cart's pick, or a code typed here in "Enter coupon code". */
+  const [coupon, setCoupon] = useState(draft.coupon || null);
   const { rules, coupons } = useRules();
   const slots = useSlots();
   const [step, setStep] = useState(address ? 2 : 1);
@@ -683,6 +684,14 @@ export default function CheckoutPage({
      written writes it again - the same draft, re-priced - and puts the
      switch back, saying why, if the shop says no (the balance changed
      meanwhile, or they were used at the store today). */
+  /* A code typed at checkout after the order was written: write the same
+     draft again with it, so the order and the bill agree. */
+  const couponSeen = useRef(coupon);
+  useEffect(() => {
+    if (couponSeen.current === coupon) return;
+    couponSeen.current = coupon;
+    if (ordered) place.run(() => api("/orders", { method: "POST", body: orderBody(usePoints) }));
+  }, [coupon]); // eslint-disable-line
   const [pointsBusy, setPointsBusy] = useState(false);
   const [pointsErr, setPointsErr] = useState("");
   const togglePoints = async (on) => {
@@ -834,7 +843,9 @@ export default function CheckoutPage({
               {job ? <i className="co-spin co-spin-w" /> : <>{step === 3 && <Icon n="lock" size={15} />}{cta.label}</>}
             </button>
             {step === 3 && hint && <p className="co-hintline" key={hint}>{hint}</p>}
-            {coupons.length > 0 && !coupon && <p className="co-muted co-small">Have a coupon? <button className="co-link" onClick={onBack}>Apply it in the cart</button></p>}
+            {!coupon && <CouponCodeBox cart={cart} addressId={address?.id} slotFee={priority} onApply={(c) => setCoupon(c)} className="co-codebox" />}
+            {coupon && bill.couponOff > 0 && <p className="co-muted co-small">{coupon} applied · <button className="co-link" onClick={() => setCoupon(null)} disabled={place.busy || !!job}>Remove</button></p>}
+            {coupons.length > 0 && !coupon && <p className="co-muted co-small">Or <button className="co-link" onClick={onBack}>pick one from the list in the cart</button></p>}
             <p className="co-trust"><Icon n="shield" size={14} />Payments are encrypted and processed by a PCI DSS compliant gateway.</p>
           </section>
         </aside>

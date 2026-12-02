@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Delivery & Pricing',
-    'version': '19.0.1.11.0',
+    'version': '19.0.1.12.0',
     'category': 'Website',
     'summary': 'The bill, delivery fees, coupons, service areas and slots.',
     'description': """
