@@ -244,6 +244,41 @@ function PointsRow({ points, on, onChange, busy, error = "" }) {
   );
 }
 
+/* The shop's own number, from its Contact page. Only fetched when the
+   "we cannot take a payment" note shows; no number means nothing extra. */
+function ShopContact() {
+  const { data } = useResource("/pages/contact");
+  const phone = data && data.ok !== false ? data.contact?.phone || "" : "";
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+  return (
+    <span className="co-contact">
+      <a className="co-contact-btn" href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer"><Icon n="chat" size={15} />WhatsApp us</a>
+      <a className="co-contact-btn" href={`tel:${phone.replace(/[^\d+]/g, "")}`}><Icon n="phone" size={15} />Call {phone}</a>
+    </span>
+  );
+}
+
+/* A step that failed says so beside the button, instead of the button just
+   coming back as if nothing happened. */
+function StepError({ error, step, onRetry, onEditCart, busy }) {
+  if (!error) return null;
+  const what = step === 3 ? "We couldn't start your payment." : "We couldn't move on to payment.";
+  return (
+    <div className="co-steperr" role="alert">
+      <Icon n="info" size={16} />
+      <span>
+        <b>{what}</b>
+        {error.message && error.message !== what ? error.message : "Please try again in a moment."}
+        <span className="co-steperr-acts">
+          <button className="co-link" onClick={onRetry} disabled={busy}>Try again</button>
+          <button className="co-link" onClick={onEditCart}>Edit cart</button>
+        </span>
+      </span>
+    </div>
+  );
+}
+
 /* ---------------- 3 payment ---------------- */
 function PaymentStep({ payable, pay, setPay, wallet, walletUse, setWalletUse, walletBal, offered, optionsPending, codLimit, cards = [], upis = [] }) {
   const set = (patch) => setPay((p) => ({ ...p, ...patch }));
@@ -291,6 +326,7 @@ function PaymentStep({ payable, pay, setPay, wallet, walletUse, setWalletUse, wa
               <b>We cannot take a payment for this order right now.</b>
               Nothing you have done is wrong - no way of paying is switched on
               at our end. Please get in touch and we will sort it out.
+              <ShopContact />
             </span>
           )}
         </div>
@@ -793,6 +829,7 @@ export default function CheckoutPage({
             </dl>
             {bill.points?.earn > 0 && <p className="co-earn" key={bill.points.earn}><Icon n="coin" size={15} />You'll earn {pointsText(bill.points.earn)} points {EARN_WHEN[bill.points.earnOn] || EARN_WHEN.delivered}</p>}
             {bill.saved > 0 && <p className="co-saving" key={bill.saved}><Icon n="gift" size={15} />You're saving {money(bill.saved)} on this order</p>}
+            <StepError error={place.error} step={step} busy={place.busy} onRetry={() => { place.clearError(); cta.go(); }} onEditCart={onBack} />
             <button className={"co-primary co-paybtn" + (step === 3 && !methodReady ? " co-soft" : "")} disabled={step === 1 && (!address || addrBusy) || bill.blocked || !bill.priced || !!job || place.busy || cannotPay} onClick={cta.go}>
               {job ? <i className="co-spin co-spin-w" /> : <>{step === 3 && <Icon n="lock" size={15} />}{cta.label}</>}
             </button>
@@ -803,6 +840,7 @@ export default function CheckoutPage({
         </aside>
       </div>
 
+      <div className="co-mbar-err"><StepError error={place.error} step={step} busy={place.busy} onRetry={() => { place.clearError(); cta.go(); }} onEditCart={onBack} /></div>
       <div className="co-mbar">
         <div><small>{step === 3 ? "To pay" : "Total"}</small><Amount value={step === 3 ? payable : gross} /></div>
         <button className="co-primary" disabled={(step === 1 && (!address || addrBusy)) || bill.blocked || !bill.priced || !!job || place.busy || cannotPay} onClick={cta.go}>{job || place.busy ? <i className="co-spin co-spin-w" /> : cta.label}</button>

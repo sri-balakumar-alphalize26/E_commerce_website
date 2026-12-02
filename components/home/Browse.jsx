@@ -1057,12 +1057,15 @@ export function SiteFooter() {
   const { data: ft } = useResource("/footer");
   const set = ft && ft.ok !== false ? ft : null;
   const all = catalog?.categories || [];
+  /* Each footer link keeps its real address (open in a new tab, copy, search
+     engines), while a plain click still moves inside the page. */
+  const go = (href, fn) => Object.assign(fn, { href });
   const shop = set
-    ? set.shop.map((c) => [c.name, () => nav("category", c.slug)])
-    : all.slice(0, FOOTER_CATS).map((c) => [c.name, () => nav("category", c.slug)]);
-  if (set ? set.more : all.length > FOOTER_CATS) shop.push(["All categories", () => nav("categories")]);
-  const page = (slug) => () => nav("page", slug);
-  const track = ["Track your order", () => nav("account", "orders")];
+    ? set.shop.map((c) => [c.name, go(routeToPath("category", c.slug), () => nav("category", c.slug))])
+    : all.slice(0, FOOTER_CATS).map((c) => [c.name, go(routeToPath("category", c.slug), () => nav("category", c.slug))]);
+  if (set ? set.more : all.length > FOOTER_CATS) shop.push(["All categories", go(routeToPath("categories"), () => nav("categories"))]);
+  const page = (slug) => go(routeToPath("page", slug), () => nav("page", slug));
+  const track = ["Track your order", go(routeToPath("account", "orders"), () => nav("account", "orders"))];
   const pageCols = set?.columns?.length
     ? set.columns.map((c) => [c.title, (c.key === "help" ? [track] : []).concat(c.links.map((l) => [l.label, page(l.slug)]))])
     : [
@@ -1070,7 +1073,7 @@ export function SiteFooter() {
       ["Company", [["About 369 Mart", page("about")], ["Careers", page("careers")], ["Sell on 369 Mart", page("sell")], ["Press", page("press")]]],
       ["Policies", [["Terms of use", page("terms")], ["Privacy policy", page("privacy")], ["Shipping policy", page("shipping-policy")], ["Grievance redressal", page("grievance")]]],
     ];
-  const cols = [["Shop", shop.concat([["Offers", () => nav("offers")]])], ...pageCols];
+  const cols = [["Shop", shop.concat([["Offers", go(routeToPath("offers"), () => nav("offers"))]])], ...pageCols];
   const tagline = set ? set.tagline : "Computer parts and gear. In minutes, or in days.";
   const apps = set ? set.apps : null;
   return (
@@ -1091,7 +1094,7 @@ export function SiteFooter() {
           {cols.map(([title, links], k) => (
             <nav key={title} className="ft-col" style={{ "--k": k }} aria-label={title}>
               <h4>{title}</h4>
-              {links.map(([l, fn]) => <a key={l} href="#" onClick={(e) => { e.preventDefault(); fn?.(); }}>{l}</a>)}
+              {links.map(([l, fn]) => <a key={l} href={fn?.href || "#"} onClick={(e) => { e.preventDefault(); fn?.(); }}>{l}</a>)}
             </nav>
           ))}
         </div>

@@ -554,3 +554,17 @@
 .co-nopay { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 13px 15px; border-radius: 12px; background: #fdf3e3; border: 1px solid #f3dcae; color: #8a5a06; font-size: 14px; line-height: 1.5; animation: hm-rise 360ms var(--hm-ease) both; }
 .co-nopay .hm-ic { flex: none; margin-top: 2px; }
 .co-nopay b { display: block; font-weight: 800; margin-bottom: 2px; }
+
+/* A failed step, shown above the button; and the shop's contact buttons. */
+.co-steperr { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 10px; padding: 12px 14px; border-radius: 12px; background: #fdecec; border: 1px solid #f5c2c2; color: #9b1c1c; font-size: 14px; line-height: 1.5; }
+.co-steperr .hm-ic { flex: none; margin-top: 2px; }
+.co-steperr b { display: block; font-weight: 800; margin-bottom: 2px; }
+.co-steperr-acts { display: flex; gap: 14px; margin-top: 6px; }
+.co-mbar-err { display: none; }
+@media (max-width: 860px) {
+  .co-side .co-steperr { display: none; }
+  .co-mbar-err { display: block; position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 80px); z-index: 71; }
+  .co-mbar-err .co-steperr { margin: 0; box-shadow: 0 8px 24px -12px rgba(19, 33, 43, 0.45); }
+}
+.co-contact { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.co-contact-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #fff; border: 1px solid currentColor; color: inherit; font-weight: 700; text-decoration: none; font-size: 13px; }
