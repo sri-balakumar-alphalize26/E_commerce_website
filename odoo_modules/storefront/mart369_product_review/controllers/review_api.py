@@ -104,15 +104,17 @@ class Mart369ProductReviewApi(http.Controller):
 
     # ----------------------------------------------------------- item payload
 
-    def _item(self, product):
+    def _item(self, product, lists=False):
+        """The item for the room. The pick lists (categories, units, taxes)
+        never change while reviewing, so they are sent only when asked for
+        (the first open); saves leave them out."""
+        payload = self._item_core(product)
+        if lists:
+            payload['lists'] = self._lists(product)
+        return payload
+
+    def _lists(self, product):
         env = request.env
-        me = env.user
-        categ_id, categ_name = self._m2o(product.categ_id)
-        uom_id, uom_name = self._m2o(product.uom_id)
-        in_stock = None
-        variants = product.product_variant_ids
-        if 'free_qty' in variants._fields:
-            in_stock = sum(variants.mapped('free_qty'))
         lists = {
             'categories': [{'id': c.id, 'name': c.complete_name}
                            for c in env['product.category'].search([], order='complete_name')],
@@ -129,6 +131,17 @@ class Mart369ProductReviewApi(http.Controller):
                     seen.add(t.name)
                     taxes.append({'id': t.id, 'name': t.name})
             lists['taxes'] = taxes
+        return lists
+
+    def _item_core(self, product):
+        env = request.env
+        me = env.user
+        categ_id, categ_name = self._m2o(product.categ_id)
+        uom_id, uom_name = self._m2o(product.uom_id)
+        in_stock = None
+        variants = product.product_variant_ids
+        if 'free_qty' in variants._fields:
+            in_stock = sum(variants.mapped('free_qty'))
         return {
             'ok': True,
             'card': product._mart369_review_card(),
@@ -153,7 +166,6 @@ class Mart369ProductReviewApi(http.Controller):
             'infoOk': bool(product.review_info_ok),
             'notes': [n._mart369_row(me) for n in product.review_note_ids],
             'history': [l._mart369_row(me) for l in product.review_log_ids[:50]],
-            'lists': lists,
         }
 
     # ---------------------------------------------------------------- queue
@@ -170,18 +182,28 @@ class Mart369ProductReviewApi(http.Controller):
                 base += ['|', ('review_submitted_at', '>=', since),
                          '&', ('review_submitted_at', '=', False), ('create_date', '>=', since)]
             Product = request.env['product.template']
-            counts = {s: Product.search_count(base + [('review_state', '=', s)]) for s in STATES}
+            # One grouped count for every state, not one query per state.
+            found = dict(Product._read_group(base + [('review_state', 'in', STATES)],
+                                             ['review_state'], ['__count']))
+            counts = {s: found.get(s, 0) for s in STATES}
             counts['all'] = sum(counts.values())
-            wanted = list(STATES) if state in ('all', '', None) else [state]
-            rows = Product.search(base + [('review_state', 'in', wanted)],
-                                  order='review_submitted_at asc, id asc', limit=300)
-            return self._json({'ok': True, 'rows': [p._mart369_review_card() for p in rows],
+            order = 'review_submitted_at asc, id asc'
+            if state in ('all', '', None):
+                # Everything the room needs in one call: the waiting items,
+                # and from the shop only those with a new photo to check.
+                rows = Product.search(base + [('review_state', 'in', [s for s in STATES if s != 'live'])],
+                                      order=order, limit=1200)
+                rows |= Product.search(base + [('review_state', '=', 'live'), ('review_new_photo', '=', True)],
+                                       order=order, limit=300)
+            else:
+                rows = Product.search(base + [('review_state', '=', state)], order=order, limit=300)
+            return self._json({'ok': True, 'rows': rows._mart369_review_cards(),
                                'counts': counts, 'found': len(rows)})
         return self._run(go)
 
     @http.route('/369mart/admin/review/item/<int:pid>', **_GET)
-    def item(self, pid, **kwargs):
-        return self._run(lambda: self._json(self._item(self._product(pid))))
+    def item(self, pid, lists='', **kwargs):
+        return self._run(lambda: self._json(self._item(self._product(pid), lists=bool(lists))))
 
     # ---------------------------------------------------------------- fields
 
@@ -423,7 +445,7 @@ class Mart369ProductReviewApi(http.Controller):
             elif user:
                 domain.append(('review_published_by', '=', int(user)))
             rows = request.env['product.template'].search(domain, order='review_published_at desc', limit=300)
-            return self._json({'ok': True, 'rows': [p._mart369_review_card() for p in rows],
+            return self._json({'ok': True, 'rows': rows._mart369_review_cards(live_problems=True),
                                'found': len(rows)})
         return self._run(go)
 

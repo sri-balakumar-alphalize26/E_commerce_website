@@ -11,7 +11,9 @@
     &.o_m369_pill_red { background: #fee2e2; color: #991b1b; }
     &.o_m369_pill_orange { background: #fef3c7; color: #92400e; }
     &.o_m369_pill_green { background: #dcfce7; color: #166534; }
+    max-width: 100%;
     .o_m369_dot { width: 8px; height: 8px; }
+    .o_m369_word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .o_m369_eye { color: inherit; opacity: .75; }
     .o_m369_eye:hover { opacity: 1; }
     .o_m369_eye { color: #6b7280; line-height: 1; }

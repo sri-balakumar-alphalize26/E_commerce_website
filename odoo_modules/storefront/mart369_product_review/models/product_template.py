@@ -140,7 +140,9 @@ class ProductTemplate(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         products = super().create(vals_list)
-        if self.env.context.get('mart369_review_system') or not self._mart369_review_on():
+        # Module data (demo shops, seeds) loads as it was written.
+        if self.env.context.get('mart369_review_system') or self.env.context.get('install_mode') \
+                or not self._mart369_review_on():
             return products
         # Products 1.6.17 starts every product in the shop; with the check on,
         # it waits for a reviewer instead.
@@ -151,7 +153,7 @@ class ProductTemplate(models.Model):
         return products
 
     def write(self, vals):
-        system = self.env.context.get('mart369_review_system')
+        system = self.env.context.get('mart369_review_system') or self.env.context.get('install_mode')
         if not system and vals.get('is_published') and self._mart369_review_on() \
                 and any(p.review_state != 'live' for p in self):
             raise UserError(_('This item has to be checked first. Send it for checking; '
@@ -461,7 +463,8 @@ class ProductTemplate(models.Model):
         product = self.sudo()
         state = product.review_state or 'live'
         colour = {'live': 'green', 'doubt': 'orange', 'rejected': 'orange'}.get(state, 'red')
-        rows = [log._mart369_row() for log in product.review_log_ids]
+        logs = product.review_log_ids.sorted(lambda l: (l.create_date, l.id), reverse=True)
+        rows = [log._mart369_row() for log in logs]
         rows.append({
             'id': 0, 'action': 'created', 'label': _('Created'), 'detail': '',
             'who': 'You' if product.create_uid == self.env.user else product.create_uid.name or '',
@@ -475,14 +478,44 @@ class ProductTemplate(models.Model):
             'history': rows,
         }
 
-    def _mart369_review_card(self):
+    def _mart369_review_cards(self, live_problems=False):
+        """Many list lines at once: the last history line, photo counts and
+        main photos are read in a few queries for the whole batch, not per
+        item. The shop-rule check of live items is left out unless asked
+        (the item itself carries it when opened)."""
+        if not self:
+            return []
+        ids = self.ids
+        Log = self.env['mart369.product.review.log'].sudo()
+        last_ids = [max_id for _p, max_id in Log._read_group(
+            [('product_id', 'in', ids)], ['product_id'], ['id:max'])]
+        last = {l.product_id.id: l for l in Log.browse(last_ids)}
+        counts = {}
+        if 'product_template_image_ids' in self._fields:
+            counts = {p.id: n for p, n in self.env['product.image'].sudo().with_context(
+                active_test=False)._read_group([('product_tmpl_id', 'in', ids)],
+                                               ['product_tmpl_id'], ['__count'])}
+        mains = set(self.env['ir.attachment'].sudo().search([
+            ('res_model', '=', 'product.template'), ('res_id', 'in', ids),
+            ('res_field', '=', 'image_1920'), ('file_size', '>', 0)]).mapped('res_id'))
+        return [p._mart369_review_card(pre={
+            'last': last.get(p.id), 'photos': counts.get(p.id, 0) + (1 if p.id in mains else 0),
+            'live_problems': live_problems}) for p in self]
+
+    def _mart369_review_card(self, pre=None):
         """One line in a list."""
         self.ensure_one()
-        last = self.review_log_ids[:1]
+        if pre is None:
+            pre = {'last': self.review_log_ids.sorted(lambda l: (l.create_date, l.id), reverse=True)[:1],
+                   'photos': len(self.with_context(active_test=False).product_template_image_ids)
+                   + (1 if self._mart369_review_has_main() else 0),
+                   'live_problems': True}
+        last = pre['last']
         return {
             'last': last._mart369_row() if last else None,
             # An item in the shop that a check turned on later would stop.
-            'liveProblems': self._mart369_ready_problems() if self.review_state == 'live' else [],
+            'liveProblems': self._mart369_ready_problems()
+            if pre['live_problems'] and self.review_state == 'live' else [],
             'id': self.id,
             'name': self.name,
             'state': self.review_state,
@@ -490,7 +523,7 @@ class ProductTemplate(models.Model):
             'old': self.review_old,
             'missing': [m for m in (self.ready_problems or '').split(' · ') if m],
             'price': self.list_price,
-            'photos': len(self.with_context(active_test=False).product_template_image_ids) + (1 if self.image_128 else 0),
+            'photos': pre['photos'],
             'thumb': '/web/image/product.template/%s/image_128' % self.id,
             'uploader': (self.review_submitted_by or self.create_uid).name,
             'sentAt': fields.Datetime.to_string(self.review_submitted_at or self.create_date),

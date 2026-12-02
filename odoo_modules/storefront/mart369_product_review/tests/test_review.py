@@ -63,6 +63,16 @@ class TestMart369ProductReview(TransactionCase):
         product.with_user(self.uploader).mart369_review_send()
         self.assertEqual(product.review_state, 'pending')
 
+    def test_cards_in_bulk_match_one_by_one(self):
+        """The batch builder gives the same list lines as building them one by one."""
+        products = self._sent(name='Bulk A') | self._sent(name='Bulk B')
+        bulk = products._mart369_review_cards()
+        single = [p._mart369_review_card() for p in products]
+        for b, s in zip(bulk, single):
+            for key in ('id', 'state', 'photos', 'uploader'):
+                self.assertEqual(b[key], s[key], key)
+            self.assertEqual((b['last'] or {}).get('action'), (s['last'] or {}).get('action'))
+
     def test_badge_red_then_green(self):
         """The dot is red with only the created line, then green with the history."""
         product = self._product()

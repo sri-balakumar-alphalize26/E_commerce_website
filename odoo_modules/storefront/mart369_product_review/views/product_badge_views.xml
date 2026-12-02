@@ -34,7 +34,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='name']" position="before">
                 <field name="review_state" widget="mart369_review_badge" string="Check"
-                       width="60px"/>
+                       width="150px"/>
             </xpath>
         </field>
     </record>

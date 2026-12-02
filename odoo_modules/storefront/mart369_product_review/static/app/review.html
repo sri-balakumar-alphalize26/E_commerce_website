@@ -164,7 +164,8 @@ tbody.anim tr{animation:fadeUp .3s ease-out backwards}
 @media (max-width:1100px){#p-review .rbody{grid-template-columns:200px minmax(0,1fr) 300px}}
 @media (max-width:820px){#p-review .rbody{grid-template-columns:1fr}.qcol{max-height:220px}}
 #p-review .stage-old{padding:44px 76px 70px 16px}
-#p-review .big{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:var(--ar,1);width:min(100%,calc((100dvh - 230px) * var(--ar,1)));box-shadow:0 14px 40px rgba(15,61,43,.28)}
+/* size is set in px by fitBig() (script) so the whole photo fits between the label and the buttons */
+#p-review .big{flex:none;min-height:0;max-width:100%;max-height:100%;aspect-ratio:auto;box-shadow:0 14px 40px rgba(15,61,43,.28)}
 /* simpler review room */
 #p-review .zoom{display:none}
 #p-review .pact .btn{font-size:14.5px;padding:11px 18px}
@@ -439,15 +440,19 @@ function seg(id,cb){$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{$
 seg('fSt',v=>{fs=v;rows()});seg('fTm',v=>{fh={'1h':'1',day:'24',week:'168'}[v];rows()});$('fQ').oninput=()=>{clearTimeout(fT);fT=setTimeout(rows,300)};
 
 /* the room's own list: everything a reviewer still has to look at */
-async function loadQueue(){try{const parts=await Promise.all(['pending','doubt','rejected','live'].map(s=>api('/queue?state='+s)));
-  const keep=P.filter(p=>p.st==='live'&&DET&&p.id===DET.card.id);P=parts.flatMap(d=>d.rows.map(card2p));keep.forEach(k=>{if(!P.some(p=>p.id===k.id))P.push(k)});
-  waiting=parts[0].counts.pending;COUNTS0=parts[0].counts}catch(e){toast(esc(e.message))}}
+async function loadQueue(){try{const d=await api('/queue?state=all'),RS=['pending','doubt','rejected','live'];
+  const keep=P.filter(p=>p.st==='live'&&DET&&p.id===DET.card.id);P=(d.rows||[]).filter(c=>RS.includes(c.state)).map(card2p);keep.forEach(k=>{if(!P.some(p=>p.id===k.id))P.push(k)});
+  /* the open item stays the open item (cur points at it) */
+  if(DET){let i=P.findIndex(p=>p.id===DET.card.id);if(i<0){P.push(card2p(DET.card));i=P.length-1}P[i].ph=PHOTOS().map(x=>x.s);P[i].notes=DET.notes;cur=i}
+  COUNTS0=d.counts||{};waiting=COUNTS0.pending||0}catch(e){toast(esc(e.message))}}
 
 /* review room */
 let cur=0,ph=0,z=1;const checked={};
 const PHOTOS=()=>{if(!DET)return [];const L=[];if(DET.hasMain)L.push({id:0,url:DET.mainPhoto,s:DET.mainLocked?'ok':PHS[DET.mainStatus]||'wait',main:1,lock:!!DET.mainLocked});DET.photos.forEach(x=>L.push({id:x.id,url:x.url,s:PHS[x.status]||'wait',lock:!!x.locked}));return L};
-async function loadItem(id){const d=await api('/item/'+id);setDet(d);return d}
-function setDet(d){const c=card2p(d.card);DET=d;
+/* categories/units/taxes come only with ?lists=1: fetch them once, reuse after */
+let LISTS=null;
+async function loadItem(id){const d=await api('/item/'+id+(LISTS?'':'?lists=1'));setDet(d);return d}
+function setDet(d){if(d.lists)LISTS=d.lists;else if(LISTS)d.lists=LISTS;const c=card2p(d.card);DET=d;
  let i=P.findIndex(p=>p.id===c.id);if(i<0){P.push(c);i=P.length-1}else P[i]=c;cur=i;
  P[cur].ph=PHOTOS().map(x=>x.s);P[cur].notes=d.notes}
 window.openP=async(id,keep)=>{try{await loadItem(id)}catch(e){toast(esc(e.message));return}if(!keep)ph=0;if(location.hash!=='#review')location.hash='review';else drawRoom()};
@@ -459,10 +464,10 @@ function drawRoom(){if(!DET||!P[cur]){$('rName').textContent=P.length?'':'Nothin
  $('big').style.transform=`scale(${z})`;$('zl').textContent=Math.round(z*100)+'%';
  {const gone=x&&x.s==='bad',r2=$('rej2');r2.innerHTML=gone?'↩ Use this photo again':'👎 Bad photo <kbd>R</kbd>';r2.style.background=gone?'var(--bar)':'#c9423a';$('keep2').hidden=gone;
   $('big').style.filter=gone?'grayscale(.8) opacity(.55)':'none';$('big').parentNode.querySelector('.pact').hidden=!x}
- $('big').style.setProperty('--ar',1);
+ $('big').style.setProperty('--ar',1);fitBig();
  $('ptag').textContent=L.length?`Photo ${ph+1} of ${L.length}${ph===0?' · main':''}`:'No photo';
- const im=$('bigImg');if(im){const fit=()=>{if(im.naturalWidth){$('big').style.setProperty('--ar',im.naturalWidth/im.naturalHeight);$('ptag').textContent=`Photo ${ph+1} of ${L.length}${ph===0?' · main':''} · ${im.naturalWidth}×${im.naturalHeight}`}};im.complete?fit():im.onload=fit}
- $('pv').innerHTML=L.map((q,i)=>`<div class="${i===ph?'cur':''}" style="background:var(--soft) url('${q.url}') center/cover no-repeat;opacity:${q.s==='bad'?.45:1}" onclick="ph=${i};drawRoom()" title="Photo ${i+1}: click to view">${q.main||q.lock?'':q.s==='bad'?`<span class="x" title="Bring back this photo" style="background:var(--bar)" onclick="event.stopPropagation();photo(${q.id},'back')">↩</span>`:`<span class="x" title="Remove this photo" onclick="event.stopPropagation();photo(${q.id},'bad')">✕</span>`}${q.s!=='wait'?`<span class="mk" style="background:${MK[q.s][1]}">${MK[q.s][0]}</span>`:''}</div>`).join('');
+ const im=$('bigImg');if(im){const fit=()=>{if(im.naturalWidth){$('big').style.setProperty('--ar',im.naturalWidth/im.naturalHeight);$('ptag').textContent=`Photo ${ph+1} of ${L.length}${ph===0?' · main':''} · ${im.naturalWidth}×${im.naturalHeight}`;fitBig()}};im.complete?fit():im.onload=fit}
+ $('pv').innerHTML=L.map((q,i)=>`<div class="${i===ph?'cur':''}" style="background:var(--soft) url('${q.url}') center/cover no-repeat;opacity:${q.s==='bad'?.45:1}" onclick="ph=${i};drawRoom()" title="Photo ${i+1}: click to view">${q.main||q.lock?'':q.s==='bad'?`<span class="x" title="Bring back this photo" style="background:var(--bar)" onclick="event.stopPropagation();photo(${q.id},'back')">↩</span>`:`<span class="x" title="Remove this photo" onclick="event.stopPropagation();photo(${q.id},'bad')">✕</span>`}${q.s!=='wait'?`<span class="mk" style="background:${MK[q.s][1]}">${MK[q.s][0]}</span>`:''}</div>`).join('');fitBig();
  {const q=($('qQ').value||'').toLowerCase(),SC={pending:['Waiting','s-pending'],doubt:['Doubt','s-doubt'],rejected:['Rejected','s-rejected'],live:['Live','s-live']};
   const Lq=P.filter(x=>x.st!=='not_ready');$('qN').textContent=waiting+' waiting';
   $('qlist').innerHTML=Lq.filter(x=>x.n.toLowerCase().includes(q)).map(x=>`<button class="qi${x===p?' on':''}" onclick="openP(${x.id})">${thumb(x.thumb,38)}<span class="qt"><b>${esc(x.n)}</b><small>${x.upd?'<span class="chip s-live">Live</span> <span class="chip s-doubt">+ new photo</span>':`<span class="chip ${(SC[x.st]||SC.pending)[1]}">${(SC[x.st]||SC.pending)[0]}</span>`} ${x.wait&&x.wait!=='—'?'· '+x.wait:''}</small></span></button>`).join('')||'<div class="hint" style="padding:10px">No match</div>';
@@ -575,6 +580,16 @@ function drawGroups(){const p=P[cur],F=DET.fields,LS=DET.lists,c=checked[p.id]||
   infoOk(true)};
  const a=$('appr');a.dataset.ans=AN?'1':'';const LIVE=P[cur].st==='live'&&!P[cur].upd&&!AN&&!DIRTY[P[cur].id];const UPD=P[cur].st==='live'&&!P[cur].upd&&!AN&&DIRTY[P[cur].id];a.textContent=UPD?'✓ Update shop':LIVE?'✓ Already in the shop':AN&&ready?(MINE?'✓ Done, it is fixed':'💬 Send answer'):ready?'✓ Put in shop':!s1?'Look at the photos first':'Check the info first';a.style.opacity=(UPD||(ready&&!LIVE))?1:.55;a.classList.toggle('attn',UPD||(ready&&!LIVE));
  $('groups').dataset.all=ready?'1':''}
+/* fit the whole photo in the stage: free space = stage inside minus label, photo row, buttons and gaps;
+   the box keeps the photo's shape (the zoom lens below relies on that) */
+function fitBig(){const big=$('big'),st=big&&big.parentNode;if(!st||!st.clientHeight)return;const cs=getComputedStyle(st),n=v=>parseFloat(v)||0;
+ const ar=n(big.style.getPropertyValue('--ar'))||1,gap=n(cs.rowGap||cs.gap);
+ let freeH=st.clientHeight-n(cs.paddingTop)-n(cs.paddingBottom),freeW=st.clientWidth-n(cs.paddingLeft)-n(cs.paddingRight);
+ st.querySelectorAll(':scope>.tag,:scope>.pv,:scope>.pact').forEach(el=>{if(el.hidden||getComputedStyle(el).display==='none')return;const m=getComputedStyle(el);freeH-=el.offsetHeight+n(m.marginTop)+n(m.marginBottom)+gap});
+ let w=Math.max(0,Math.min(freeW,freeH*ar));let h=w/ar;if(h<60){h=60;w=Math.min(freeW,h*ar);h=w/ar}
+ big.style.width=Math.floor(w)+'px';big.style.height=Math.floor(h)+'px'}
+addEventListener('resize',fitBig);
+if(window.ResizeObserver){const st=$('big')&&$('big').parentNode;if(st)new ResizeObserver(()=>fitBig()).observe(st)}
 /* hover zoom like the shop's product page: lens on the photo, magnified view on the right */
 const ZOOM=2.5;
 (function(){const rb=document.querySelector('#p-review .rbody'),pane=document.createElement('div');pane.className='zpane';pane.hidden=true;pane.innerHTML='<b>Zoom ×'+ZOOM+'</b>';rb.appendChild(pane);
@@ -590,12 +605,14 @@ const step=d=>{const w=($('qQ').value||'').trim().toLowerCase();const Q=P.filter
 /* after an action: next item that matches the search words; if none, stay on this one (reloaded) */
 /* items in the shop that were changed here: button shows Update shop until confirmed */
 const DIRTY={};
-const nextOpen=async()=>{const id=P[cur]&&P[cur].id;await loadQueue();const w=($('qQ').value||'').trim().toLowerCase();
+/* the finished item gets its new state here at once; the full list reloads in the background */
+const nextOpen=async(st)=>{const id=P[cur]&&P[cur].id;if(id&&st){const f=P[cur];if(f.st==='pending'&&!f.upd)waiting=Math.max(0,waiting-1);f.st=st;f.upd=false;f.wait='—'}
+ const bg=()=>loadQueue().then(()=>{if(location.hash==='#review')drawRoom()});const w=($('qQ').value||'').trim().toLowerCase();
  const hit=q=>!w||String(q.n||q.name||'').toLowerCase().includes(w);
  const Q=P.filter(q=>q.st!=='not_ready'&&q.st!=='live'&&q.id!==id&&hit(q));
- if(Q.length)return openP(Q[0].id);
- if(id&&P.some(q=>q.id===id)){if(w)toast('Nothing else left for "'+esc(w)+'" · tap × in the search to see all');return openP(id)}
- DET=null;drawRoom()};
+ if(Q.length)return openP(Q[0].id).then(bg);
+ if(id&&st!=='live'&&P.some(q=>q.id===id)){if(w)toast('Nothing else left for "'+esc(w)+'" · tap × in the search to see all');return openP(id).then(bg)}
+ if(id&&st==='live')P=P.filter(q=>q.id!==id);DET=null;drawRoom();bg()};
 $('qQ').oninput=()=>drawRoom();$('prev').onclick=()=>{const s=step(-1);if(s)openP(s)};$('next').onclick=()=>{const s=step(1);if(s)openP(s)};
 /* settings switches */
 const SW=[['required','Reviewer check','New products go in the shop only after a reviewer taps Put in shop. Off: they go in at once.','✅'],['requirePrice','Price check','Price must be more than 0.','₹'],['requireStock','Stock check','Must be in stock. Services and items with no stock count are skipped.','📦'],['requireImage','Photo check','At least 1 photo that is not removed.','🖼']];
@@ -636,7 +653,7 @@ $('appr').onclick=()=>{if(!DET)return;const p=P[cur],c=checked[p.id]||{};if(p.st
  if(L.some(x=>x.s==='wait')){toast('Say good or bad for every photo first');return}
  if(!$('groups').dataset.all){toast('Tap "Info looks right" first');return}
  const doIt=async(msg)=>{try{await api(`/item/${p.id}/put_in_shop`,{})}catch(e){toast('Can\'t publish: '+esc(e.message));return}
-  const rc=c.recheck;delete checked[p.id];toast(msg||(rc&&!rc.mine?`Published · ${esc(rc.raisedBy)} has been told`:'In the shop now ✓ · next one'));drawBell();nextOpen()};
+  const rc=c.recheck;delete checked[p.id];toast(msg||(rc&&!rc.mine?`Published · ${esc(rc.raisedBy)} has been told`:'In the shop now ✓ · next one'));drawBell();nextOpen('live')};
  if(p.upd){ask('Update the live product?','The new photos you kept will show in the shop. The product stays live the whole time.','Update shop','b-main',()=>doIt('Shop updated with the new photo'));return}
  ask('Put this in the shop?',`Customers will see ${esc(p.n)} with ${k} good photo${k>1?'s':''}. Bad photos stay hidden.`,'Yes, put in shop','b-main',()=>doIt())};
 const needNote=(lbl)=>()=>{if(!DET)return;const p=P[cur],isD=lbl==='doubt';
@@ -653,7 +670,7 @@ const needNote=(lbl)=>()=>{if(!DET)return;const p=P[cur],isD=lbl==='doubt';
  $('cx').onclick=()=>$('layer').innerHTML='';
  $('cy').onclick=async()=>{const all=sum();if(!all.length){$('nt').focus();$('ntSum').style.color='#c9423a';$('ntSum').textContent='Pick a reason above or type one first';return}
   try{await api(`/item/${p.id}/${isD?'ask':'send_back'}`,{reasons:[...picked],note:$('nt').value.trim()})}catch(e){toast(esc(e.message));return}
-  $('layer').innerHTML='';drawBell();toast(isD?'Question saved and sent to '+esc(p.by):'Sent back · reason saved and sent to '+esc(p.by));nextOpen()}};
+  $('layer').innerHTML='';drawBell();toast(isD?'Question saved and sent to '+esc(p.by):'Sent back · reason saved and sent to '+esc(p.by));nextOpen(isD?'doubt':'rejected')}};
 $('dbt').onclick=needNote('doubt');$('rjt').onclick=needNote('rejected');
 const KEYS=[['A','Good photo'],['R','Bad photo (on a bad one: use it again)'],['↑ ↓','Previous / next photo'],['F','Show this photo first'],['I','Info looks right'],['Enter','Put in shop (Enter again = Yes)'],['Q','Ask a question'],['S','Send back'],['← →','Previous / next item'],['/','Search the list'],['?','Show / hide these keys'],['Esc','Close a box'],['1 – 9','In a question or send-back box: tick reason 1, 2, 3…'],['Ctrl + Enter','Send the question, send-back or answer']];
 function keyCard(){if($('kc')){$('kc').remove();return}const d=document.createElement('div');d.id='kc';d.className='kcwrap';
@@ -946,12 +963,17 @@ body.rv-busy .rv-lock{display:grid}
 body.rv-busy .rv-lock span{opacity:1}
 .rv-lock i{width:16px;height:16px;border:2.5px solid var(--acc-soft);border-top-color:var(--acc);border-radius:50%;animation:rvspin .7s linear infinite}
 @keyframes rvspin{to{transform:rotate(360deg)}}
+/* reading only: a tiny spinner in the top bar, nothing is blocked */
+.rv-spin{display:none;position:fixed;top:8px;right:8px;z-index:96;pointer-events:none;width:14px;height:14px;border:2px solid var(--acc-soft);border-top-color:var(--acc);border-radius:50%;background:var(--panel);box-shadow:0 0 0 3px var(--panel);animation:rvspin .7s linear infinite}
+body.rv-load .rv-spin{display:inline-block}
 </style>
 <script>
 (function(){const lock=document.createElement('div');lock.className='rv-lock';lock.innerHTML='<span><i></i>Saving… please wait</span>';document.body.appendChild(lock);
- let busy=0;const on=t=>{busy++;lock.querySelector('span').lastChild.textContent=t;document.body.classList.add('rv-busy')},off=()=>{busy=Math.max(0,busy-1);if(!busy)document.body.classList.remove('rv-busy')};
- /* every call to the shop goes through api(): count it, freeze the page until it answers */
- const base=api;window.api=api=async function(path,body){const write=body!==undefined;on(write?'Saving… please wait':'Loading…');try{return await base(path,body)}finally{off()}};
+ let busy=0,reads=0;const on=t=>{busy++;lock.querySelector('span').lastChild.textContent=t;document.body.classList.add('rv-busy')},off=()=>{busy=Math.max(0,busy-1);if(!busy)document.body.classList.remove('rv-busy')};
+ const ron=()=>{reads++;document.body.classList.add('rv-load')},roff=()=>{reads=Math.max(0,reads-1);if(!reads)document.body.classList.remove('rv-load')};
+ const tip=document.createElement('i');tip.className='rv-spin';tip.title='Loading…';document.body.appendChild(tip);
+ /* every call to the shop goes through api(): saves freeze the page until they answer; reads only show a small spinner */
+ const base=api;window.api=api=async function(path,body){const write=body!==undefined;if(write)on('Saving… please wait');else ron();try{return await base(path,body)}finally{write?off():roff()}};
  /* swallow clicks and keys while frozen (capture phase, before any button sees them) */
  ['click','dblclick','mousedown','keydown','touchstart'].forEach(ev=>addEventListener(ev,e=>{if(busy){e.stopPropagation();e.preventDefault()}},true));
 })();
