@@ -26,6 +26,7 @@ import { Icon, OpenContext, Rail, Thumb, WishContext, flyTo, flyToCart, money } 
 import { Crumbs } from "./Browse";
 import { STAR_WORDS, fmtDate, useRemote } from "./accountStore";
 import Lightbox, { ReviewMedia } from "./Lightbox";
+import Dropdown from "./Dropdown";
 import { addressText } from "@/lib/address";
 import { api } from "@/lib/api";
 import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
@@ -500,15 +501,12 @@ function KeyDetails({ rows }) {
    Quick / Express promise), then the shop's words for returns, warranty, cash
    on delivery and secure payment (mart369_product `trust`). */
 const TRUST_ICON = { returns: "reorder", warranty: "check", cod: "wallet", secure: "lock" };
-function TrustBadges({ quick, badges, line, waiting = false }) {
+/* Only the shop's badges: the Quick / Express line is not repeated here. */
+function TrustBadges({ badges }) {
+  if (!badges?.length) return null;
   return (
     <ul className="pd-trust" aria-label="Why buy here">
-      {waiting ? (
-        <li aria-label="Checking delivery"><span><Icon n="truck" size={16} /></span><span className="hm-wait hm-wait-mode" /></li>
-      ) : line ? (
-        <li><span><Icon n={quick ? "bolt" : "truck"} size={16} className={quick ? "hm-fill" : ""} /></span>{line}</li>
-      ) : null}
-      {(badges || []).map((b) => (
+      {badges.map((b) => (
         <li key={b.key}><span><Icon n={TRUST_ICON[b.key] || "check"} size={16} /></span>{b.text}</li>
       ))}
     </ul>
@@ -868,7 +866,7 @@ export default function ProductDetail({
               ? <p className="pd-var-wait">Couldn't load the options. <button className="pd-link" onClick={onRetryOptions}>Try again</button></p>
               : <p className="pd-var-wait">Loading the options…</p>)}
 
-            <TrustBadges quick={quick} badges={trust} line={line} waiting={!lineReady} />
+            <TrustBadges badges={trust} />
 
             <div className="pd-cta">
               {oos ? (
@@ -876,12 +874,11 @@ export default function ProductDetail({
               ) : (
                 <>
                   {qty === 0 && (
-                    <label className="pd-qty">
-                      <span>Quantity:</span>
-                      <select value={pick} onChange={(e) => setPick(Number(e.target.value))} aria-label="Quantity">
-                        {Array.from({ length: maxQty }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
-                      </select>
-                    </label>
+                    <div className="pd-qty">
+                      <span aria-hidden="true">Quantity:</span>
+                      <Dropdown value={pick} onChange={(e) => setPick(Number(e.target.value))} ariaLabel="Quantity"
+                        options={Array.from({ length: maxQty }, (_, k) => ({ value: k + 1, label: k + 1 }))} />
+                    </div>
                   )}
                   <div className="pd-cta-row">
                     {qty === 0 ? (

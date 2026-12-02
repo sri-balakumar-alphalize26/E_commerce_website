@@ -120,13 +120,13 @@
 .ls-count h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; animation: hm-rise 420ms var(--hm-ease) both; }
 .ls-count-n { display: inline-block; margin-top: 2px; font-size: 13.5px; color: var(--hm-muted); font-variant-numeric: tabular-nums; animation: ls-count 380ms var(--hm-ease) both; }
 .ls-sort { position: relative; display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: 13.5px; color: var(--hm-muted); }
-.ls-sort select {
-  -webkit-appearance: none; appearance: none; height: 38px; padding: 0 34px 0 14px; border-radius: 999px; border: 1px solid var(--hm-line); background: #fff;
+.ls-sort .hm-dd-btn {
+  height: 38px; padding: 0 34px 0 14px; border-radius: 999px; border: 1px solid var(--hm-line); background: #fff;
   font: inherit; font-size: 14px; font-weight: 600; color: var(--hm-ink); cursor: pointer; outline: none; transition: border-color 200ms, box-shadow 200ms;
 }
-.ls-sort select:hover { border-color: #c5d2db; }
-.ls-sort select:focus-visible { border-color: var(--hm-blue); box-shadow: 0 0 0 3px rgba(10, 120, 171, 0.15); }
-.ls-sort .hm-ic { position: absolute; right: 12px; pointer-events: none; color: var(--hm-muted); }
+.ls-sort .hm-dd-btn:hover { border-color: #c5d2db; }
+.ls-sort .hm-dd-btn:focus-visible, .ls-sort .hm-dd-open .hm-dd-btn { border-color: var(--hm-blue); box-shadow: 0 0 0 3px rgba(10, 120, 171, 0.15); }
+.ls-sort .hm-dd-chev { right: 12px; }
 
 .ls-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 14px; }
 .ls-chip {

@@ -443,3 +443,32 @@
   content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%;
   background: #d9911f; box-shadow: 0 0 0 3px rgba(217, 145, 31, 0.18);
 }
+
+/* ---- Dropdown (Dropdown.jsx): the shop's own list instead of the browser's <select> menu ---- */
+.hm-dd { position: relative; display: inline-block; }
+.hm-dd-btn {
+  position: relative; display: inline-flex; align-items: center; width: 100%; padding: 0 32px 0 12px; text-align: left;
+  font: inherit; color: var(--hm-ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.hm-dd-btn:disabled { cursor: default; opacity: 0.6; }
+.hm-dd-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-dd-chev { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--hm-muted); transition: transform 200ms var(--hm-ease); }
+.hm-dd-open .hm-dd-chev { transform: translateY(-50%) rotate(180deg); }
+.hm-dd-list {
+  position: fixed; z-index: 1300; margin: 0; padding: 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain;
+  background: #fff; border: 1px solid #dfe7ed; border-radius: 14px; outline: none; max-width: calc(100vw - 16px);
+  box-shadow: 0 22px 44px -18px rgba(19, 33, 43, 0.35), 0 4px 12px -6px rgba(19, 33, 43, 0.12);
+  transform-origin: top center; animation: hm-dd-in 160ms var(--hm-ease) both;
+}
+.hm-dd-list.hm-dd-up { transform-origin: bottom center; }
+@keyframes hm-dd-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.hm-dd-list [role="option"] {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px;
+  font-size: 14.5px; font-weight: 500; color: var(--hm-ink); white-space: nowrap; cursor: pointer; user-select: none;
+}
+.hm-dd-list [role="option"] > span { flex: 1; }
+.hm-dd-list [role="option"].hm-dd-act { background: #eef5fa; }
+.hm-dd-list [role="option"].hm-dd-on { color: var(--hm-blue-d, var(--hm-blue)); font-weight: 700; }
+.hm-dd-list:focus-visible [role="option"].hm-dd-act { box-shadow: inset 0 0 0 2px var(--hm-orange); }
+.hm-dd-tick { flex: none; width: 14px; display: grid; place-items: center; color: var(--hm-blue); font-style: normal; }
+@media (pointer: coarse) { .hm-dd-list [role="option"] { min-height: 44px; } }

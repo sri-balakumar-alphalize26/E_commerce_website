@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, Thumb, money } from "./shared";
 import AddressForm from "./AddressForm";
+import Dropdown from "./Dropdown";
 import { addressLines, addressText, phoneText } from "@/lib/address";
 import { Amount, CouponCodeBox, computeBill, useBill, useRules } from "./Cart";
 import { useRemote } from "./accountStore";
@@ -398,13 +399,9 @@ function PaymentStep({ payable, pay, setPay, wallet, walletUse, setWalletUse, wa
                           </button>
                         ))}
                       </div>
-                      <label className="co-select">
-                        <select value={pay.bank} onChange={(e) => set({ bank: e.target.value })} tabIndex={on ? 0 : -1}>
-                          <option value="">Other banks</option>
-                          {BANKS.map((b) => <option key={b.key} value={b.key}>{b.name}</option>)}
-                        </select>
-                        <Icon n="chev" size={16} />
-                      </label>
+                      <Dropdown className="co-select" value={pay.bank} onChange={(e) => set({ bank: e.target.value })} tabIndex={on ? 0 : -1}
+                        ariaLabel="Bank" chev={16}
+                        options={[{ value: "", label: "Other banks" }, ...BANKS.map((b) => ({ value: b.key, label: b.name }))]} />
                     </>
                   )}
 

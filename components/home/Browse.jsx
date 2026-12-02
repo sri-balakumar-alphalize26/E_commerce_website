@@ -21,6 +21,7 @@ import { NavContext, routeToPath } from "./nav";
 import { useResource } from "@/lib/useFetch";
 import { absorb, cards } from "@/lib/products";
 import Logo from "@/components/Logo";
+import Dropdown from "./Dropdown";
 
 const PAGE = 12;
 const SORTS = [
@@ -245,13 +246,11 @@ export function Listing({ items, cart, setQty, heading, sub, loading: busy, empt
             <span key={results.length + "-" + pulse} className="ls-count-n">{loading ? "Loading products…" : `${results.length} ${results.length === 1 ? "product" : "products"}${query ? ` for “${query}”` : ""}`}</span>
             {sub}
           </div>
-          <label className="ls-sort">
-            <span>Sort by</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value)}>
-              {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
-            <Icon n="chev" size={14} />
-          </label>
+          <div className="ls-sort">
+            <span aria-hidden="true">Sort by</span>
+            <Dropdown value={sort} onChange={(e) => setSort(e.target.value)} ariaLabel="Sort by"
+              options={SORTS.map(([k, l]) => ({ value: k, label: l }))} />
+          </div>
         </div>
 
         {chips.length > 0 && (
