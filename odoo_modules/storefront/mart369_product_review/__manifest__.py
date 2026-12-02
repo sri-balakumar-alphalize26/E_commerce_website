@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Product Review',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Website',
     'summary': 'A reviewer checks every new product before it goes in the shop.',
     'description': """
@@ -36,6 +36,7 @@ module keeps the data, the rules and the notes, behind /369mart/admin/review.
         'security/review_security.xml',
         'security/ir.model.access.csv',
         'views/review_desk_views.xml',
+        'views/product_badge_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

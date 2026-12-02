@@ -63,12 +63,26 @@ class TestMart369ProductReview(TransactionCase):
         product.with_user(self.uploader).mart369_review_send()
         self.assertEqual(product.review_state, 'pending')
 
+    def test_badge_red_then_green(self):
+        """The dot is red with only the created line, then green with the history."""
+        product = self._product()
+        badge = product.mart369_review_badge()
+        self.assertEqual(badge['colour'], 'red')
+        self.assertEqual([r['action'] for r in badge['history']], ['created'])
+        product.with_user(self.uploader).mart369_review_send()
+        product.with_user(self.reviewer).mart369_review_put_in_shop()
+        badge = product.mart369_review_badge()
+        self.assertEqual(badge['colour'], 'green')
+        actions = [r['action'] for r in badge['history']]
+        self.assertEqual(actions[0], 'put_in_shop')
+        self.assertEqual(actions[-1], 'created')
+
     def test_price_switch(self):
         """With a price required, a free item is Missing info until it gets a price."""
         self.config.require_price = True
         product = self._sent(list_price=0)
         self.assertEqual(product.review_state, 'not_ready')
-        self.assertIn('No selling price yet', product.ready_problems)
+        self.assertIn('No Sales Price yet', product.ready_problems)
         product.list_price = 10
         self.assertEqual(product.review_state, 'pending')
 
@@ -102,6 +116,29 @@ class TestMart369ProductReview(TransactionCase):
         self.assertTrue(photo.active)
         self.assertEqual(photo.review_status, 'good')
         self.assertIn(photo, product.product_template_image_ids)
+
+    def test_put_back(self):
+        """One change from the History can be put back, once."""
+        product = self._sent()
+        photo = self.env['product.image'].create(
+            {'name': 'Side', 'image_1920': picture(), 'product_tmpl_id': product.id})
+        product.with_user(self.reviewer).mart369_review_photo(photo.id, 'bad')
+        self.assertFalse(photo.active)
+        log = product.review_log_ids.filtered(lambda l: l.action == 'photo_bad')[:1]
+        self.assertTrue(log._mart369_row()['canPutBack'])
+        product.with_user(self.reviewer).mart369_review_put_back(log.id)
+        self.assertTrue(photo.active)
+        self.assertEqual(photo.review_status, 'todo')
+        self.assertTrue(log.put_back)
+        self.assertFalse(log._mart369_row()['canPutBack'])
+        product.write({'list_price': 20})
+        log = self.env['mart369.product.review.log'].create(
+            {'product_id': product.id, 'action': 'changed', 'detail': 'Selling price 10 → 20',
+             'undo_data': '{"list_price": 10}'})
+        product.with_user(self.reviewer).mart369_review_put_back(log.id)
+        self.assertEqual(product.list_price, 10)
+        with self.assertRaises(UserError):
+            product.with_user(self.reviewer).mart369_review_put_back(log.id)
 
     def test_question_and_answer(self):
         """A question goes to the uploader, the answer back to the reviewer,
@@ -147,3 +184,70 @@ class TestMart369ProductReview(TransactionCase):
         self.assertEqual(waiting.review_state, 'not_ready')
         self.assertIn('Out of stock', waiting.ready_problems)
         self.assertEqual(live.review_state, 'live')
+
+    def test_main_photo_bad(self):
+        """A bad main photo: the first good extra photo is shown first and the
+        old main is kept hidden; with no good one it stays and is flagged."""
+        product = self._sent(image_1920=picture())
+        self.assertEqual(product.review_main_status, 'todo')
+        with self.assertRaises(UserError):
+            product.with_user(self.reviewer).mart369_review_put_in_shop()
+        photo = self.env['product.image'].create(
+            {'name': 'Side', 'image_1920': picture(), 'product_tmpl_id': product.id})
+        product.with_user(self.reviewer).mart369_review_photo(photo.id, 'good')
+        product.with_user(self.reviewer).mart369_review_photo(0, 'bad')
+        self.assertEqual(product.review_main_status, 'good')
+        self.assertFalse(photo.active)
+        self.assertEqual(photo.review_status, 'bad')
+        product.with_user(self.reviewer).mart369_review_put_in_shop()
+        self.assertEqual(product.review_state, 'live')
+
+        lone = self._sent(name='Chair', image_1920=picture())
+        lone.with_user(self.reviewer).mart369_review_photo(0, 'bad')
+        self.assertEqual(lone.review_main_status, 'bad')
+        self.assertTrue(lone.image_1920)
+
+    def test_locked_live_photo(self):
+        """On a live item with a new photo, the photo already in the shop is locked."""
+        product = self._sent()
+        old = self.env['product.image'].create(
+            {'name': 'Old', 'image_1920': picture(), 'product_tmpl_id': product.id})
+        product.with_user(self.reviewer).mart369_review_photo(old.id, 'good')
+        product.with_user(self.reviewer).mart369_review_put_in_shop()
+        self.env['product.image'].create(
+            {'name': 'New', 'image_1920': picture(), 'product_tmpl_id': product.id})
+        self.assertTrue(product.review_new_photo)
+        with self.assertRaises(UserError):
+            product.with_user(self.reviewer).mart369_review_photo(old.id, 'bad')
+
+    def test_last_action_on_card(self):
+        """Each queue card shows the latest step on the item."""
+        product = self._sent()
+        product.with_user(self.reviewer).mart369_review_ask(['Is the price right?'], '')
+        last = product.with_user(self.reviewer)._mart369_review_card()['last']
+        self.assertEqual(last['action'], 'asked')
+        self.assertEqual(last['who'], 'You')
+
+    def test_dashboard_per_hour(self):
+        """Checks per hour counts this person's checks today."""
+        for name in ('Cup', 'Plate'):
+            self._sent(name=name).with_user(self.reviewer).mart369_review_put_in_shop()
+        logs = self.env['mart369.product.review.log'].search([('user_id', '=', self.reviewer.id)])
+        hours = logs._mart369_per_hour(self.reviewer)
+        self.assertEqual(sum(n for _h, n in hours), 2)
+        self.assertEqual(len(hours), 1)
+
+    def test_old_products_sent_and_undone(self):
+        """Old shop items go to To check but stay in the shop; only the Owner
+        may send them; undo within 10 minutes puts unchecked ones back."""
+        old = self.Template.with_context(mart369_review_system=True).create(
+            {'name': 'Old Kettle', 'list_price': 20, 'is_published': True, 'review_state': 'live'})
+        with self.assertRaises(AccessError):
+            self.Template.with_user(self.reviewer).mart369_review_send_old()
+        status = self.Template.mart369_review_send_old()
+        self.assertEqual(old.review_state, 'pending')
+        self.assertTrue(old.is_published, 'it stays in the shop while it is checked')
+        self.assertTrue(status['undoUntil'])
+        self.Template.mart369_review_undo_old()
+        self.assertEqual(old.review_state, 'live')
+        self.assertFalse(old.review_old)

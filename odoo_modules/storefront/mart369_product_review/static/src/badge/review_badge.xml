@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="mart369_product_review.ReviewBadge">
+        <span t-attf-class="o_m369_badge o_m369_pill_{{ colour }}" t-att-title="hint">
+            <span t-attf-class="o_m369_dot o_m369_{{ colour }}"/>
+            <span class="o_m369_word" t-esc="word"/>
+            <button type="button" class="btn btn-link o_m369_eye p-0" t-on-click="onEye"
+                    aria-label="Review history">
+                <i t-attf-class="fa {{ state.loading ? 'fa-spinner fa-spin' : 'fa-eye' }}"/>
+            </button>
+        </span>
+    </t>
+
+    <t t-name="mart369_product_review.ReviewBadgeCard">
+        <div class="o_m369_card">
+            <div class="o_m369_card_head">
+                <span t-attf-class="o_m369_dot o_m369_{{ props.info.colour }}"/>
+                <b t-esc="{red: 'Pending review', orange: 'Needs fix', green: 'Reviewed'}[props.info.colour]"/>
+                <span class="text-muted ms-1" t-esc="'(' + props.info.stateLabel + ')'"/>
+            </div>
+            <ul class="o_m369_card_list">
+                <li t-foreach="props.info.history" t-as="row" t-key="row_index">
+                    <span class="o_m369_when" t-esc="when(row.at)"/>
+                    <span class="o_m369_what">
+                        <span t-esc="row.label"/>
+                        <span t-if="row.detail" class="text-muted"> – <t t-esc="row.detail"/></span>
+                        <span class="text-muted d-block">by <t t-esc="row.who"/></span>
+                    </span>
+                </li>
+            </ul>
+        </div>
+    </t>
+
+</templates>

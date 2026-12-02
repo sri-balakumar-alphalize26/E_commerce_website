@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The review dot with an eye: product page, grid and list. -->
+<odoo>
+
+    <record id="product_template_form_review_badge" model="ir.ui.view">
+        <field name="name">product.template.form.review.badge</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <!-- Top of the title, above "Product", clear of the photo. -->
+            <xpath expr="//div[hasclass('oe_title')]/label[@for='name']" position="before">
+                <div class="mb-1" invisible="not id">
+                    <field name="review_state" widget="mart369_review_badge" nolabel="1"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_kanban_review_badge" model="ir.ui.view">
+        <field name="name">product.template.kanban.review.badge</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_kanban_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//templates//field[@name='name']" position="after">
+                <field name="review_state" widget="mart369_review_badge"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_list_review_badge" model="ir.ui.view">
+        <field name="name">product.template.list.review.badge</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="before">
+                <field name="review_state" widget="mart369_review_badge" string="Check"
+                       width="60px"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>
