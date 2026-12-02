@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_review_log_user,review log staff,model_mart369_product_review_log,base.group_user,1,0,1,0
+access_review_log_system,review log admin,model_mart369_product_review_log,base.group_system,1,1,1,1
+access_review_note_user,review note staff,model_mart369_product_review_note,base.group_user,1,1,1,0
+access_review_note_system,review note admin,model_mart369_product_review_note,base.group_system,1,1,1,1
+access_review_notice_user,review notice staff,model_mart369_product_review_notice,base.group_user,1,1,1,0
+access_review_notice_system,review notice admin,model_mart369_product_review_notice,base.group_system,1,1,1,1

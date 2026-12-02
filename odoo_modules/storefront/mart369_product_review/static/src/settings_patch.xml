@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-inherit="mart369_payment.SettingsDesk" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('st-rows')][@t-if=&quot;state.tab === 'products' and state.draft.visibility&quot;]/p[hasclass('st-hint')]" position="replace">
+            <p class="st-hint">
+                <Icon n="'info'" size="14"/>
+                <span>These three switches moved to Product review › Settings. They still decide which products the shop shows.</span>
+            </p>
+        </xpath>
+    </t>
+
+</templates>
