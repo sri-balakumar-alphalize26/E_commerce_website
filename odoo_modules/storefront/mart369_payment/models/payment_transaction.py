@@ -166,7 +166,7 @@ class PaymentTransaction(models.Model):
             return False
         card = self.mart369_wallet_card_id or self.env['loyalty.card']._mart369_wallet(
             self.partner_id)
-        card._mart369_move(
+        card.with_context(mart369_wallet_owed=True)._mart369_move(
             self.amount, 'add', _("Money added"),
             sub=_("Via %s", self.payment_method_id.name or self.provider_id.name),
             transaction=self)
@@ -189,7 +189,7 @@ class PaymentTransaction(models.Model):
         ])
         if already:
             return False
-        self.mart369_wallet_card_id._mart369_move(
+        self.mart369_wallet_card_id.with_context(mart369_wallet_owed=True)._mart369_move(
             self.mart369_wallet_used, 'refund', _("Payment failed"), sub=self.reference)
         return True
 

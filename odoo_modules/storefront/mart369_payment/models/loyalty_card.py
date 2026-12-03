@@ -148,23 +148,108 @@ class LoyaltyCard(models.Model):
             raise UserError(_("The 369 Wallet programme is missing. Reinstall 369 Mart Payments."))
         return program
 
+    # ------------------------------------------------------------- settings
+
+    @api.model
+    def _mart369_wallet_on(self):
+        """The one main switch (Settings > Payments > 369 Wallet). Off means no
+        wallet anywhere - not offered at checkout, no top-up, no reward, no
+        refund into it, not in the profile. Balances stay where they are and
+        come back when it is switched on.
+
+        Its own setting, on by default, rather than the wallet payment method's
+        state: that ships disabled and is one per hub, and reading it here would
+        have stopped every refund and reward on a shop that never switched it on."""
+        value = self.env['ir.config_parameter'].sudo().get_param('mart369.wallet.enabled', '1')
+        return str(value).strip().lower() not in ('0', 'false', 'off', '')
+
+    @api.model
+    def _mart369_wallet_switched_on(self):
+        """Called when the main switch goes from off to on. Modules that held
+        something back while it was off (a referral reward) pay it here."""
+        return True
+
+    @api.model
+    def _mart369_param(self, key, default):
+        param = self.env['ir.config_parameter'].sudo().get_param('mart369.wallet.%s' % key, default)
+        try:
+            return max(0.0, float(param))
+        except (TypeError, ValueError):
+            return float(default)
+
     @api.model
     def _mart369_limit(self):
         """The most a wallet may hold. WALLET_LIMIT in accountStore.js:18."""
-        param = self.env['ir.config_parameter'].sudo().get_param('mart369.wallet.limit', '10000')
-        try:
-            return float(param)
-        except (TypeError, ValueError):
-            return 10000.0
+        return self._mart369_param('limit', '10000')
 
     @api.model
     def _mart369_topup_min(self):
         """The smallest top-up the app offers - AccountExtras.jsx:142."""
-        param = self.env['ir.config_parameter'].sudo().get_param('mart369.wallet.topup_min', '10')
-        try:
-            return float(param)
-        except (TypeError, ValueError):
-            return 10.0
+        return self._mart369_param('topup_min', '10')
+
+    @api.model
+    def _mart369_topup_max(self):
+        """The largest single top-up. 0 = no cap of its own (the wallet limit still holds)."""
+        return self._mart369_param('topup_max', '0')
+
+    @api.model
+    def _mart369_refunds_to(self):
+        """Where refunds go: 'wallet' (the default) or 'original' - the
+        original payment, paid back by staff from the order's refund list."""
+        value = self.env['ir.config_parameter'].sudo().get_param('mart369.wallet.refunds_to', 'wallet')
+        return value if value in ('wallet', 'original') else 'wallet'
+
+    @api.model
+    def _mart369_caps(self):
+        """Spending caps: per payment, per day, per month. 0 = no cap."""
+        return {
+            'payment': self._mart369_param('cap_payment', '0'),
+            'day': self._mart369_param('cap_day', '0'),
+            'month': self._mart369_param('cap_month', '0'),
+        }
+
+    @api.model
+    def _mart369_settings(self):
+        """Everything the app and the settings screen need, in one read."""
+        caps = self._mart369_caps()
+        return {
+            'enabled': self._mart369_wallet_on(),
+            'limit': self._mart369_limit(),
+            'topupMin': self._mart369_topup_min(),
+            'topupMax': self._mart369_topup_max(),
+            'refundsTo': self._mart369_refunds_to(),
+            'capPayment': caps['payment'],
+            'capDay': caps['day'],
+            'capMonth': caps['month'],
+        }
+
+    def _mart369_spent_since(self, since):
+        self.ensure_one()
+        rows = self.env['loyalty.history'].sudo().search([
+            ('card_id', '=', self.id), ('mart369_kind', '=', 'spend'),
+            ('mart369_by_staff', '=', False), ('create_date', '>=', since)])
+        return sum(rows.mapped('used'))
+
+    def _mart369_check_caps(self, amount, currency):
+        """Refuse a spend over a cap, with a message the customer can act on."""
+        self.ensure_one()
+        caps = self._mart369_caps()
+        if caps['payment'] and currency.compare_amounts(amount, caps['payment']) > 0:
+            raise UserError(_(
+                "You can use up to %s of your 369 Wallet on one payment.",
+                currency.format(caps['payment'])))
+        now = fields.Datetime.now()
+        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        for cap, since, word in (
+                (caps['day'], day_start, _("today")),
+                (caps['month'], day_start.replace(day=1), _("this month"))):
+            if not cap:
+                continue
+            left = cap - self._mart369_spent_since(since)
+            if currency.compare_amounts(amount, left) > 0:
+                raise UserError(_(
+                    "You can use %(left)s more of your 369 Wallet %(when)s (limit %(cap)s).",
+                    left=currency.format(max(0.0, left)), when=word, cap=currency.format(cap)))
 
     @api.model
     def _mart369_wallet(self, partner):
@@ -221,6 +306,13 @@ class LoyaltyCard(models.Model):
         amount = currency.round(abs(float(amount or 0.0)))
         if currency.is_zero(amount):
             raise UserError(_("A wallet movement needs an amount."))
+        if not self._mart369_wallet_on() and not self.env.context.get('mart369_wallet_owed'):
+            # The main switch. Every caller that can do something else instead
+            # (refunds, rewards) asks first; this is the backstop for the rest.
+            # `mart369_wallet_owed`: money the customer already paid in, or that
+            # was taken from the wallet (a confirmed top-up, a failed payment's
+            # wallet share). Refusing that would keep their money.
+            raise UserError(_("The 369 Wallet is switched off."))
 
         # Serialise against the same customer's other tabs, then re-read: the
         # balance we validate against must be the one we are about to write.
@@ -244,6 +336,8 @@ class LoyaltyCard(models.Model):
         else:
             if currency.compare_amounts(amount, balance) > 0:
                 raise UserError(_("Your 369 Wallet doesn't have enough balance."))
+            if not self.env.context.get('mart369_staff_take'):
+                self._mart369_check_caps(amount, currency)
             new_balance = balance - amount
 
         values = {
@@ -253,6 +347,7 @@ class LoyaltyCard(models.Model):
             'mart369_kind': kind,
             'mart369_title': title,
             'mart369_sub': sub or '',
+            'mart369_by_staff': bool(self.env.context.get('mart369_staff_take')),
         }
         if order:
             values.update({'order_model': order._name, 'order_id': order.id})
@@ -401,6 +496,31 @@ class LoyaltyCard(models.Model):
             # which is how the screens know to stop offering "show older".
             'before': rows[-1].id if len(rows) == limit else None,
         }
+
+    @api.model
+    def mart369_admin_take_back(self, card_id, amount, reason):
+        """Take money back out of a wallet - money added by mistake. Staff only,
+        with a reason the customer sees in their wallet history, and the
+        staff member's name. The opposite of the goodwill credit."""
+        self._mart369_admin_may_read()
+        if not self.env.user.has_group('base.group_system'):
+            raise AccessError(_("Only an administrator can take money back."))
+        card = self.sudo().browse(int(card_id)).exists()
+        if not card or not card.mart369_is_wallet:
+            raise UserError(_("That is not a 369 Wallet."))
+        try:
+            amount = float(amount)
+        except (TypeError, ValueError):
+            raise UserError(_("The amount is a number."))  # noqa: B904
+        if amount <= 0:
+            raise UserError(_("The amount must be more than 0."))
+        reason = ' '.join(str(reason or '').split())[:120]
+        if not reason:
+            raise UserError(_("Say why - the customer sees it in their wallet."))
+        card.with_context(mart369_staff_take=True)._mart369_move(
+            amount, 'spend', _("Taken back"),
+            sub=_("%(reason)s · by %(who)s", reason=reason, who=self.env.user.name))
+        return card._mart369_admin_row()
 
     # ------------------------------------------------------------ demo data
 

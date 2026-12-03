@@ -87,11 +87,11 @@ class SaleOrder(models.Model):
             'mart369_removed_refund': refund,
         })
 
+        to_wallet = True
         if refund:
-            card = self.env['loyalty.card'].sudo()._mart369_wallet(order.partner_id)
-            card._mart369_move(
-                refund, 'refund', _('Item removed - %s', name),
-                sub=_('Order #%s', order.mart369_ref), order=order)
+            to_wallet = order._mart369_give_back(
+                refund, _('Item removed - %s', name),
+                sub=_('Order #%s', order.mart369_ref)) == 'wallet'
         else:
             # What the rider is told to collect follows the new total.
             # Cash payments are tied to the order by its number, not by
@@ -105,7 +105,8 @@ class SaleOrder(models.Model):
         order.message_post(body=_(
             'Removed %(qty)s x %(name)s (%(reason)s). %(money)s',
             qty='%g' % qty, name=name, reason=reason or _('Out of stock'),
-            money=(_('%s refunded to the 369 Wallet.', currency.format(refund)) if refund
+            money=(_('%s refunded to the 369 Wallet.', currency.format(refund)) if refund and to_wallet
+                   else _('%s to pay back by the original payment.', currency.format(refund)) if refund
                    else _('Cash to collect is now %s.', currency.format(order.amount_total)))))
         return refund
 

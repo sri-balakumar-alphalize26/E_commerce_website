@@ -44,6 +44,9 @@ class Mart369Referral(models.Model):
     order_id = fields.Many2one(
         'sale.order', string='First order', ondelete='set null', copy=False)
     reward = fields.Float(string='Reward', default=0.0)
+    reward_waiting = fields.Boolean(
+        string='Reward waiting', copy=False,
+        help="Earned while the 369 Wallet was switched off. Paid the moment it is switched back on.")
     currency_id = fields.Many2one(
         'res.currency', default=lambda self: self.env.company.currency_id)
 
@@ -125,13 +128,26 @@ class Mart369Referral(models.Model):
         self.ensure_one()
         if not amount:
             return False
+        if not self.env['loyalty.card'].sudo()._mart369_wallet_on():
+            # The wallet is switched off: kept, and paid when it comes back on
+            # (`_mart369_pay_waiting`), so the inviter never loses it.
+            self.sudo().write({'reward_waiting': True, 'reward': amount})
+            return False
         card = self.env['loyalty.card'].sudo()._mart369_wallet(self.partner_id)
         if not card:
             return False
         card._mart369_move(
             amount, 'reward', self.env._('Referral reward'),
             sub=self.env._('%s placed their first order', self.name or ''))
+        if self.reward_waiting:
+            self.sudo().reward_waiting = False
         return True
+
+    @api.model
+    def _mart369_pay_waiting(self):
+        """Pay every reward earned while the wallet was off."""
+        for row in self.sudo().search([('reward_waiting', '=', True)]):
+            row._mart369_pay(row.reward)
 
     # --------------------------------------------------------- serializing
 
@@ -144,3 +160,12 @@ class Mart369Referral(models.Model):
             'status': self.state,
             'at': int(self.create_date.timestamp() * 1000) if self.create_date else None,
         }
+
+
+class LoyaltyCard(models.Model):
+    _inherit = 'loyalty.card'
+
+    @api.model
+    def _mart369_wallet_switched_on(self):
+        super()._mart369_wallet_switched_on()
+        self.env['mart369.referral']._mart369_pay_waiting()

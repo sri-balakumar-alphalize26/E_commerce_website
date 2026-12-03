@@ -76,6 +76,53 @@
                                     <em t-esc="state.draft.pay.currency and state.draft.pay.currency.symbol or ''"/>
                                 </span>
                             </div>
+                            <t t-if="state.draft.pay.wallet">
+                                <p class="st-group">369 Wallet rules</p>
+                                <div class="st-row">
+                                    <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
+                                    <span class="st-txt">
+                                        <b>369 Wallet</b>
+                                        <small>The main switch. Off: no wallet in the app at all.</small>
+                                    </span>
+                                    <Switch on="walletOn" label="'369 Wallet'" disabled="state.busy"
+                                            onChange="(v) => this.setWallet('enabled', v)"/>
+                                </div>
+                                <p t-if="!walletOn" class="st-hint">
+                                    <Icon n="'info'" size="14"/>
+                                    <span>The 369 Wallet is switched off: customers don't see it, can't pay or top up with it, and refunds go to "Refund to pay back" on the order. Balances are kept and come back when it is switched on.</span>
+                                </p>
+                                <t t-foreach="[
+                                    ['limit', 'Most a wallet can hold', 'No wallet can go above this (refunds still always go in).'],
+                                    ['topupMin', 'Smallest top-up', 'The least a customer can add at a time.'],
+                                    ['topupMax', 'Largest top-up', 'The most a customer can add at a time. 0 means no limit.'],
+                                    ['capPayment', 'Most per payment', 'The most of the wallet one order can use. 0 means no limit.'],
+                                    ['capDay', 'Most per day', 'The most a customer can spend from the wallet in a day. 0 means no limit.'],
+                                    ['capMonth', 'Most per month', 'The most a customer can spend from the wallet in a month. 0 means no limit.'],
+                                ]" t-as="w" t-key="w[0]">
+                                    <div t-if="walletOn" class="st-row">
+                                        <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
+                                        <span class="st-txt"><b t-esc="w[1]"/><small t-esc="w[2]"/></span>
+                                        <span class="st-num">
+                                            <input inputmode="numeric" t-att-value="state.draft.pay.wallet[w[0]]"
+                                                   t-att-aria-label="w[1]"
+                                                   t-on-input="(ev) => this.setWallet(w[0], ev.target.value)"/>
+                                            <em t-esc="state.draft.pay.currency and state.draft.pay.currency.symbol or ''"/>
+                                        </span>
+                                    </div>
+                                </t>
+                                <div t-if="walletOn" class="st-row">
+                                    <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
+                                    <span class="st-txt">
+                                        <b>Refunds go to</b>
+                                        <small>The 369 Wallet (instant), or back the way the customer paid (staff pay it from "Refund to pay back" on the order).</small>
+                                    </span>
+                                    <select class="st-select" aria-label="Refunds go to"
+                                            t-on-change="(ev) => this.setWallet('refundsTo', ev.target.value)">
+                                        <option value="wallet" t-att-selected="state.draft.pay.wallet.refundsTo === 'wallet'">369 Wallet</option>
+                                        <option value="original" t-att-selected="state.draft.pay.wallet.refundsTo === 'original'">Original payment</option>
+                                    </select>
+                                </div>
+                            </t>
                             <p t-if="allPayOff" class="st-hint st-warn-red" role="alert">
                                 <Icon n="'info'" size="14"/>
                                 <span>Customers can't pay for any order while every payment method is off.</span>

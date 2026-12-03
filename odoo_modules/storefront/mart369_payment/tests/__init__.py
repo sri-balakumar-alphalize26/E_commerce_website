@@ -7,3 +7,4 @@ from . import test_seam
 from . import test_admin_money
 from . import test_admin_settings
 from . import test_settings_texts
+from . import test_wallet_settings

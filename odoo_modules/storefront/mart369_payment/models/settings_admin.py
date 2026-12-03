@@ -56,6 +56,8 @@ class Mart369Config(models.Model):
             } for p in providers],
             'codLimit': cod.maximum_amount if cod else 0.0,
             'hasCod': bool(cod),
+            # The wallet's main switch and rules.
+            'wallet': self.env['loyalty.card'].sudo()._mart369_settings(),
             # Switched off and not shown - set up in Odoo, not here.
             'more': hidden,
             'currency': self.env['mart369.serializable']._mart369_currency(
@@ -94,4 +96,54 @@ class Mart369Config(models.Model):
                 raise UserError(_('The cash-on-delivery limit cannot be negative.'))
             if cod:
                 cod.maximum_amount = limit
+        if isinstance(values.get('wallet'), dict):
+            self._mart369_save_wallet_rules(values['wallet'])
         return True
+
+    # settings key -> (system value, label for errors)
+    _WALLET_NUMBERS = {
+        'limit': ('limit', 'The most a wallet can hold'),
+        'topupMin': ('topup_min', 'The smallest top-up'),
+        'topupMax': ('topup_max', 'The largest top-up'),
+        'capPayment': ('cap_payment', 'The limit per payment'),
+        'capDay': ('cap_day', 'The limit per day'),
+        'capMonth': ('cap_month', 'The limit per month'),
+    }
+
+    @api.model
+    def _mart369_save_wallet_rules(self, wallet):
+        Param = self.env['ir.config_parameter'].sudo()
+        numbers = {}
+        for key, (param, label) in self._WALLET_NUMBERS.items():
+            if key not in wallet:
+                continue
+            try:
+                value = float(wallet[key] or 0)
+            except (TypeError, ValueError):
+                raise UserError(_('%s must be a number.', label))  # noqa: B904
+            if value < 0:
+                raise UserError(_('%s cannot be negative.', label))
+            numbers[key] = value
+        if 'limit' in numbers and numbers['limit'] <= 0:
+            raise UserError(_('The most a wallet can hold must be more than 0.'))
+        low = numbers.get('topupMin', self.env['loyalty.card']._mart369_topup_min())
+        high = numbers.get('topupMax', self.env['loyalty.card']._mart369_topup_max())
+        if high and high < low:
+            raise UserError(_('The largest top-up cannot be less than the smallest.'))
+        for key, value in numbers.items():
+            Param.set_param('mart369.wallet.%s' % self._WALLET_NUMBERS[key][0], '%g' % value)
+        if 'enabled' in wallet:
+            on = bool(wallet['enabled'])
+            was_on = self.env['loyalty.card']._mart369_wallet_on()
+            Param.set_param('mart369.wallet.enabled', '1' if on else '0')
+            if on and not was_on:
+                self.env['loyalty.card'].sudo()._mart369_wallet_switched_on()
+            if not on:
+                # Off is off everywhere: the checkout must not offer it either.
+                self.env['payment.provider'].sudo().search([
+                    ('mart369_is_wallet', '=', True), ('state', '!=', 'disabled'),
+                ]).write({'state': 'disabled'})
+        if 'refundsTo' in wallet:
+            if wallet['refundsTo'] not in ('wallet', 'original'):
+                raise UserError(_('Choose where refunds go.'))
+            Param.set_param('mart369.wallet.refunds_to', wallet['refundsTo'])

@@ -77,9 +77,7 @@ class SaleOrderMoneyBack(models.Model):
         amount = min(self.currency_id.round(amount or 0.0), self._mart369_refundable())
         if amount <= 0:
             return 0.0
-        card = self.env['loyalty.card'].sudo()._mart369_wallet(self.partner_id)
-        card._mart369_move(amount, 'refund', title,
-                           sub=_('Order %s', self.name), order=self)
+        self._mart369_give_back(amount, title, sub=_('Order %s', self.name))
         return amount
 
     # --------------------------------------------------------------- give it back

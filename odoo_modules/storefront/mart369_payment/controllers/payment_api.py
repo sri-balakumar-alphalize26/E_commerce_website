@@ -224,8 +224,9 @@ class Mart369PaymentApi(http.Controller):
         online = [code for code in ONLINE if total > 0 and Provider._mart369_provider_for(
             code, self._me(), currency.round(total), currency)]
         methods = online + methods
-        balance = self._wallet()._mart369_balance()
-        if currency.compare_amounts(balance, total) >= 0 and all(
+        wallet_on = request.env['loyalty.card']._mart369_wallet_on()
+        balance = self._wallet()._mart369_balance() if wallet_on else 0.0
+        if wallet_on and currency.compare_amounts(balance, total) >= 0 and all(
                 Provider._mart369_wallet_provider(p.company_id) for p in parts):
             methods.append('wallet')
         cod = request.env.ref('delivery.payment_provider_cod', raise_if_not_found=False)
@@ -493,6 +494,11 @@ class Mart369PaymentApi(http.Controller):
 
     @http.route('/369mart/wallet', **_GET)
     def wallet(self, **kwargs):
+        settings = request.env['loyalty.card']._mart369_settings()
+        if not settings['enabled']:
+            # Switched off: the app hides the wallet everywhere. The balance is
+            # kept on the server and comes back when it is switched on.
+            return self._json({'ok': True, 'enabled': False, 'balance': 0, 'ledger': []})
         card = self._wallet()
         try:
             limit = int(kwargs.get('limit') or 200)
@@ -501,9 +507,11 @@ class Mart369PaymentApi(http.Controller):
         rows = card._mart369_ledger(limit=min(max(limit, 1), 200), before=kwargs.get('before'))
         return self._json({
             'ok': True,
+            'enabled': True,
             'balance': card._mart369_balance(),
-            'limit': request.env['loyalty.card']._mart369_limit(),
-            'min_topup': request.env['loyalty.card']._mart369_topup_min(),
+            'limit': settings['limit'],
+            'min_topup': settings['topupMin'],
+            'max_topup': settings['topupMax'],
             'ledger': [r._mart369_serialize() for r in rows],
         })
 
@@ -518,6 +526,8 @@ class Mart369PaymentApi(http.Controller):
         """
         body = self._body()
         Card = request.env['loyalty.card']
+        if not Card._mart369_wallet_on():
+            return self._fail(_("The 369 Wallet is switched off."))
         card = self._wallet()
         currency = card.currency_id or request.env.company.currency_id
 
@@ -529,6 +539,10 @@ class Mart369PaymentApi(http.Controller):
         minimum = Card._mart369_topup_min()
         if currency.compare_amounts(amount, minimum) < 0:
             return self._fail(_("Add at least %s.", currency.format(minimum)), 'amount')
+
+        maximum = Card._mart369_topup_max()
+        if maximum and currency.compare_amounts(amount, maximum) > 0:
+            return self._fail(_("You can add up to %s at a time.", currency.format(maximum)), 'amount')
 
         limit = Card._mart369_limit()
         room = limit - card.points
@@ -612,6 +626,12 @@ class Mart369PaymentApi(http.Controller):
         method = body.get('method')
         if method not in ('upi', 'card', 'netbanking', 'cod', 'wallet'):
             return self._fail(_("Choose how you want to pay."), 'method')
+
+        if not request.env['loyalty.card']._mart369_wallet_on():
+            # The wallet is switched off: it pays for nothing, not even a part.
+            if method == 'wallet':
+                return self._fail(_("The 369 Wallet is switched off. Choose another way to pay."), 'method')
+            body['wallet_use'] = False
 
         # A basket from several hubs is one order per hub, paid together.
         parts = self._group_parts(body.get('order_ref'))

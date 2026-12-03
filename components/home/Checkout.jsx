@@ -281,7 +281,7 @@ function StepError({ error, step, onRetry, onEditCart, busy }) {
 }
 
 /* ---------------- 3 payment ---------------- */
-function PaymentStep({ payable, pay, setPay, wallet, walletUse, setWalletUse, walletBal, offered, optionsPending, codLimit, cards = [], upis = [] }) {
+function PaymentStep({ payable, pay, setPay, wallet, walletOn = true, walletUse, setWalletUse, walletBal, offered, optionsPending, codLimit, cards = [], upis = [] }) {
   const set = (patch) => setPay((p) => ({ ...p, ...patch }));
 
   /* Only what the shop can actually take. It used to offer all four and find
@@ -297,13 +297,13 @@ function PaymentStep({ payable, pay, setPay, wallet, walletUse, setWalletUse, wa
 
   return (
     <>
-      <label className={"co-wallet" + (walletUse ? " co-on" : "")}>
+      {walletOn && <label className={"co-wallet" + (walletUse ? " co-on" : "")}>
         <span className="co-wallet-ic"><Icon n="wallet" size={20} /></span>
         <span className="co-wallet-txt"><b>369 Wallet</b><small>Balance <Amount value={walletUse ? Math.max(0, walletBal - wallet.used) : walletBal} /></small></span>
         {walletUse && wallet.used > 0 && <em key={wallet.used} className="co-wallet-used">−{money(wallet.used)}</em>}
         <input type="checkbox" checked={walletUse} disabled={walletBal <= 0} onChange={(e) => setWalletUse(e.target.checked)} />
         <i className="co-switch" aria-hidden="true" />
-      </label>
+      </label>}
 
       {wallet.covers ? (
         <div className="co-covered"><Icon n="check" size={16} />Your wallet covers this order. No other payment needed.</div>
@@ -544,7 +544,7 @@ function PaySheet({ job, amount, onDone, onFail, onCancel, onRetry, onChangeMeth
 /* ---------------- page ---------------- */
 export default function CheckoutPage({
   cart, byId, draft = {}, addresses, onSaveAddress, addressForm, me, address, onSelectAddress, addrBusy = false,
-  walletBalance = 0, onBack, onPlaced, ready = true,
+  walletBalance = 0, walletOn = true, onBack, onPlaced, ready = true,
 }) {
   /* The cart's pick, or a code typed here in "Enter coupon code". */
   const [coupon, setCoupon] = useState(draft.coupon || null);
@@ -595,7 +595,7 @@ export default function CheckoutPage({
   useEffect(() => { if (!address && addresses.length === 0) setStep(1); }, [address, addresses.length]);
 
   const gross = bill.total;
-  const walletUsed = walletUse ? Math.min(walletBalance, gross) : 0;
+  const walletUsed = walletUse && walletOn ? Math.min(walletBalance, gross) : 0;
   const payable = gross - walletUsed;
   const wallet = { used: walletUsed, covers: walletUse && walletUsed >= gross, total: gross };
   const slotLabel = [
@@ -808,7 +808,7 @@ export default function CheckoutPage({
                   </span>
                 </p>
               )}
-              <PaymentStep payable={payable} pay={pay} setPay={setPay} wallet={wallet} walletUse={walletUse} setWalletUse={setWalletUse} walletBal={walletBalance} offered={offered} optionsPending={!options} codLimit={options?.codLimit || 0} cards={cards} upis={savedPay.upis} />
+              <PaymentStep payable={payable} pay={pay} setPay={setPay} wallet={wallet} walletOn={walletOn} walletUse={walletUse} setWalletUse={setWalletUse} walletBal={walletBalance} offered={offered} optionsPending={!options} codLimit={options?.codLimit || 0} cards={cards} upis={savedPay.upis} />
             </div>
           </Step>
         </div>

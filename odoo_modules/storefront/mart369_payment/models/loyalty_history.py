@@ -24,6 +24,10 @@ class LoyaltyHistory(models.Model):
         help="Which of the app's four ledger words this movement is.")
     mart369_title = fields.Char(string="Title")
     mart369_sub = fields.Char(string="Subtitle")
+    mart369_by_staff = fields.Boolean(
+        string="By staff",
+        help="Money taken back by staff. Not the customer's own spending, so it "
+             "does not count toward their daily or monthly wallet limit.")
 
     @api.model_create_multi
     def create(self, vals_list):

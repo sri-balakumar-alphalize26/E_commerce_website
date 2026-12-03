@@ -156,6 +156,8 @@
                             <field name="mart369_pay_note" readonly="1"/>
                             <field name="mart369_txn" readonly="1"/>
                             <field name="mart369_paid" readonly="1"/>
+                            <field name="mart369_refund_due" invisible="not mart369_refund_due"
+                                   decoration-danger="mart369_refund_due &gt; 0"/>
                             <field name="mart369_wallet_used" readonly="1"/>
                             <field name="mart369_coupon_id" readonly="1"/>
                             <field name="mart369_coupon_off" readonly="1"/>

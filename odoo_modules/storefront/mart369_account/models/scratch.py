@@ -129,7 +129,10 @@ class Mart369Scratch(models.Model):
             # Not an error: the app reveals optimistically and may ask twice.
             return self
         if self.reward_type == 'cash' and self.amount:
-            card = self.env['loyalty.card'].sudo()._mart369_wallet(self.partner_id)
+            if not self.env['loyalty.card'].sudo()._mart369_wallet_on():
+                # Left unscratched, so it pays once the wallet is back on.
+                raise UserError(self.env._('Cash rewards are paused right now. Try again later.'))
+            card =self.env['loyalty.card'].sudo()._mart369_wallet(self.partner_id)
             if not card:
                 raise UserError(self.env._('This account has no 369 Wallet yet.'))
             card._mart369_move(

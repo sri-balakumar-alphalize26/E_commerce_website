@@ -110,6 +110,22 @@ class TestMart369Referrals(Mart369AccountCase):
         self.assertEqual(row.state, 'ordered')
         self.assertGreater(wallet._mart369_balance(), before, 'the inviter was paid')
 
+    def test_a_reward_earned_while_the_wallet_is_off_is_paid_when_it_comes_back(self):
+        Referral = self.env['mart369.referral']
+        Card = self.env['loyalty.card'].sudo()
+        row = Referral.sudo().create({'partner_id': self.partner.id, 'name': 'A Friend'})
+        wallet = Card._mart369_wallet(self.partner)
+        before = wallet._mart369_balance()
+
+        self.env['mart369.config']._mart369_save_wallet_rules({'enabled': False})
+        self.assertFalse(row._mart369_pay(100))
+        self.assertTrue(row.reward_waiting)
+        self.assertEqual(wallet._mart369_balance(), before)
+
+        self.env['mart369.config']._mart369_save_wallet_rules({'enabled': True})
+        self.assertFalse(row.reward_waiting)
+        self.assertEqual(wallet._mart369_balance(), before + 100)
+
 
 @tagged('post_install', '-at_install')
 class TestMart369Rewards(Mart369AccountCase):

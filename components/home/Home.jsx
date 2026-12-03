@@ -490,6 +490,8 @@ export default function Home({
      the last thing left to move across. */
   const { data: walletData, reload: reloadWallet } = useResource("/wallet", { enabled: !!me });
   const wallet = walletData?.balance ?? 0;
+  /* Switched off in the backend: no wallet anywhere in the app. */
+  const walletOn = walletData?.enabled !== false;
   const { data: wishData } = useResource("/wishlist", { enabled: !!me });
   const [wishIds, setWishIds] = useState([]);
   const wishAct = useAction();
@@ -892,7 +894,7 @@ export default function Home({
           selectedAddress={address} onSelectAddress={pickAddress} addrBusy={addrAct.busy} addrError={addrAct.error?.message} orders={orders}
           onBrowse={() => nav("home")}
           onReorder={reorder} onTrack={(o) => nav("track", o.id)}
-          wallet={wallet} onWallet={walletMove} onNav={nav}
+          wallet={wallet} walletOn={walletOn} onWallet={walletMove} onNav={nav}
           onSection={(k) => { if (syncUrl) history.replaceState(null, "", routeToPath("account", k)); }}
           onSignOut={async () => { try { await fetch("/api/auth/logout", { method: "POST" }); } catch (e) {} setMe(null); onSignOut ? onSignOut() : nav("home"); }} />
       </main>
@@ -909,7 +911,7 @@ export default function Home({
       <main className="hm-wrap hm-view-checkout" key="checkout">
         <CheckoutPage cart={cart} byId={byId} draft={draft} ready={ready}
           addresses={addresses} onSaveAddress={saveAddress} addressForm={addressForm} me={me} address={address} onSelectAddress={pickAddress} addrBusy={addrAct.busy}
-          walletBalance={wallet} onBack={() => nav("cart")} onPlaced={orderPlaced} />
+          walletBalance={wallet} walletOn={walletOn} onBack={() => nav("cart")} onPlaced={orderPlaced} />
       </main>
     );
   } else if ((view === "track" || view === "order") && !orders.some((x) => x.id === route.param)

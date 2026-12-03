@@ -1035,6 +1035,51 @@ function LoyaltySettings({ value: L, set }) {
 const PAY_ICON = { cod: "cash", wallet: "wallet", gateway: "card" };
 const PAY_STATE = { enabled: ["On", "green"], test: ["Test mode", "orange"], disabled: ["Off", "grey"] };
 
+/* The 369 Wallet's rules, under the payment switches. The wallet's own switch
+   above is the one main switch: off, and the wallet is gone from the app. */
+const WALLET_ROWS = [
+  ["limit", "Most a wallet can hold", "No wallet can go above this (refunds still always go in)."],
+  ["topupMin", "Smallest top-up", "The least a customer can add at a time."],
+  ["topupMax", "Largest top-up", "The most a customer can add at a time. 0 means no limit."],
+  ["capPayment", "Most per payment", "The most of the wallet one order can use. 0 means no limit."],
+  ["capDay", "Most per day", "The most a customer can spend from the wallet in a day. 0 means no limit."],
+  ["capMonth", "Most per month", "The most a customer can spend from the wallet in a month. 0 means no limit."],
+];
+const REFUNDS_TO = [["wallet", "369 Wallet"], ["original", "Original payment"]];
+
+function WalletRules({ pay, setDraft }) {
+  const w = pay.wallet;
+  const on = !!w.enabled;
+  const setW = (k) => (v) => setDraft((d) => ({ ...d, pay: { ...d.pay, wallet: { ...d.pay.wallet, [k]: v } } }));
+  const main = (
+    <div className="ad-row-set">
+      <span className="ad-row-ic"><Icon n="wallet" size={18} /></span>
+      <span className="ad-row-txt"><b>369 Wallet</b><small>The main switch. Off: no wallet in the app at all.</small></span>
+      <Switch on={on} onChange={setW("enabled")} label="369 Wallet" />
+    </div>
+  );
+  if (!on) {
+    return <>{main}<p className="ad-hint"><Icon n="info" size={14} />The 369 Wallet is switched off: customers don't see it, can't pay or top up with it, and refunds are listed on the order to pay back. Balances are kept and come back when it is switched on.</p></>;
+  }
+  return (
+    <>
+      {main}
+      {WALLET_ROWS.map(([k, label, help], i) => (
+        <div key={k} className="ad-row-set" style={{ "--i": pay.providers.length + 1 + i }}>
+          <span className="ad-row-ic"><Icon n="wallet" size={18} /></span>
+          <span className="ad-row-txt"><b>{label}</b><small>{help}</small></span>
+          <span className="ad-field-in ad-narrow"><input value={w[k]} inputMode="numeric" onChange={(e) => setW(k)(+e.target.value.replace(/[^\d.]/g, "") || 0)} aria-label={label} /><em>{pay.currency?.symbol || ""}</em></span>
+        </div>
+      ))}
+      <div className="ad-row-set">
+        <span className="ad-row-ic"><Icon n="wallet" size={18} /></span>
+        <span className="ad-row-txt"><b>Refunds go to</b><small>The 369 Wallet (instant), or back the way the customer paid (listed on the order for staff to pay).</small></span>
+        <Select value={w.refundsTo} onChange={setW("refundsTo")} options={REFUNDS_TO} label="Refunds go to" />
+      </div>
+    </>
+  );
+}
+
 /* The shop's logo (13 Nov 2026). Saved in Odoo with the other store settings;
    the storefront header and every page sent by link (WhatsApp product page,
    sign and pay page, payment pages) show it. "" = the logo that ships with the
@@ -1180,6 +1225,7 @@ export function SettingsSection({ flash }) {
       body = {
         providers: Object.fromEntries(draft.pay.providers.map((p) => [p.id, p.state !== "disabled"])),
         codLimit: draft.pay.codLimit,
+        wallet: draft.pay.wallet,
       };
     } else if (group === "loyalty") {
       /* The rule and the shop-wide switch are Odoo's, shown read-only. */
@@ -1273,6 +1319,7 @@ export function SettingsSection({ flash }) {
                 <span className="ad-field-in ad-narrow"><input value={pay.codLimit} inputMode="numeric" onChange={(e) => set("pay", "codLimit")(+e.target.value.replace(/[^\d.]/g, "") || 0)} aria-label="Cash on delivery limit" /><em>{pay.currency?.symbol || ""}</em></span>
               </div>
             )}
+            {pay.wallet && <WalletRules pay={pay} setDraft={setDraft} />}
             <p className="ad-hint"><Icon n="info" size={14} />These are Odoo's payment providers — the checkout offers exactly what is switched on here.{pay.more ? ` ${pay.more} more are switched off and set up in Odoo.` : ""}</p>
           </div>
         )}

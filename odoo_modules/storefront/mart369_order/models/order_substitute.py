@@ -257,9 +257,8 @@ class SaleOrder(models.Model):
             'mart369_removed_refund': refund,
         })
         if refund:
-            card = self.env['loyalty.card'].sudo()._mart369_wallet(order.partner_id)
-            card._mart369_move(refund, 'refund', _('Cheaper replacement - %s', offer.product_id.display_name),
-                               sub=_('Order #%s', order.mart369_ref), order=order)
+            order._mart369_give_back(refund, _('Cheaper replacement - %s', offer.product_id.display_name),
+                                     sub=_('Order #%s', order.mart369_ref))
         elif cash:
             pending = self.env['payment.transaction'].sudo().search([
                 ('mart369_order_ref', '=', order.mart369_ref), ('state', '=', 'pending')])

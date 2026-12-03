@@ -407,6 +407,16 @@ export class SettingsDesk extends Component {
         this.state.draft.pay.codLimit = Number(String(value).replace(/[^\d.]/g, "")) || 0;
     }
 
+    setWallet(key, value) {
+        this.state.draft.pay.wallet[key] = key === "refundsTo" || key === "enabled"
+            ? value
+            : Number(String(value).replace(/[^\d.]/g, "")) || 0;
+    }
+
+    get walletOn() {
+        return !!this.state.draft?.pay?.wallet?.enabled;
+    }
+
     toggleProvider(provider, on) {
         provider.state = on ? "enabled" : "disabled";
     }
@@ -431,6 +441,7 @@ export class SettingsDesk extends Component {
                     values.providers.map((p) => [p.id, p.state !== "disabled"])
                 ),
                 codLimit: values.codLimit,
+                wallet: values.wallet,
             };
         } else if (group === "store" && "logo" in values
                    && values.logo === (this.state.saved.store || {}).logo) {

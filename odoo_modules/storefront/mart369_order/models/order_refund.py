@@ -23,6 +23,34 @@ class SaleOrder(models.Model):
 
     mart369_cancel_refund = fields.Monetary(
         string='Refunded on cancel', copy=False, readonly=True, currency_field='currency_id')
+    mart369_refund_due = fields.Monetary(
+        string='Refund to pay back', copy=False, currency_field='currency_id',
+        help="Refunds not put in the 369 Wallet - because the wallet is switched "
+             "off, or refunds are set to go back to the original payment. Staff "
+             "pay this back the way the customer paid, then set it to 0.")
+
+    def _mart369_give_back(self, amount, title, sub=None):
+        """Give `amount` back the way the wallet settings say.
+
+        Into the 369 Wallet when it is on and refunds go there; otherwise it is
+        added to `mart369_refund_due` for staff to pay back by the original
+        payment. Either way it counts as refunded, so nothing is given twice.
+        Returns 'wallet' or 'due'.
+        """
+        self.ensure_one()
+        Card = self.env['loyalty.card'].sudo()
+        if Card._mart369_wallet_on() and Card._mart369_refunds_to() == 'wallet':
+            card = Card._mart369_wallet(self.partner_id)
+            card._mart369_move(amount, 'refund', title,
+                               sub=sub if sub is not None else _('Order #%s', self.mart369_ref or ''),
+                               order=self)
+            return 'wallet'
+        order = self.sudo()
+        order.mart369_refund_due = (order.mart369_refund_due or 0.0) + amount
+        order.message_post(body=_(
+            '%(amount)s to pay back to the customer by their original payment (%(why)s).',
+            amount=self.currency_id.format(amount), why=title))
+        return 'due'
 
     def _mart369_refunded(self):
         """Everything already given back on this order."""
@@ -59,8 +87,7 @@ class SaleOrder(models.Model):
         amount = min(self.currency_id.round(amount or 0.0), self._mart369_refundable())
         if amount <= 0:
             return 0.0
-        card = self.env['loyalty.card'].sudo()._mart369_wallet(self.partner_id)
-        card._mart369_move(amount, 'refund', title, sub=_('Order #%s', self.mart369_ref or ''), order=self)
+        self._mart369_give_back(amount, title)
         return amount
 
     def _mart369_credit_note(self, amount, reason):
