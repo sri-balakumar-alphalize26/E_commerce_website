@@ -80,6 +80,11 @@ class Mart369Config(models.Model):
             'on': {s: config._mart369_mail_on(s) for s in MAIL_STATES},
             'subjects': {s: config._mart369_mail_subject(s) for s in MAIL_STATES},
             'texts': {s: config._mart369_mail_text(s) for s in MAIL_STATES},
+            # The shop's own wording, for the screen's Default button.
+            'defaults': {
+                'subjects': {s: SUBJECTS.get(s, '') for s in MAIL_STATES},
+                'texts': {s: MESSAGES.get(s, '') for s in MAIL_STATES},
+            },
         }
         return groups
 

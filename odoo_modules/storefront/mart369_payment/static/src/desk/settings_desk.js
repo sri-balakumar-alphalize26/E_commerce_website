@@ -19,6 +19,7 @@ import { Tabs } from "@mart369/ui/tabs";
 import { Switch } from "@mart369/ui/switch";
 import { Pick } from "@mart369/ui/pick";
 import { Dialog } from "@web/core/dialog/dialog";
+import { MAIL_BANNERS, MAIL_LINE, MESSAGE_STEPS, MESSAGE_WORDS, toCodes, toPreview, toWords } from "./message_words";
 
 const MODEL = "mart369.config";
 
@@ -187,6 +188,11 @@ export class SettingsDesk extends Component {
         this.VISIBILITY = VISIBILITY;
         this.BADGES = BADGES;
         this.PAY_ICON = PAY_ICON;
+        this.MESSAGE_STEPS = MESSAGE_STEPS;
+        this.MESSAGE_WORDS = MESSAGE_WORDS;
+        this.MAIL_BANNERS = MAIL_BANNERS;
+        this.MAIL_LINE = MAIL_LINE;
+        this.REFUNDS_TO = [["wallet", _t("369 Wallet")], ["original", _t("Original payment")]];
 
         this.state = useState({
             tab: "store",
@@ -407,6 +413,50 @@ export class SettingsDesk extends Component {
         this.state.draft.pay.codLimit = Number(String(value).replace(/[^\d.]/g, "")) || 0;
     }
 
+    // ---- order messages (WhatsApp and Email tabs), in plain words
+
+    msgWords(group, kind, step) {
+        return toWords((this.state.draft[group][kind] || {})[step] || "");
+    }
+
+    setMsgWords(group, kind, step, value) {
+        this.state.draft[group][kind] ||= {};
+        this.state.draft[group][kind][step] = toCodes(value);
+    }
+
+    /** What the customer sees, with sample values filled in. */
+    msgPreview(group, kind, step) {
+        return toPreview((this.state.draft[group][kind] || {})[step] || "");
+    }
+
+    isMsgDefault(group, step) {
+        const draft = this.state.draft[group];
+        const defaults = draft.defaults || {};
+        return ["subjects", "texts"].every((kind) =>
+            !defaults[kind] || ((draft[kind] || {})[step] || "") === (defaults[kind][step] || "")
+        );
+    }
+
+    /** Default: the shop's own subject and wording for this step. */
+    useMsgDefault(group, step) {
+        const draft = this.state.draft[group];
+        for (const [kind, words] of Object.entries(draft.defaults || {})) {
+            draft[kind] ||= {};
+            draft[kind][step] = words[step] || "";
+        }
+    }
+
+    setMsgOn(group, step, value) {
+        this.state.draft[group].on[step] = value;
+    }
+
+    /** "+ Tracking link" puts {tracking link} at the end of the message. */
+    addMsgWord(group, step, code) {
+        const texts = (this.state.draft[group].texts ||= {});
+        const text = texts[step] || "";
+        texts[step] = (text && !/\s$/.test(text) ? text + " " : text) + `%(${code})s`;
+    }
+
     setWallet(key, value) {
         this.state.draft.pay.wallet[key] = key === "refundsTo" || key === "enabled"
             ? value
@@ -443,6 +493,9 @@ export class SettingsDesk extends Component {
                 codLimit: values.codLimit,
                 wallet: values.wallet,
             };
+        } else if ("defaults" in values) {
+            // Shown only for the Default button; nothing to save.
+            values = Object.fromEntries(Object.entries(values).filter(([key]) => key !== "defaults"));
         } else if (group === "store" && "logo" in values
                    && values.logo === (this.state.saved.store || {}).logo) {
             // The logo is uploaded in the console; sending back the one this

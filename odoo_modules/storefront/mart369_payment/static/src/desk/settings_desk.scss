@@ -169,6 +169,70 @@
         }
     }
 
+    /* Payments > 369 Wallet: its own section under the payment methods. */
+    .st-section {
+        display: grid; gap: 2px; margin: 22px 0 4px; padding-top: 18px;
+        border-top: 1px solid var(--st-line);
+    }
+    .st-section b { font-size: 15px; }
+    .st-section small { font-size: 12.5px; color: var(--st-muted); }
+
+    /* Order messages: one card per step (WhatsApp and Email tabs). */
+    .st-msgs { display: grid; gap: 12px; }
+    .st-msg {
+        border: 1px solid var(--st-line); border-radius: 14px; padding: 14px 16px; background: #fff;
+        transition: background 160ms, border-color 160ms;
+    }
+    .st-msg-off { background: #f7f9fb; }
+    .st-msg-head { display: flex; align-items: center; gap: 12px; }
+    .st-msg-name { flex: 1; display: grid; gap: 2px; }
+    .st-msg-name b { font-size: 14.5px; }
+    .st-msg-name small, .st-msg-state { font-size: 12.5px; color: var(--st-muted); }
+    .st-msg-off .st-msg-name b { color: var(--st-muted); }
+    .st-msg-label { display: grid; gap: 4px; margin-top: 12px; font-size: 12.5px; font-weight: 600; color: var(--st-muted); }
+    .st-msg-input {
+        width: 100%; padding: 9px 12px; font: inherit; font-size: 14px; font-weight: 400; color: inherit;
+        border: 1px solid var(--st-line); border-radius: 10px; resize: vertical; background: #fff;
+    }
+    .st-msg-input:focus { outline: none; border-color: #0a78ab; box-shadow: 0 0 0 3px rgba(10, 120, 171, 0.12); }
+    .st-msg-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+    @media (max-width: 900px) { .st-msg-body { grid-template-columns: 1fr; } }
+    .st-msg-preview { display: grid; gap: 6px; margin-top: 12px; }
+    .st-msg-preview-title { font-size: 12.5px; font-weight: 600; color: var(--st-muted); }
+    .st-wa-chat { background: #efeae2; border-radius: 12px; padding: 12px; }
+    .st-wa-bubble {
+        background: #d9fdd3; border-radius: 10px 10px 10px 2px; padding: 8px 10px; font-size: 13.5px;
+        white-space: pre-wrap; word-break: break-word; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+    }
+    .st-mail { background: #f2f5f9; border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
+    .st-mail-subject { font-weight: 700; font-size: 13.5px; word-break: break-word; }
+    .st-mail-sheet { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+    .st-mail-bar { background: #0f5f2c; color: #fff; font-weight: 800; font-size: 14px; padding: 9px 14px; }
+    .st-mail-band { display: flex; align-items: center; gap: 10px; padding: 14px; color: #fff; background: linear-gradient(120deg, #16803c, #2fa45a); }
+    .st-mail-band b { display: block; font-size: 15px; line-height: 1.2; }
+    .st-mail-band span { font-size: 12px; opacity: 0.92; }
+    .st-mail-band i { margin-left: auto; font-style: normal; font-size: 32px; line-height: 1; }
+    .st-mail-red { background: linear-gradient(120deg, #a93226, #d0503f); }
+    .st-mail-line { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 10px 10px 0; font-size: 11px; color: #6a7686; text-align: center; }
+    .st-mail-line > div { display: grid; justify-items: center; gap: 3px; }
+    .st-mail-line span { width: 18px; height: 18px; line-height: 18px; border-radius: 50%; background: #e4e9ef; color: #fff; font-size: 10px; }
+    .st-mail-line .st-on { color: #16803c; font-weight: 600; }
+    .st-mail-line .st-on span { background: #16803c; }
+    .st-mail-body { padding: 10px 14px 14px; font-size: 13px; }
+    .st-mail-body small { color: #6a7686; }
+    .st-mail-body p { margin: 6px 0; }
+    .st-mail-text { white-space: pre-wrap; word-break: break-word; }
+    .st-mail-btn { display: inline-block; margin-top: 6px; background: #ffd34d; color: #17202b; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 700; }
+    .st-chip-default { margin-left: auto; background: #fff; border-color: var(--st-line); color: inherit; }
+    .st-chip-default:disabled { opacity: 0.45; cursor: default; }
+    .st-msg-add { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--st-muted); }
+    .st-chip {
+        border: 1px solid #cfe3ee; background: #eef7fc; color: #0a6e9e; border-radius: 999px;
+        padding: 3px 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .st-chip:hover { background: #e0f0f9; }
+    .st-plain { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+
     .st-group {
         margin: 18px 0 2px;
         font-size: 12px;

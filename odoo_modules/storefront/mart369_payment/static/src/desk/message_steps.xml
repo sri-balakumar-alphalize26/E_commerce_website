@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- One card per order step: name and switch, then the message in plain
+         words. Called with `msgGroup` ('whatsapp' or 'email') and, for e-mail,
+         `msgSubject` true. Methods are on SettingsDesk (settings_desk.js). -->
+    <t t-name="mart369_payment.MessageSteps">
+        <div class="st-msgs st-span2">
+            <div t-foreach="MESSAGE_STEPS" t-as="step" t-key="step[0]"
+                 t-attf-class="st-msg {{ state.draft[msgGroup].on[step[0]] ? '' : 'st-msg-off' }}">
+                <div class="st-msg-head">
+                    <span class="st-msg-name">
+                        <b t-esc="step[1]"/>
+                        <small t-esc="step[2]"/>
+                    </span>
+                    <span class="st-msg-state" t-esc="state.draft[msgGroup].on[step[0]] ? 'Sent' : 'Not sent'"/>
+                    <Switch on="!!state.draft[msgGroup].on[step[0]]" label="step[1]"
+                            onChange="(v) => this.setMsgOn(msgGroup, step[0], v)"/>
+                </div>
+                <div t-if="state.draft[msgGroup].on[step[0]]" class="st-msg-body">
+                    <div class="st-msg-edit">
+                        <label t-if="msgSubject" class="st-msg-label">
+                            Subject
+                            <input type="text" class="st-msg-input"
+                                   t-att-value="msgWords(msgGroup, 'subjects', step[0])"
+                                   t-on-input="(ev) => this.setMsgWords(msgGroup, 'subjects', step[0], ev.target.value)"/>
+                        </label>
+                        <label class="st-msg-label">
+                            <t t-if="msgSubject">Message</t>
+                            <textarea rows="3" class="st-msg-input"
+                                      t-att-value="msgWords(msgGroup, 'texts', step[0])"
+                                      t-on-input="(ev) => this.setMsgWords(msgGroup, 'texts', step[0], ev.target.value)"/>
+                        </label>
+                        <div class="st-msg-add">
+                            <span>Add:</span>
+                            <button t-foreach="MESSAGE_WORDS" t-as="word" t-key="word[0]" type="button"
+                                    class="st-chip" t-on-click="() => this.addMsgWord(msgGroup, step[0], word[0])">
+                                + <t t-esc="word[2]"/>
+                            </button>
+                            <button type="button" class="st-chip st-chip-default"
+                                    t-att-disabled="isMsgDefault(msgGroup, step[0])"
+                                    t-on-click="() => this.useMsgDefault(msgGroup, step[0])">
+                                Default
+                            </button>
+                        </div>
+                    </div>
+                    <div class="st-msg-preview">
+                        <span class="st-msg-preview-title">Preview</span>
+                        <div t-if="msgSubject" class="st-mail">
+                            <div class="st-mail-subject" t-esc="msgPreview(msgGroup, 'subjects', step[0])"/>
+                            <div class="st-mail-sheet">
+                                <div class="st-mail-bar">369 Mart</div>
+                                <t t-set="band" t-value="MAIL_BANNERS[step[0]]"/>
+                                <div t-attf-class="st-mail-band {{ step[0] === 'cancelled' ? 'st-mail-red' : '' }}">
+                                    <div>
+                                        <b t-esc="band[0]"/>
+                                        <span t-esc="band[1]"/>
+                                    </div>
+                                    <i t-esc="band[2]"/>
+                                </div>
+                                <div t-if="band[3]" class="st-mail-line">
+                                    <div t-foreach="MAIL_LINE" t-as="name" t-key="name_index"
+                                         t-attf-class="{{ name_index &lt; band[3] ? 'st-on' : '' }}">
+                                        <span t-esc="name_index &lt; band[3] ? '✓' : name_index + 1"/>
+                                        <t t-esc="name"/>
+                                    </div>
+                                </div>
+                                <div class="st-mail-body">
+                                    <small>Order #1042</small>
+                                    <p>Hi Alex,</p>
+                                    <p class="st-mail-text" t-esc="msgPreview(msgGroup, 'texts', step[0])"/>
+                                    <span class="st-mail-btn" t-esc="step[0] === 'delivered' or step[0] === 'cancelled' ? 'Shop again' : 'Track live'"/>
+                                </div>
+                            </div>
+                        </div>
+                        <div t-else="" class="st-wa-chat">
+                            <div class="st-wa-bubble" t-esc="msgPreview(msgGroup, 'texts', step[0])"/>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+
+</templates>

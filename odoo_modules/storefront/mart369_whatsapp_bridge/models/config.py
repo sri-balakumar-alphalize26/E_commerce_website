@@ -82,6 +82,9 @@ class Mart369Config(models.Model):
             'on': {state: config._mart369_wa_on(state) for state in WA_STATES},
             'texts': {state: config._mart369_wa_text(state)
                       for state in WA_STATES},
+            # The shop's own wording, for the screen's Default button.
+            'defaults': {'texts': {state: MESSAGES.get(state, '')
+                                   for state in WA_STATES}},
             # Customer Links (21 Nov 2026): where each WhatsApp group-order
             # link goes - the same settings as Odoo's Sales Automation >
             # Configuration > Customer Links.

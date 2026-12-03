@@ -116,21 +116,17 @@ class Mart369Mail(models.AbstractModel):
         """Design 4 in shop green: title, the shop's wording, the step line,
         the items and total, and a button (mail_layout.py)."""
         ref = order.mart369_ref or ''
-        titles = {
-            'placed': 'Order #%s is confirmed' % ref,
-            'packed': 'Order #%s is packed' % ref,
-            'shipped': 'Order #%s has been shipped' % ref,
-            'out': 'Order #%s is out for delivery' % ref,
-            'delivered': 'Delivered!',
-            'cancelled': 'Order #%s was cancelled' % ref,
-        }
-        inner = L.title(titles.get(state, 'Order #%s' % ref))
-        if state == 'delivered':
-            inner += L.para('Order #%s%s' % (ref, ' · invoice attached' if invoice else ''), muted=True)
-        elif state != 'cancelled' and order.mart369_eta:
-            inner += L.para('Arriving %s' % order.mart369_eta, muted=True)
-        if state == 'cancelled':
-            inner += L.note('Cancelled')
+        if state in L.BANNERS:
+            line = None
+            if state == 'delivered' and invoice:
+                line = 'Your invoice is attached.'
+            elif state not in ('delivered', 'cancelled') and order.mart369_eta:
+                line = 'Arriving %s' % order.mart369_eta
+            top = L.bar() + L.banner(state, line)
+            inner = L.para('Order #%s' % ref, muted=True)
+        else:
+            top = ''
+            inner = L.title('Order #%s' % ref)
         inner += L.steps(state)
         inner += L.para('Hi %s,' % (order.partner_id.name or '').split(' ')[0])
         inner += L.para(text)
@@ -138,15 +134,15 @@ class Mart369Mail(models.AbstractModel):
         if rows:
             inner += L.items(rows, total)
         if link:
-            inner += L.button('Track live', link)
+            inner += L.button('Track live', link, L.SUN, L.INK)
         elif state == 'delivered':
             track = (self.env['ir.config_parameter'].sudo().get_param(LINK_PARAM)
                      or DEFAULT_LINK)
             parts = urlsplit(track)
             shop = '%s://%s/' % (parts.scheme, parts.netloc) if parts.netloc else ''
             if shop:
-                inner += L.button('Shop again', shop)
-        return L.page(inner)
+                inner += L.button('Shop again', shop, L.SUN, L.INK)
+        return L.page(inner, top=top)
 
     @api.model
     def _mart369_invoice_pdf(self, order):

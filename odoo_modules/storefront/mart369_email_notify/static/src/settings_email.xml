@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-inherit="mart369_payment.SettingsDesk" t-inherit-mode="extension">
+        <xpath expr="//div[@t-if=&quot;state.tab === 'orders' and state.draft.orders&quot;]" position="after">
+
+            <!-- Email: the same six order steps, each with a subject and words. -->
+            <div t-if="state.tab === 'email' and state.draft.email" class="st-form">
+                <p class="st-hint st-span2">
+                    <t t-if="state.draft.email.from">
+                        Order e-mails are sent from <b t-esc="state.draft.email.from"/>.
+                    </t>
+                    <t t-else="">
+                        Order e-mails are sent from the shop's own e-mail address.
+                    </t>
+                    They go to the e-mail on the customer's account. Orders taken in a
+                    WhatsApp group are not e-mailed.
+                </p>
+
+                <t t-call="mart369_payment.MessageSteps">
+                    <t t-set="msgGroup" t-value="'email'"/>
+                    <t t-set="msgSubject" t-value="true"/>
+                </t>
+
+                <div class="st-field st-span2 st-plain">
+                    <Switch on="!!state.draft.email.invoice"
+                            label="'Attach the invoice when an order is delivered'"
+                            onChange="(v) => this.setField('email', 'invoice', v)"/>
+                    <span>Attach the invoice (PDF) when an order is delivered</span>
+                </div>
+            </div>
+
+        </xpath>
+    </t>
+
+</templates>
