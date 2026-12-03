@@ -539,9 +539,8 @@ export function SignInCard({
             )}
             <form onSubmit={submitPhone} noValidate className="si-form">
               {phoneField(true, "Mobile number", true)}
-              {pwToggle}
+              <div className="si-ways">{pwToggle}<SignInSwitch mode={mode} go={go} /></div>
               {usePw && pwField}
-              <SignInSwitch mode={mode} go={go} />
               {notice === "signup" && (
                 <button type="button" className="si-ghost" onClick={() => go("create")}>Create an account with this number</button>
               )}
@@ -625,9 +624,8 @@ export function SignInCard({
             {usePw ? (
               <form onSubmit={submitEmail} noValidate className="si-form">
                 {emailField(true, { label: "Email or name", loose: true })}
-                {pwToggle}
+                <div className="si-ways">{pwToggle}<SignInSwitch mode={mode} go={go} /></div>
                 {pwField}
-                <SignInSwitch mode={mode} go={go} />
                 <button className="si-btn" type="submit" disabled={busy}>
                   {busy ? <><Spinner />Signing in…</> : "Sign in"}
                 </button>
@@ -635,8 +633,7 @@ export function SignInCard({
             ) : (
               <form onSubmit={submitEmailCode} noValidate className="si-form">
                 {emailField(true)}
-                {pwToggle}
-                <SignInSwitch mode={mode} go={go} />
+                <div className="si-ways">{pwToggle}<SignInSwitch mode={mode} go={go} /></div>
                 {notice === "signupemail" && (
                   <button type="button" className="si-ghost" onClick={() => go("createemail")}>Create an account with this e-mail</button>
                 )}

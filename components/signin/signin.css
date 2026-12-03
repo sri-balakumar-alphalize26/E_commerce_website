@@ -455,6 +455,9 @@ input.si-input::placeholder, .si-input input::placeholder { color: #9aabb8; }
 .si-head-sm p { margin-top: 4px; }
 .si-switch { display: flex; justify-content: flex-end; margin-top: -8px; font-size: 13.5px; }
 .si-pw-switch { justify-content: flex-start; }
+/* "Use password instead" and "Use email instead" on one line: left and right. */
+.si-ways { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: -8px; }
+.si-ways .si-switch { margin-top: 0; }
 .si-terms { margin: 0; font-size: 12.5px; color: var(--si-muted); }
 .si-terms a { color: var(--si-blue); font-weight: 600; }
 
@@ -486,9 +489,36 @@ input.si-input::placeholder, .si-input input::placeholder { color: #9aabb8; }
 .si-embed .si-form { margin-top: 12px; }
 .si-embed h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
 .si-embed .si-sub { margin: 0; color: var(--si-muted); font-size: 14px; line-height: 1.45; }
-.si-modal-wrap { position: fixed; inset: 0; z-index: 170; display: grid; place-items: center; padding: 16px; background: rgba(8, 22, 34, 0.45); }
-.si-modal { position: relative; width: min(420px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: #fff; border-radius: 20px; padding: 24px 22px 20px; box-shadow: 0 30px 60px -20px rgba(8, 22, 34, 0.5); }
-.si-modal-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 22px; line-height: 1; color: #5f7385; cursor: pointer; padding: 4px 8px; }
+/* The add-number / add-e-mail popup (checkout, account). Scoped to .si-modal so
+   the page around it (checkout's own button styles) cannot restyle what is inside. */
+.si-modal-wrap {
+  position: fixed; inset: 0; z-index: 170; display: grid; place-items: center; padding: 16px;
+  background: rgba(8, 22, 34, 0.5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  animation: si-fade 200ms ease both;
+}
+.si-modal {
+  position: relative; width: min(420px, 100%); max-height: calc(100vh - 32px); overflow: auto;
+  background: #fff; border-radius: 24px; padding: 30px 26px 22px; text-align: left;
+  box-shadow: 0 40px 80px -24px rgba(8, 22, 34, 0.55), 0 0 0 1px rgba(8, 22, 34, 0.04);
+  animation: si-rise 320ms ease both;
+}
+.si-modal-x {
+  position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; border: 0; padding: 0; cursor: pointer;
+  background: #f1f5f8; color: #5f7385; transition: background 160ms, color 160ms;
+}
+.si-modal-x:hover { background: #e3eaf0; color: #0f2433; }
+.si-modal-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.si-modal .si-embed h3 { font-size: 21px; padding-right: 36px; }
+.si-modal .si-embed .si-sub { margin-top: 6px; font-size: 14.5px; }
+.si-modal .si-btn { width: 100%; color: #fff; font-size: 16px; font-weight: 700; }
+.si-modal .si-btn:disabled:not(:has(.si-spin)) { color: #f6f9fb; }
+.si-embed-badge svg, .si-btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.si-btn svg { width: 20px; height: 20px; }
+.si-safe { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12.5px; color: #6b7f90; }
+.si-safe svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+@keyframes si-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .si-modal-wrap, .si-modal { animation: none; } }
 .si-nudge { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 12px; border-radius: 12px; background: #eaf5fb; color: #0b4a6e; font-size: 14px; }
 .si-nudge > span { flex: 1 1 200px; }
 .si-nudge button { border: 0; background: none; font: inherit; font-weight: 700; color: #0a78ab; cursor: pointer; padding: 2px 4px; }

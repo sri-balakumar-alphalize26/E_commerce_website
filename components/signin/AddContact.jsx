@@ -11,6 +11,16 @@ import { useEffect, useState } from "react";
 import { CodeInput, PhoneInput, Spinner } from "./SignIn";
 import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
 
+const WaIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 1a4 4 0 0 1-2.3-2.3l1-1-1-2z" /></svg>
+);
+const MailIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M4 7l8 6 8-6" /></svg>
+);
+const LockIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+);
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /* Our own /api/auth/* routes. Any answer (also 4xx) comes back as its body. */
@@ -39,13 +49,20 @@ function useAddFlow(kind, onDone) {
   const [lastBody, setLastBody] = useState(null);
   /* It is already on another account: sign in with that one instead. */
   const [signin, setSignin] = useState(false);
+  /* Seconds until "Send a new code" - the same wait as the sign-in page. */
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (left <= 0) return undefined;
+    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
 
   const start = async (body) => {
     setBusy(true); setError(""); setSignin(false);
     const r = await authPost(`${kind}/add-start`, body);
     setBusy(false);
     if (!r?.ok) { setSignin(!!r?.signin); if (r?.signin) setStep("enter"); setError(r?.error || "Couldn't send the code. Try again."); return; }
-    setLastBody(body); setOtp(""); setSentMsg(r.message || ""); setStep("code");
+    setLastBody(body); setOtp(""); setSentMsg(r.message || ""); setLeft(r.resendIn || 60); setStep("code");
   };
   const verify = async (code = otp, merge = false) => {
     if (code.length !== 6) { setError("Enter the 6-digit code."); return; }
@@ -59,7 +76,7 @@ function useAddFlow(kind, onDone) {
     if (r?.signin) { setSignin(true); setStep("enter"); }
     setError(r?.error || "That code is not right.");
   };
-  return { kind, signin, step, setStep, busy, error, setError, otp, setOtp, sentMsg, mergeText, start, verify, lastBody };
+  return { kind, signin, step, setStep, busy, error, setError, otp, setOtp, sentMsg, mergeText, start, verify, lastBody, left };
 }
 
 /* Sign out of this account, then the sign-in page (by number or by e-mail). */
@@ -97,10 +114,15 @@ function CodeStep({ flow, sentTo, confirmLabel }) {
         onComplete={(v) => { if (!flow.busy) flow.verify(v); }} />
       {flow.error && <p className="si-err" role="alert">{flow.error}</p>}
       <button className="si-btn" type="submit" disabled={flow.busy}>{flow.busy ? <><Spinner />Checking…</> : confirmLabel}</button>
+      {/* Same as the sign-in page: a short wait, then "Send a new code". */}
+      <p className="si-resend" aria-live="polite">
+        {flow.left > 0 ? <>Resend code in <b>0:{String(flow.left).padStart(2, "0")}</b></>
+          : <>Didn't get it? <button type="button" className="si-link" disabled={flow.busy} onClick={() => flow.start(flow.lastBody)}>Send a new code</button></>}
+      </p>
       <p className="si-resend">
-        <button type="button" className="si-link" disabled={flow.busy} onClick={() => flow.start(flow.lastBody)}>Send a new code</button>
-        {" · "}
-        <button type="button" className="si-link" disabled={flow.busy} onClick={() => { flow.setError(""); flow.setStep("enter"); }}>Change</button>
+        <button type="button" className="si-link" disabled={flow.busy} onClick={() => { flow.setError(""); flow.setStep("enter"); }}>
+          {flow.kind === "phone" ? "Change number" : "Change e-mail"}
+        </button>
       </p>
     </form>
   );
@@ -147,6 +169,7 @@ export function AddPhoneBox({ onDone, onSkip, title = "Add your mobile number", 
 
   return (
     <div className="si-page si-embed">
+      <span className="si-badge si-wa si-embed-badge" aria-hidden="true"><WaIcon /></span>
       <h3>{flow.step === "merge" ? "This number already has an account" : title}</h3>
       {flow.step === "enter" && (
         <form className="si-form" noValidate onSubmit={submit}>
@@ -159,7 +182,8 @@ export function AddPhoneBox({ onDone, onSkip, title = "Add your mobile number", 
             {flow.error ? <p className="si-err" role="alert">{flow.error}</p>
               : rule ? <p className="si-hint">{mobileHint(rule)}.</p> : null}
           </div>
-          <button className="si-btn" type="submit" disabled={flow.busy}>{flow.busy ? <><Spinner />Sending code…</> : "Send code on WhatsApp"}</button>
+          <button className="si-btn" type="submit" disabled={flow.busy}>{flow.busy ? <><Spinner />Sending code…</> : <><WaIcon />Send code on WhatsApp</>}</button>
+          <p className="si-safe"><LockIcon />Secure · We never share your number</p>
           <SignInOther flow={flow} />
           {onSkip && <button className="si-ghost" type="button" disabled={flow.busy} onClick={onSkip}>Skip for now</button>}
         </form>
@@ -182,6 +206,7 @@ export function AddEmailBox({ onDone, onSkip, skipLabel = "Not now", title = "Ad
   };
   return (
     <div className="si-page si-embed">
+      <span className="si-badge si-embed-badge" aria-hidden="true"><MailIcon /></span>
       <h3>{flow.step === "merge" ? "This e-mail already has an account" : title}</h3>
       {flow.step === "enter" && (
         <form className="si-form" noValidate onSubmit={submit}>
@@ -213,7 +238,7 @@ export function ContactModal({ onClose, label, children }) {
   return (
     <div className="si-modal-wrap" role="presentation" onClick={onClose}>
       <div className="si-modal" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="si-modal-x" aria-label="Close" onClick={onClose}>×</button>
+        <button type="button" className="si-modal-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         {children}
       </div>
     </div>
