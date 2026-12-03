@@ -261,6 +261,61 @@
                             </p>
                         </div>
 
+                        <!-- Loyalty: points on orders (mart369_loyalty config.py). -->
+                        <div t-if="state.tab === 'loyalty' and state.draft.loyalty" class="st-rows">
+                            <p t-if="!state.draft.loyalty.shopOn" class="st-hint">
+                                <Icon n="'info'" size="14"/>
+                                <span>Loyalty is switched off for the whole shop (369 Mart › Loyalty › Loyalty Settings), so nothing is earned or spent until it is back on.</span>
+                            </p>
+                            <div class="st-row">
+                                <span class="st-ic"><Icon n="'gift'" size="18"/></span>
+                                <span class="st-txt"><b>Points on orders</b><small>Orders earn points on the customer's loyalty card, found by their mobile number. Off: no order earns points.</small></span>
+                                <Switch on="!!state.draft.loyalty.enabled" label="'Points on orders'"
+                                        disabled="state.busy"
+                                        onChange="(v) => this.setField('loyalty', 'enabled', v)"/>
+                            </div>
+                            <div class="st-row">
+                                <span class="st-ic"><Icon n="'cart'" size="18"/></span>
+                                <span class="st-txt"><b>Spend points at checkout</b><small>Customers can take their points off an order, within the points rule, once a day.</small></span>
+                                <Switch on="!!state.draft.loyalty.redeem" label="'Spend points at checkout'"
+                                        disabled="state.busy"
+                                        onChange="(v) => this.setField('loyalty', 'redeem', v)"/>
+                            </div>
+                            <div t-if="state.draft.loyalty.enabled" class="st-row st-row-tall">
+                                <span class="st-ic"><Icon n="'clock'" size="18"/></span>
+                                <span class="st-txt">
+                                    <b>Points are earned when</b>
+                                    <small>A cancelled order keeps no points and a refund takes back its share.</small>
+                                    <span class="st-picks" role="radiogroup" aria-label="Points are earned when">
+                                        <button t-foreach="state.draft.loyalty.options" t-as="o" t-key="o.key"
+                                                type="button" role="radio"
+                                                t-att-aria-checked="state.draft.loyalty.earnOn === o.key ? 'true' : 'false'"
+                                                t-attf-class="st-pick {{ state.draft.loyalty.earnOn === o.key ? 'st-pick-on' : '' }}"
+                                                t-att-disabled="state.busy"
+                                                t-on-click="() => this.setField('loyalty', 'earnOn', o.key)">
+                                            <i/>
+                                            <span><b t-esc="o.label"/><small t-esc="o.hint"/></span>
+                                        </button>
+                                    </span>
+                                    <label t-if="state.draft.loyalty.earnOn === 'settled'" class="st-msg-label">
+                                        Days after delivery (1 to 90)
+                                        <input type="number" min="1" max="90" class="st-msg-input st-days"
+                                               t-att-value="state.draft.loyalty.settleDays"
+                                               t-att-disabled="state.busy"
+                                               t-on-input="(ev) => this.setField('loyalty', 'settleDays', ev.target.value)"/>
+                                    </label>
+                                </span>
+                            </div>
+                            <div class="st-row">
+                                <span class="st-ic"><Icon n="'money'" size="18"/></span>
+                                <span class="st-txt"><b>The points rule</b><small t-esc="loyaltyRule"/></span>
+                            </div>
+                            <p class="st-hint">
+                                <Icon n="'info'" size="14"/>
+                                <span>The points rule is changed in one place: 369 Mart › Loyalty › Points Rules.</span>
+                            </p>
+                        </div>
+
                         <!-- Alerts: the shared settings record. -->
                         <div t-if="state.tab === 'alerts'" class="st-rows">
                             <div t-foreach="ALERTS" t-as="a" t-key="a.key" class="st-row">

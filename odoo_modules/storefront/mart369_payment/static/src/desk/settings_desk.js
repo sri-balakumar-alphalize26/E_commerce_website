@@ -258,6 +258,10 @@ export class SettingsDesk extends Component {
         if (this.state.saved?.badges) {
             tabs.push(["badges", _t("Badges"), null]);
         }
+        // Added by mart369_loyalty: points on orders, on or off.
+        if (this.state.saved?.loyalty) {
+            tabs.push(["loyalty", _t("Loyalty"), null]);
+        }
         tabs.push(["alerts", _t("Alerts"), null]);
         return tabs;
     }
@@ -298,6 +302,22 @@ export class SettingsDesk extends Component {
     get allPayOff() {
         const providers = this.state.draft?.pay?.providers || [];
         return providers.length > 0 && providers.every((p) => p.state === "disabled");
+    }
+
+    /** "Spend ₹100 → 10 points · 10 points = ₹1 off · use from 50 points" */
+    get loyaltyRule() {
+        const L = this.state.draft.loyalty || {};
+        const r = L.rule;
+        if (!r) {
+            return _t("There is no points rule yet.");
+        }
+        const sym = (L.currency && (L.currency.symbol || L.currency.sign)) || "";
+        const n = (v) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString();
+        let text = `${_t("Spend")} ${sym}${n(r.spend)} → ${n(r.earn)} ${_t("points")} · ${n(r.perRupee)} ${_t("points")} = ${sym}1 ${_t("off")} · ${_t("use from")} ${n(r.minRedeem)} ${_t("points")}`;
+        if (r.maxPercent < 100) {
+            text += ` · ${_t("up to")} ${n(r.maxPercent)}% ${_t("of an order")}`;
+        }
+        return text;
     }
 
     setField(group, key, value) {
@@ -493,6 +513,10 @@ export class SettingsDesk extends Component {
                 codLimit: values.codLimit,
                 wallet: values.wallet,
             };
+        } else if (group === "loyalty") {
+            // The rule, options and shop switch are shown, not saved here.
+            const { enabled, redeem, earnOn, settleDays } = values;
+            values = { enabled, redeem, earnOn, settleDays };
         } else if ("defaults" in values) {
             // Shown only for the Default button; nothing to save.
             values = Object.fromEntries(Object.entries(values).filter(([key]) => key !== "defaults"));

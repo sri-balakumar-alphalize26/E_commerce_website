@@ -178,6 +178,18 @@
     .st-section small { font-size: 12.5px; color: var(--st-muted); }
 
     /* Order messages: one card per step (WhatsApp and Email tabs). */
+    .st-row-tall { align-items: flex-start; }
+    .st-picks { display: grid; gap: 8px; margin-top: 10px; }
+    .st-pick {
+        display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
+        border: 1px solid var(--st-line); border-radius: 12px; padding: 10px 12px; background: #fff; color: inherit;
+    }
+    .st-pick i { width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 2px solid #b8c3cf; flex: none; }
+    .st-pick span { display: grid; gap: 2px; }
+    .st-pick b { font-size: 14px; }
+    .st-pick-on { border-color: #16803c; background: #f1faf4; }
+    .st-pick-on i { border: 5px solid #16803c; }
+    .st-days { max-width: 120px; }
     .st-msgs { display: grid; gap: 12px; }
     .st-msg {
         border: 1px solid var(--st-line); border-radius: 14px; padding: 14px 16px; background: #fff;
