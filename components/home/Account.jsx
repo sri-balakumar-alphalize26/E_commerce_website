@@ -87,7 +87,7 @@ function Empty({ icon, title, text, action, onAction, tone = "" }) {
 }
 
 /* ---------- sections ---------- */
-function ProfileSec({ user, onSave }) {
+function ProfileSec({ user, onSave, onAddEmail, onAddPhone }) {
   const [form, setForm] = useState(user);
   const [edit, setEdit] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -124,6 +124,16 @@ function ProfileSec({ user, onSave }) {
           </label>
         ))}
       </div>
+      {!edit && (
+        <div className="ac-contact">
+          {user.emailVerified && user.email
+            ? <p className="si-verified"><Icon n="check" size={14} />E-mail checked: {user.email}</p>
+            : onAddEmail && <p className="co-muted">No checked e-mail yet. <button type="button" className="co-link" onClick={onAddEmail}>Add e-mail</button> to get invoices and sign in with it.</p>}
+          {user.needPhone && onAddPhone && (
+            <p className="co-muted">No mobile number yet. <button type="button" className="co-link" onClick={onAddPhone}>Add mobile number</button> for order updates on WhatsApp.</p>
+          )}
+        </div>
+      )}
       {act.error && <p className="co-error">{act.error.message}</p>}
       <div className={"ac-actions" + (edit ? " ac-show" : "")}>
         <div>
@@ -406,10 +416,10 @@ export default function AccountPage({
   section: initialSection = "list",
   byId, cart, setQty, addresses, onSaveAddress, addressForm, addrMe, addrPrefill, onPrefillUsed, onRemoveAddress, selectedAddress, onSelectAddress, addrBusy, addrError,
   orders = [], onBrowse, onReorder, onTrack, onSignOut,
-  wallet = 0, walletOn = true, onWallet, onNav, onSection,
+  wallet = 0, walletOn = true, onWallet, onNav, onSection, onAddEmail, onAddPhone,
 }) {
   const [user, setUser] = useState(initialUser);
-  useEffect(() => { if (initialUser) setUser(initialUser); }, [initialUser?.name, initialUser?.email]); // eslint-disable-line
+  useEffect(() => { if (initialUser) setUser(initialUser); }, [initialUser?.name, initialUser?.email, initialUser?.emailVerified, initialUser?.needPhone, initialUser?.phone]); // eslint-disable-line
   const [section, setSection] = useState(ORDER.includes(initialSection) ? initialSection : "list");
   const [toast, setToast] = useState(null);
   const toastT = useRef(null);
@@ -459,7 +469,7 @@ export default function AccountPage({
   const initial = (user.name || "?").trim()[0]?.toUpperCase();
 
   let body;
-  if (section === "profile") body = <ProfileSec user={user} onSave={setUser} />;
+  if (section === "profile") body = <ProfileSec user={user} onSave={(u) => setUser({ ...user, ...u })} onAddEmail={onAddEmail} onAddPhone={onAddPhone} />;
   else if (section === "list") body = <ListSec byId={byId} cart={cart} setQty={setQty} onBrowse={onBrowse} />;
   else if (section === "address") body = <AddressSec addresses={addresses} onSaveAddress={onSaveAddress} formMeta={addressForm} me={addrMe} prefill={addrPrefill} onPrefillUsed={onPrefillUsed} onRemoveAddress={onRemoveAddress} selected={selectedAddress} onSelect={onSelectAddress} busy={addrBusy} error={addrError} />;
   else if (section === "orders") body = <OrdersSec orders={orders} byId={byId} onReorder={onReorder} onTrack={onTrack} />;
