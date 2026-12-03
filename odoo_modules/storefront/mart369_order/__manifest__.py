@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Orders',
-    'version': '19.0.1.6.2',
+    'version': '19.0.1.6.3',
     'category': 'Website',
     'summary': 'Real orders behind the app - placed, packed, delivered, returned.',
     'description': """

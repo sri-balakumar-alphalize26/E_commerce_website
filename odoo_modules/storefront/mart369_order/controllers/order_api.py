@@ -82,6 +82,16 @@ class Mart369OrderApi(http.Controller):
     def place(self, **kwargs):
         """Place an order. Safe to call twice with the same order number."""
         body = self._body()
+        # A customer orders with a confirmed account mobile (WhatsApp code, once):
+        # order updates, the door code and their WhatsApp-group orders depend on
+        # it. The delivery address phone is not this - it may be anyone's.
+        user = request.env.user
+        customer = self._me().commercial_partner_id
+        if not user._is_internal() and 'mart369_phone_verified' in customer._fields \
+                and not customer.sudo().mart369_phone_verified:
+            return self._json({'ok': False, 'needPhone': True,
+                               'error': 'Add and confirm your mobile number to place the order.'},
+                              status=403)
         try:
             order = request.env['sale.order']._mart369_place(self._me(), body)
         except UserError as exc:

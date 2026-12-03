@@ -49,6 +49,13 @@ class Mart369OrderFixtures(Mart369PaymentFixtures):
             'email': 'someone.else@369mart.test',
         })
 
+        # Testers have a confirmed mobile, as every ordering customer must
+        # (with the sign-in module installed; see test_place_needs_phone).
+        for user, phone in ((cls.customer, '+919876543210'), (cls.other, '+919876543211')):
+            if 'mart369_phone_verified' in user.partner_id._fields:
+                user.partner_id.sudo().with_context(mart369_phone_proven=True).write(
+                    {'phone': phone, 'mart369_phone_verified': True})
+
         # Two products: one Quick (no delivery promise), one Express.
         cls.quick_product = cls._mart369_product('Test Bananas', 50.0)
         cls.express_product = cls._mart369_product(
@@ -67,7 +74,10 @@ class Mart369OrderFixtures(Mart369PaymentFixtures):
         }
         if delivery:
             values['mart_delivery_text'] = delivery
-        return cls.env['product.template'].sudo().create(values)
+        # As module data: where the product review step is on, a new product
+        # would otherwise wait for a reviewer and never be on sale here.
+        return cls.env['product.template'].sudo().with_context(
+            mart369_review_system=True).create(values)
 
     @classmethod
     def _mart369_rules(cls):
