@@ -91,9 +91,25 @@
 
                     <t t-if="(state.data.companies || []).length > 1 and !(state.picked and state.picked.session_id)">
                         <label class="o_wa_label" for="wa_company">Company</label>
-                        <select id="wa_company" class="form-select" t-model="state.company">
-                            <option t-foreach="state.data.companies" t-as="c" t-key="c.id" t-att-value="c.id" t-esc="c.name"/>
-                        </select>
+                        <!-- Same look as the Country picker, not the browser's own list. -->
+                        <div class="o_wa_country">
+                            <button id="wa_company" type="button" class="o_wa_pick o_wa_type text-start w-100"
+                                    aria-haspopup="listbox" t-att-aria-expanded="state.companyOpen ? 'true' : 'false'"
+                                    t-on-click="() => (this.state.companyOpen = !this.state.companyOpen)"
+                                    t-on-blur="() => (this.state.companyOpen = false)">
+                                <t t-esc="companyName"/><i class="fa fa-angle-down float-end mt-1"/>
+                            </button>
+                            <div t-if="state.companyOpen" class="o_wa_menu">
+                                <div class="o_wa_options" role="listbox">
+                                    <button type="button" role="option" t-foreach="state.data.companies" t-as="c" t-key="c.id"
+                                            t-att-aria-selected="String(c.id) === String(state.company) ? 'true' : 'false'"
+                                            t-att-class="{ 'fw-bold': String(c.id) === String(state.company) }"
+                                            t-on-mousedown.prevent="() => this.pickCompany(c)">
+                                        <span t-esc="c.name"/><span t-if="String(c.id) === String(state.company)" class="text-success">&#10003;</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </t>
 
                     <label t-if="!(state.picked and state.picked.session_id)" class="o_wa_label" for="wa_label">Area <span class="text-muted">(optional)</span></label>
@@ -170,7 +186,7 @@
                     <div t-if="state.groupsError" class="alert alert-warning" role="alert">
                         <t t-esc="state.groupsError"/> <button class="btn btn-sm btn-secondary ms-2" t-on-click="toGroups">Try again</button>
                     </div>
-                    <div t-if="state.busy and !state.groups.length" class="o_wa_wait"><i class="fa fa-spinner fa-spin"/> Reading the groups…</div>
+                    <div t-if="state.groupsLoading and !state.groups.length" class="o_wa_wait"><i class="fa fa-spinner fa-spin"/> Reading the groups… A just-linked phone can take a minute. You can finish now and add groups later.</div>
                     <input t-if="state.groups.length > 8" type="text" class="form-control mb-2" placeholder="Search a group" t-model="state.groupSearch"/>
                     <div class="o_wa_groups">
                         <label t-foreach="shownGroups" t-as="g" t-key="g.id" t-att-class="{ taken: g.taken, on: g.chosen and !g.taken }">
@@ -182,7 +198,7 @@
                                 <t t-else=""><t t-esc="g.members"/> members</t>
                             </span>
                         </label>
-                        <div t-if="!state.busy and !state.groups.length and !state.groupsError" class="text-muted p-3">This number is in no group yet.</div>
+                        <div t-if="!state.groupsLoading and !state.groups.length and !state.groupsError" class="text-muted p-3">This number is in no group yet.</div>
                     </div>
                     <button class="btn btn-primary o_wa_go" t-att-disabled="state.busy" t-on-click="finish">
                         <i t-if="state.busy" class="fa fa-spinner fa-spin me-2"/>
