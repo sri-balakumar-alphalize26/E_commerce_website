@@ -17,7 +17,7 @@ export class ConnectNumber extends Component {
         this.action = useService("action");
         this.dialog = useService("dialog");
         this.state = useState({
-            switching: false, switchCode: "", switchError: "", switchBusy: false,
+            switching: false, switchCode: "", switchError: "", switchBusy: false, companyOpen: false, groupsLoading: false,
             scanned: false, scannedSince: 0, showQrAgain: false,
             ready: false, step: "number", busy: false, error: "", data: {},
             countrySearch: "", countryOpen: false, country: null, number: "", check: "", checkError: "", look: null, confirm: false, turnOn: null, showKey: false, saved: false,
@@ -306,14 +306,26 @@ export class ConnectNumber extends Component {
             if (look.ok) {
                 this.state.switching = false;
                 this.state.switchBusy = false;
-                // straight on: the phone is linked already, so no QR is needed
-                return this.next1();
+                this.state.confirm = true;      // already agreed in the Switch pop-up
+                // Not straight on: the number connected under whichever company was
+                // still picked (often the old branch). Wait for the company to be
+                // chosen and the button to be tapped.
+                return;
             }
             this.state.switchError = look.text || _t("The number could not be switched.");
         } catch (err) {
             this.state.switchError = this.message(err);
         }
         this.state.switchBusy = false;
+    }
+
+    get companyName() {
+        const c = (this.state.data.companies || []).find((x) => String(x.id) === String(this.state.company));
+        return c ? c.name : "";
+    }
+    pickCompany(c) {
+        this.state.company = c.id;
+        this.state.companyOpen = false;
     }
 
     /** Whom it is for, in the question. */
@@ -459,12 +471,17 @@ export class ConnectNumber extends Component {
     // ------------------------------------------------------------ 3. groups
     async toGroups() {
         this.state.step = "groups";
-        this.state.busy = true;
+        // Reading groups waits on WhatsApp's first sync, which can take a while
+        // on a just-linked phone: "Finish without groups" stays usable meanwhile.
+        this.state.groupsLoading = true;
         this.state.groupsError = "";
         try {
             const answer = await this.call("groups", [this.state.session.id]);
+            if (this.state.step !== "groups") {
+                return;                     // finished already: drop the late answer
+            }
             if (!answer.available) {
-                this.state.busy = false;
+                this.state.groupsLoading = false;
                 return this.finish();
             }
             this.state.groups = answer.groups.map((g) => ({ ...g, chosen: g.enabled }));
@@ -472,7 +489,7 @@ export class ConnectNumber extends Component {
         } catch (err) {
             this.state.groupsError = this.message(err);
         }
-        this.state.busy = false;
+        this.state.groupsLoading = false;
     }
     get shownGroups() {
         const word = this.state.groupSearch.trim().toLowerCase();
