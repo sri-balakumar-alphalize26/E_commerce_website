@@ -23,6 +23,7 @@ import { useRemote } from "./accountStore";
 import { BANKS, BRAND_LABEL, UPI_APPS, newOrderId } from "./payment";
 import { EARN_WHEN, pointsText, pointsWhy } from "./points";
 import { api } from "@/lib/api";
+import { AddEmailBox, AddPhoneBox, ContactModal } from "@/components/signin/AddContact";
 import { useAction, useResource } from "@/lib/useFetch";
 
 const PRIORITY_FEE = 49;
@@ -592,6 +593,18 @@ export default function CheckoutPage({
   const [attempt, setAttempt] = useState(0);
   const [nudge, setNudge] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  /* An account made with an e-mail has no mobile number yet. The order needs
+     one (updates and the delivery code go to WhatsApp), so it is asked for
+     here, in a small window, and the order carries on after. */
+  const [phoneAdded, setPhoneAdded] = useState(false);
+  const [askPhone, setAskPhone] = useState(false);
+  /* "E-mail for your invoice (optional)": never stops the order. */
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [invoiceEmail, setInvoiceEmail] = useState("");
+  /* The shop itself can say the order needs a number (403 needPhone). */
+  useEffect(() => {
+    if (place.error?.data?.needPhone) { place.clearError(); setPhoneAdded(false); setAskPhone(true); }
+  }, [place.error]); // eslint-disable-line
   useEffect(() => { if (!address && addresses.length === 0) setStep(1); }, [address, addresses.length]);
 
   const gross = bill.total;
@@ -766,9 +779,13 @@ export default function CheckoutPage({
     );
   }
 
+  const toPayment = async () => {
+    if (me?.needPhone && !phoneAdded) { setAskPhone(true); return; }
+    if (await draftOrder()) setStep(3);
+  };
   const cta = step === 1
     ? { label: "Deliver here", disabled: !address, go: () => setStep(2) }
-    : step === 2 ? { label: "Continue to payment", go: async () => { if (await draftOrder()) setStep(3); } }
+    : step === 2 ? { label: "Continue to payment", go: toPayment }
     : { label: wallet.covers ? "Pay with wallet" : pay.method === "cod" ? "Place order" : `Pay ${money(payable)}`, go: startPay };
 
   return (
@@ -792,10 +809,20 @@ export default function CheckoutPage({
               selected={address} onSelect={onSelectAddress} onContinue={() => setStep(2)} busy={addrBusy} />
           </Step>
           <Step n={2} icon="clock" title={slots.off ? "Delivery" : "Delivery slot"} open={step === 2} done={step > 2} summary={step > 2 ? slotLabel : ""} onEdit={() => setStep(2)}>
-            <SlotStep bill={bill} slots={slots} slot={slot} setSlot={setSlot} busy={place.busy} onContinue={async () => { if (await draftOrder()) setStep(3); }} />
+            <SlotStep bill={bill} slots={slots} slot={slot} setSlot={setSlot} busy={place.busy} onContinue={toPayment} />
           </Step>
           <Step n={3} icon="card" title="Payment" open={step === 3} done={false}>
             <div key={nudge} className={nudge ? "co-nudge" : ""}>
+              {me && !me.emailVerified && !invoiceEmail && (
+                <div className="co-invoice">
+                  {!invoiceOpen
+                    ? <p className="co-muted co-small"><button type="button" className="co-link" onClick={() => setInvoiceOpen(true)}>E-mail for your invoice (optional)</button></p>
+                    : <AddEmailBox title="E-mail for your invoice (optional)" text="We'll send a 6-digit code to check it. You can place the order without it."
+                        onSkip={() => setInvoiceOpen(false)} skipLabel="Not now"
+                        onDone={(r) => { setInvoiceEmail(r?.email || "added"); setInvoiceOpen(false); if (r?.merged) window.location.reload(); }} />}
+                </div>
+              )}
+              {invoiceEmail && <p className="co-muted co-small"><Icon n="check" size={13} /> Your invoice will come by e-mail.</p>}
               <PointsRow points={bill.points} on={usePoints} onChange={togglePoints} busy={place.busy || pointsBusy} error={pointsErr} />
               {(bill.parts?.length > 1 || options?.onlineOff) && (
                 <p className="co-parts-note">
@@ -855,6 +882,18 @@ export default function CheckoutPage({
         <div><small>{step === 3 ? "To pay" : "Total"}</small><Amount value={step === 3 ? payable : gross} /></div>
         <button className="co-primary" disabled={(step === 1 && (!address || addrBusy)) || bill.blocked || !bill.priced || !!job || place.busy || cannotPay} onClick={cta.go}>{job || place.busy ? <i className="co-spin co-spin-w" /> : cta.label}</button>
       </div>
+
+      {askPhone && (
+        <ContactModal label="Add your mobile number" onClose={() => setAskPhone(false)}>
+          <AddPhoneBox title="Add your mobile number to order"
+            text="Order updates and your delivery code come on WhatsApp. We'll send a 6-digit code to this number."
+            onDone={async () => {
+              setPhoneAdded(true); setAskPhone(false); place.clearError();
+              /* carry on where the customer was */
+              if (step === 2 && await draftOrder()) setStep(3);
+            }} />
+        </ContactModal>
+      )}
 
       {job && (
         <PaySheet key={attempt} job={job} amount={payable}
