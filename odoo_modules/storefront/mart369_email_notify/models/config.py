@@ -83,6 +83,30 @@ class Mart369Config(models.Model):
         }
         return groups
 
+    @api.constrains(*['mart369_mail_%s_%s' % (kind, s)
+                      for kind in ('subject', 'text') for s in MAIL_STATES])
+    def _mart369_mail_check_words(self):
+        """The back-office form writes the fields directly: same check as the console."""
+        for config in self:
+            for state in MAIL_STATES:
+                for kind in ('subject', 'text'):
+                    value = config['mart369_mail_%s_%s' % (kind, state)]
+                    if value:
+                        self._mart369_mail_checked(kind == 'subject' and _('subject') or _('wording'),
+                                                   state, value)
+
+    def mart369_action_order_mails(self):
+        """Open the one settings record on its Order e-mails form."""
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Order e-mails'),
+            'res_model': 'mart369.config',
+            'res_id': self.sudo()._get().id,
+            'view_mode': 'form',
+            'views': [(self.env.ref('mart369_email_notify.view_mart369_order_mails_form').id, 'form')],
+            'target': 'current',
+        }
+
     # ------------------------------------------------------------- writing
 
     @api.model

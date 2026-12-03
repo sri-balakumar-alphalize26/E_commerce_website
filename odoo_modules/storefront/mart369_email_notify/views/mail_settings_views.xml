@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Each order step's e-mail: on or off, its subject and its words.
+         The same settings as the console's Settings > Email tab. -->
+    <record id="view_mart369_order_mails_form" model="ir.ui.view">
+        <field name="name">mart369.config.order.mails</field>
+        <field name="model">mart369.config</field>
+        <field name="priority">92</field>
+        <field name="arch" type="xml">
+            <form string="Order e-mails">
+                <sheet>
+                    <div class="oe_title"><h1>Order e-mails</h1></div>
+                    <div class="text-muted mb-3">
+                        The e-mail a website customer gets as their order moves, at the address on their account.
+                        Orders taken in a WhatsApp group are not e-mailed. Sent from the company's
+                        "Send email from" address in WhatsApp and Email. %%(ref)s is the order number,
+                        %%(eta)s the delivery time and %%(link)s the tracking link. Empty keeps the shop's own words.
+                    </div>
+                    <group>
+                        <group string="Send an e-mail when an order is">
+                            <field name="mart369_mail_on_placed" string="Placed"/>
+                            <field name="mart369_mail_on_packed" string="Packed"/>
+                            <field name="mart369_mail_on_shipped" string="Shipped"/>
+                            <field name="mart369_mail_on_out" string="Out for delivery"/>
+                            <field name="mart369_mail_on_delivered" string="Delivered"/>
+                            <field name="mart369_mail_on_cancelled" string="Cancelled"/>
+                            <field name="mart369_mail_send_invoice" string="Attach the invoice when delivered"/>
+                        </group>
+                    </group>
+                    <group string="Subjects">
+                        <field name="mart369_mail_subject_placed" string="Placed" placeholder="Order #%%(ref)s is confirmed" readonly="not mart369_mail_on_placed"/>
+                        <field name="mart369_mail_subject_packed" string="Packed" placeholder="Order #%%(ref)s is packed" readonly="not mart369_mail_on_packed"/>
+                        <field name="mart369_mail_subject_shipped" string="Shipped" placeholder="Order #%%(ref)s has been shipped" readonly="not mart369_mail_on_shipped"/>
+                        <field name="mart369_mail_subject_out" string="Out for delivery" placeholder="Order #%%(ref)s is out for delivery" readonly="not mart369_mail_on_out"/>
+                        <field name="mart369_mail_subject_delivered" string="Delivered" placeholder="Order #%%(ref)s has been delivered" readonly="not mart369_mail_on_delivered"/>
+                        <field name="mart369_mail_subject_cancelled" string="Cancelled" placeholder="Order #%%(ref)s was cancelled" readonly="not mart369_mail_on_cancelled"/>
+                    </group>
+                    <group string="Words">
+                        <field name="mart369_mail_text_placed" string="Placed" placeholder="Order #%%(ref)s is confirmed. %%(eta)s Track it: %%(link)s" readonly="not mart369_mail_on_placed"/>
+                        <field name="mart369_mail_text_packed" string="Packed" placeholder="Order #%%(ref)s is packed and waiting for a rider. %%(link)s" readonly="not mart369_mail_on_packed"/>
+                        <field name="mart369_mail_text_shipped" string="Shipped" placeholder="Order #%%(ref)s has been shipped. %%(link)s" readonly="not mart369_mail_on_shipped"/>
+                        <field name="mart369_mail_text_out" string="Out for delivery" placeholder="Order #%%(ref)s is out for delivery. %%(eta)s %%(link)s" readonly="not mart369_mail_on_out"/>
+                        <field name="mart369_mail_text_delivered" string="Delivered" placeholder="Order #%%(ref)s has been delivered. Thank you for shopping with 369 Mart." readonly="not mart369_mail_on_delivered"/>
+                        <field name="mart369_mail_text_cancelled" string="Cancelled" placeholder="Order #%%(ref)s was cancelled. Any refund is on its way." readonly="not mart369_mail_on_cancelled"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_mart369_order_mails" model="ir.actions.server">
+        <field name="name">Order e-mails</field>
+        <field name="model_id" ref="mart369.model_mart369_config"/>
+        <field name="state">code</field>
+        <field name="code">action = model.mart369_action_order_mails()</field>
+    </record>
+
+    <menuitem id="menu_mart369_order_mails"
+              name="Order e-mails"
+              parent="mart369.menu_mart369_store"
+              action="action_mart369_order_mails"
+              groups="sales_team.group_sale_salesman"
+              sequence="33"/>
+
+</odoo>

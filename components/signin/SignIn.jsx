@@ -42,7 +42,16 @@ const demo = {
     if (password.length < 6) return { ok: false, error: "Email or password is incorrect." };
     return { ok: true, name: "" };
   },
+  phonePasswordSignIn: async (_body) => {
+    await wait(900);
+    return { ok: false, field: "password", error: "Wrong number or password." };
+  },
   forgotPassword: async () => { await wait(900); return { ok: true }; },
+  emailCodeStart: async () => { await wait(700); return { ok: true, message: "If this e-mail has an account, we've sent a code.", resendIn: 60 }; },
+  emailCodeVerify: async ({ code }) => {
+    await wait(700);
+    return code === "123456" ? { ok: true, name: "" } : { ok: false, field: "code", error: "That code is not right." };
+  },
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RESEND_SECONDS = 30;
@@ -80,14 +89,14 @@ function Stage({ stepKey, dir, children }) {
   );
 }
 
-function Spinner() {
+export function Spinner() {
   return <span className="si-spin" aria-hidden="true" />;
 }
 
 function Field({ id, label, error, hint, children, trailing }) {
   return (
     <div className={"si-field" + (error ? " si-invalid" : "")}>
-      <div className="si-label-row"><label htmlFor={id}>{label}</label>{trailing}</div>
+      {label && <div className="si-label-row"><label htmlFor={id}>{label}</label>{trailing}</div>}
       {children}
       {error ? <p className="si-err" role="alert">{error}</p> : hint ? <p className="si-hint">{hint}</p> : null}
     </div>
@@ -114,13 +123,14 @@ function PasswordInput({ id, value, onChange, autoComplete, shake, invalid, onCa
 
 /* Country chip + number. The chip opens a searchable list in the shop's own
    look (CountryPicker): type "india" or "91", Enter picks it. */
-export function PhoneInput({ id, countries, country, onCountry, home, value, onChange, shake, invalid, placeholder, autoFocus, rule }) {
+export function PhoneInput({ id, countries, country, onCountry, home, value, onChange, shake, invalid, placeholder, autoFocus, rule, floatLabel }) {
   const input = useRef(null);
   /* With the country's rule (lib/phoneRule.js) the box takes only what a
      mobile there can be: digits, the right first digit, the right length. */
   const clean = (v) => (rule ? cleanMobile(v, rule) : v.replace(/[^\d\s+()-]/g, ""));
   return (
-    <div className={"si-phone si-input" + (shake ? " si-shake" : "")}>
+    <div className={"si-phone si-input" + (floatLabel ? " si-float" : "") + (shake ? " si-shake" : "")}>
+      {floatLabel && <label className="si-float-label" htmlFor={id}>{floatLabel}</label>}
       <CountryPicker countries={countries} value={country} onChange={onCountry} home={home}
         onPicked={() => input.current?.focus()} />
       <input ref={input} id={id} type="tel" inputMode={rule ? "numeric" : "tel"} autoComplete="tel-national" autoFocus={autoFocus}
@@ -132,7 +142,7 @@ export function PhoneInput({ id, countries, country, onCountry, home, value, onC
 
 /* Six boxes; typing moves on, Backspace moves back, a pasted or autofilled
    code fills them all. */
-function CodeInput({ value, onChange, shake, onComplete }) {
+export function CodeInput({ value, onChange, shake, onComplete }) {
   const refs = useRef([]);
   const digits = (value + "      ").slice(0, 6).split("");
   const set = (next) => {
@@ -170,14 +180,14 @@ function CodeInput({ value, onChange, shake, onComplete }) {
 const Check = () => (
   <span className="si-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
 );
-/* Mobile | Email, the staff sign-in's switch (staff-signin.css). */
-function SignInTabs({ mode, go }) {
+/* Mobile <-> Email or name: one small link under the field (was two tabs). */
+function SignInSwitch({ mode, go }) {
+  const toEmail = mode === "phone";
   return (
-    <div className="ss-tabs" role="tablist" aria-label="How to sign in">
-      {[["phone", "Mobile"], ["email", "Email or name"]].map(([k, l]) => (
-        <button key={k} type="button" role="tab" aria-selected={mode === k}
-          className={mode === k ? "ss-on" : ""} onClick={() => mode !== k && go(k, k === "email" ? 1 : -1)}>{l}</button>
-      ))}
+    <div className="si-switch">
+      <button type="button" className="si-link" onClick={() => go(toEmail ? "email" : "phone", toEmail ? 1 : -1)}>
+        {toEmail ? "Use email instead" : "Use mobile instead"}
+      </button>
     </div>
   );
 }
@@ -191,12 +201,16 @@ export function SignInCard({
   onAddPhoneStart = demo.phoneStart,
   onAddPhoneVerify = demo.phoneVerify,
   onEmailSignIn = demo.emailSignIn,
+  onPhonePasswordSignIn = demo.phonePasswordSignIn,
+  onEmailCodeStart = demo.emailCodeStart,
+  onEmailCodeVerify = demo.emailCodeVerify,
   onForgotPassword = demo.forgotPassword,
   onDone = () => {},
   onGuest,
+  onModeChange,
   initialMode = "signin",
 }) {
-  /* phone | code | password | email | create | addphone | forgot | sent | done */
+  /* phone | code | password | email | create | createemail | addphone | merge | forgot | sent | done */
   const [mode, setMode] = useState(initialMode === "signin" ? "phone" : initialMode);
   const [dir, setDir] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -209,7 +223,7 @@ export function SignInCard({
   const [home, setHome] = useState(""); /* the shop's own country, pinned atop the list */
   const [hint, setHint] = useState(null);
   const [phone, setPhone] = useState("");
-  const [purpose, setPurpose] = useState("signin"); /* signin | signup | add */
+  const [purpose, setPurpose] = useState("signin"); /* signin | signup | add | email */
   const [otp, setOtp] = useState("");
   const [codeLeft, setCodeLeft] = useState(0);
   const [sentMsg, setSentMsg] = useState("");
@@ -219,10 +233,13 @@ export function SignInCard({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [caps, setCaps] = useState(false);
+  /* "Use password instead" on the mobile and e-mail steps; a code is the default. */
+  const [usePw, setUsePw] = useState(false);
   const [agree, setAgree] = useState(true);
   const [left, setLeft] = useState(0);
   const [doneName, setDoneName] = useState("");
   const [code, setCode] = useState("");
+  const [mergeText, setMergeText] = useState("");
 
   /* An invite link dropped the code here on its way past. Read it once the
      page is up rather than during render - localStorage does not exist on the
@@ -261,6 +278,11 @@ export function SignInCard({
   const rule = hint && hint.region === country ? hint : null;
 
   const emailOk = EMAIL_RE.test(email.trim());
+  /* Continue stays grey until the number looks complete for its country. */
+  const phoneOk = !!phone.trim() && (rule ? !mobileError(phone.trim(), rule) : phone.replace(/\D/g, "").length >= 6);
+
+  /* The page's coloured panel follows the step (e.g. "Check your WhatsApp"). */
+  useEffect(() => { onModeChange?.(mode, purpose); }, [mode, purpose]); // eslint-disable-line
 
   useEffect(() => {
     if (mode !== "sent" || left <= 0) return;
@@ -273,7 +295,7 @@ export function SignInCard({
     return () => clearTimeout(t);
   }, [codeLeft]);
 
-  const go = (next, d = 1) => { setDir(d); setError({ field: "", msg: "" }); setNotice(""); setPassword(""); setMode(next); };
+  const go = (next, d = 1) => { setDir(d); setError({ field: "", msg: "" }); setNotice(""); setPassword(""); setUsePw(false); setMode(next); };
   const fail = (field, msg) => { setError({ field, msg }); setShakeKey((k) => k + 1); };
   const clear = () => { if (error.msg) setError({ field: "", msg: "" }); };
   const errFor = (f) => (error.field === f ? error.msg : "");
@@ -284,6 +306,13 @@ export function SignInCard({
   /* ---------------------------------------------------------- the code */
 
   async function sendCode(forPurpose) {
+    if (forPurpose === "email" || forPurpose === "signupemail") {
+      setBusy(true);
+      const r = await onEmailCodeStart(forPurpose === "email" ? { email: email.trim() }
+        : { email: email.trim(), purpose: "signup", name: name.trim() });
+      setBusy(false);
+      return r;
+    }
     const body = { phone: phone.trim(), country, purpose: forPurpose };
     if (forPurpose === "signup") body.name = name.trim();
     setBusy(true);
@@ -294,6 +323,7 @@ export function SignInCard({
 
   async function submitPhone(e) {
     e.preventDefault();
+    if (usePw) return submitPhonePassword();
     if (!phone.trim()) return fail("phone", "Enter your mobile number.");
     if (rule && mobileError(phone.trim(), rule)) return fail("phone", mobileError(phone.trim(), rule) + ".");
     const r = await sendCode("signin");
@@ -334,6 +364,22 @@ export function SignInCard({
     go("code");
   }
 
+  /* Create an account with an e-mail: name + e-mail -> code -> in. The mobile
+     number is asked for next, and can be skipped for now. */
+  async function submitCreateEmail(e) {
+    e.preventDefault();
+    if (name.trim().length < 2) return fail("name", "Enter your name as it should appear on deliveries.");
+    if (!emailOk) return fail("email", "Enter your e-mail, like you@example.com.");
+    if (!agree) return fail("agree", "Accept the Terms to create an account.");
+    const r = await sendCode("signupemail");
+    if (!r?.ok) {
+      if (r?.field === "email") setNotice("emailtaken");
+      return fail("email", r?.error || "Couldn't send the code. Try again.");
+    }
+    setPurpose("signupemail"); setOtp(""); setSentMsg(r.message || ""); setCodeLeft(r.resendIn || CODE_RESEND_SECONDS);
+    go("code");
+  }
+
   async function resend() {
     setError({ field: "", msg: "" });
     const r = await sendCode(purpose);
@@ -341,15 +387,35 @@ export function SignInCard({
     setOtp(""); setSentMsg(r.message || ""); setCodeLeft(r.resendIn || CODE_RESEND_SECONDS);
   }
 
-  async function verify(value = otp, withPassword) {
+  async function verify(value = otp, withPassword, merge) {
     if (value.length !== 6) return fail("code", "Enter the 6-digit code.");
+    if (purpose === "email" || purpose === "signupemail") {
+      const body = { email: email.trim(), code: value };
+      if (purpose === "signupemail") {
+        body.purpose = "signup"; body.name = name.trim();
+        body.referral = code.trim().toUpperCase() || undefined;
+      }
+      setBusy(true);
+      const r = await onEmailCodeVerify(body);
+      setBusy(false);
+      if (!r?.ok) return fail("code", r?.error || "That code is not right.");
+      if (purpose === "signupemail") clearReferral();
+      setDoneName(r.name || (purpose === "signupemail" ? name.trim() : ""));
+      /* An account with no proven number adds one before anything else. */
+      if (r.needPhone) { setPhone(""); go("addphone"); return; }
+      go("done");
+      return;
+    }
     const body = { phone: phone.trim(), country, purpose: purpose === "add" ? undefined : purpose, code: value };
     if (purpose === "signup") { body.name = name.trim(); body.referral = code.trim().toUpperCase() || undefined; }
     if (withPassword) body.password = withPassword;
+    if (merge) body.merge = true;
     setBusy(true);
     const r = purpose === "add" ? await onAddPhoneVerify(body) : await onPhoneVerify(body);
     setBusy(false);
     if (!r?.ok) {
+      /* The number already has an account: offer to carry on in that one. */
+      if (r?.mergeOffer) { setMergeText(r.text || ""); go("merge"); return; }
       if (r?.needPassword) {
         if (mode !== "password") { go("password"); return; }
         return fail("password", r.error);
@@ -379,6 +445,51 @@ export function SignInCard({
     go("done");
   }
 
+  /* Mobile number + password, for an account that has one. */
+  async function submitPhonePassword() {
+    if (!phone.trim()) return fail("phone", "Enter your mobile number.");
+    if (rule && mobileError(phone.trim(), rule)) return fail("phone", mobileError(phone.trim(), rule) + ".");
+    if (!password) return fail("password", "Enter your password.");
+    setBusy(true);
+    const r = await onPhonePasswordSignIn({ phone: phone.trim(), country, password, remember: true });
+    setBusy(false);
+    if (!r?.ok) return fail(r?.field === "phone" ? "phone" : "password", r?.error || "Wrong number or password.");
+    setDoneName(r.name || "");
+    if (r.needPhone) { setPhone(""); go("addphone"); return; }
+    go("done");
+  }
+
+  const togglePw = () => { setUsePw((v) => !v); setPassword(""); setError({ field: "", msg: "" }); setNotice(""); };
+  const pwToggle = (
+    <div className="si-switch si-pw-switch">
+      <button type="button" className="si-link" onClick={togglePw}>
+        {usePw ? "Use a code instead" : "Use password instead"}
+      </button>
+    </div>
+  );
+  const pwField = (
+    <Field id="si-pw" label="Password" error={errFor("password")} hint={caps ? "Caps Lock is on." : ""}
+      trailing={<button type="button" className="si-link si-right" onClick={() => go("forgot")}>Forgot password?</button>}>
+      <PasswordInput id="si-pw" key={shakeK("password")} value={password}
+        shake={error.field === "password"} invalid={!!errFor("password")} autoComplete="current-password"
+        onCaps={setCaps} onChange={(v) => { setPassword(v); clear(); }} />
+    </Field>
+  );
+
+  /* E-mail sign-in, code first: the e-mail gets a 6-digit code. */
+  async function submitEmailCode(e) {
+    e?.preventDefault();
+    if (!emailOk) return fail("email", "Enter your email to get a code.");
+    const r = await sendCode("email");
+    if (!r?.ok) {
+      /* No account with this e-mail: offer sign-up, like the mobile sign-in. */
+      if (r?.signup) setNotice("signupemail");
+      return fail("email", r?.error || "Couldn't send the code. Try again.");
+    }
+    setPurpose("email"); setOtp(""); setSentMsg(r.message || ""); setCodeLeft(r.resendIn || CODE_RESEND_SECONDS);
+    go("code");
+  }
+
   async function submitForgot(e) {
     e?.preventDefault();
     if (!emailOk) return fail("email", "Enter the email you signed up with.");
@@ -390,16 +501,18 @@ export function SignInCard({
     if (mode !== "sent") go("sent");
   }
 
+  const byEmail = purpose === "email" || purpose === "signupemail";
   const firstName = doneName.split(/\s+/)[0] || "";
   const phonePlaceholder = hint?.example || "Mobile number";
 
-  const phoneField = (autoFocus, label = "Mobile number") => (
-    <Field id="si-phone" label={label} error={errFor("phone")}
+  const phoneField = (autoFocus, label = "Mobile number", float = false) => (
+    <Field id="si-phone" label={float ? null : label} error={errFor("phone")}
       hint={countries.length ? `${rule ? mobileHint(rule) + ". " : ""}We'll send a 6-digit code to this number on WhatsApp.` : ""}>
       <PhoneInput id="si-phone" key={shakeK("phone")} countries={countries.length ? countries : [{ code: country, dial: "" }]}
         country={country} home={home} onCountry={(c) => { setCountry(c); clear(); }}
         value={phone} onChange={(v) => { setPhone(v); clear(); setNotice(""); }} rule={rule}
-        shake={error.field === "phone"} invalid={!!errFor("phone")} placeholder={phonePlaceholder} autoFocus={autoFocus} />
+        shake={error.field === "phone"} invalid={!!errFor("phone")} placeholder={phonePlaceholder} autoFocus={autoFocus}
+        floatLabel={float ? label : undefined} />
     </Field>
   );
 
@@ -408,7 +521,7 @@ export function SignInCard({
       <input id="si-email" key={shakeK("email")}
         className={"si-input" + (error.field === "email" ? " si-shake" : "")}
         type={loose ? "text" : "email"} autoComplete={loose ? "username" : "email"} autoFocus={autoFocus} placeholder={loose ? "you@example.com or your name" : "you@example.com"}
-        value={email} onChange={(e) => { setEmail(e.target.value); clear(); }} />
+        value={email} onChange={(e) => { setEmail(e.target.value); clear(); if (notice === "signupemail") setNotice(""); }} />
     </Field>
   );
 
@@ -417,28 +530,33 @@ export function SignInCard({
       <Stage stepKey={mode} dir={dir}>
         {mode === "phone" && (
           <>
-            <header className="si-head">
-              <h1 id="si-title">Sign in</h1>
-              <p>Use the mobile number you shop with - on the website, the app or WhatsApp.</p>
+            <header className="si-head si-head-sm">
+              <h1 id="si-title">Sign in for the best experience</h1>
+              <p>Enter your mobile number to continue</p>
             </header>
-            <SignInTabs mode={mode} go={go} />
             {notice === "signin" && (
               <p className="si-note" role="status">You already have an account with this number. Sign in below.</p>
             )}
             <form onSubmit={submitPhone} noValidate className="si-form">
-              {phoneField(true)}
+              {phoneField(true, "Mobile number", true)}
+              {pwToggle}
+              {usePw && pwField}
+              <SignInSwitch mode={mode} go={go} />
               {notice === "signup" && (
                 <button type="button" className="si-ghost" onClick={() => go("create")}>Create an account with this number</button>
               )}
-              <button className="si-btn" type="submit" disabled={busy}>
-                {busy ? <><Spinner />Sending code…</> : "Continue"}
+              <p className="si-terms">
+                By continuing, you agree to 369 Mart's <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a>.
+              </p>
+              <button className="si-btn" type="submit" disabled={busy || !phoneOk || (usePw && !password)}>
+                {busy ? <><Spinner />{usePw ? "Signing in…" : "Sending code…"}</> : usePw ? "Sign in" : "Continue"}
               </button>
             </form>
             <div className="si-or"><span>New to 369 Mart?</span></div>
             <button type="button" className="si-ghost" onClick={() => go("create")}>Create an account</button>
             {onGuest && (
               <button type="button" className="si-guest" onClick={onGuest}>
-                Continue as guest <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                Checkout as guest <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
               </button>
             )}
           </>
@@ -447,22 +565,26 @@ export function SignInCard({
         {mode === "code" && (
           <>
             <button type="button" className="si-back-btn"
-              onClick={() => go(purpose === "signup" ? "create" : purpose === "add" ? "addphone" : "phone", -1)}>
-              <BackIcon />Change number
+              onClick={() => go(purpose === "signup" ? "create" : purpose === "signupemail" ? "createemail" : purpose === "add" ? "addphone" : purpose === "email" ? "email" : "phone", -1)}>
+              <BackIcon />{byEmail ? "Change email" : "Change number"}
             </button>
             <header className="si-head">
-              <span className="si-badge si-wa" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 1a4 4 0 0 1-2.3-2.3l1-1-1-2z" /></svg>
-              </span>
+              {!byEmail && (
+                <span className="si-badge si-wa" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 1a4 4 0 0 1-2.3-2.3l1-1-1-2z" /></svg>
+                </span>
+              )}
               <h1 id="si-title">Enter the code</h1>
-              <p>{sentMsg || "We sent a 6-digit code to your WhatsApp."} <b>{shownNumber}</b></p>
+              {byEmail
+                ? <p>{sentMsg || "We sent a 6-digit code to"} <b>{email.trim()}</b></p>
+                : <p>{sentMsg || "We sent a 6-digit code to your WhatsApp."} <b>{shownNumber}</b></p>}
             </header>
             <form onSubmit={(e) => { e.preventDefault(); verify(); }} noValidate className="si-form">
               <CodeInput key={shakeK("code")} value={otp} shake={error.field === "code"}
                 onChange={(v) => { setOtp(v); clear(); }} onComplete={(v) => { if (!busy) verify(v); }} />
               {errFor("code") && <p className="si-err" role="alert">{errFor("code")}</p>}
               <button className="si-btn" type="submit" disabled={busy}>
-                {busy ? <><Spinner />Checking…</> : purpose === "add" ? "Confirm number" : "Sign in"}
+                {busy ? <><Spinner />Checking…</> : purpose === "add" ? "Confirm number" : purpose === "signupemail" ? "Create account" : "Sign in"}
               </button>
             </form>
             <p className="si-resend" aria-live="polite">
@@ -495,23 +617,34 @@ export function SignInCard({
 
         {mode === "email" && (
           <>
-            <header className="si-head">
-              <h1 id="si-title">Sign in</h1>
-              <p>For accounts made with an email. You'll add your mobile number next, once.</p>
+            <header className="si-head si-head-sm">
+              <h1 id="si-title">{usePw ? "Sign in with email or name" : "Sign in with email"}</h1>
+              <p>{usePw ? "For accounts made with an email. You'll add your mobile number next, once."
+                : "We'll send a 6-digit code to your e-mail. You'll add your mobile number next, once."}</p>
             </header>
-            <SignInTabs mode={mode} go={go} />
-            <form onSubmit={submitEmail} noValidate className="si-form">
-              {emailField(true, { label: "Email or name", loose: true })}
-              <Field id="si-pw" label="Password" error={errFor("password")} hint={caps ? "Caps Lock is on." : ""}
-                trailing={<button type="button" className="si-link si-right" onClick={() => go("forgot")}>Forgot password?</button>}>
-                <PasswordInput id="si-pw" key={shakeK("password")} value={password}
-                  shake={error.field === "password"} invalid={!!errFor("password")} autoComplete="current-password"
-                  onCaps={setCaps} onChange={(v) => { setPassword(v); clear(); }} />
-              </Field>
-              <button className="si-btn" type="submit" disabled={busy}>
-                {busy ? <><Spinner />Signing in…</> : "Sign in"}
-              </button>
-            </form>
+            {usePw ? (
+              <form onSubmit={submitEmail} noValidate className="si-form">
+                {emailField(true, { label: "Email or name", loose: true })}
+                {pwToggle}
+                {pwField}
+                <SignInSwitch mode={mode} go={go} />
+                <button className="si-btn" type="submit" disabled={busy}>
+                  {busy ? <><Spinner />Signing in…</> : "Sign in"}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={submitEmailCode} noValidate className="si-form">
+                {emailField(true)}
+                {pwToggle}
+                <SignInSwitch mode={mode} go={go} />
+                {notice === "signupemail" && (
+                  <button type="button" className="si-ghost" onClick={() => go("createemail")}>Create an account with this e-mail</button>
+                )}
+                <button className="si-btn" type="submit" disabled={busy || !emailOk}>
+                  {busy ? <><Spinner />Sending code…</> : "Continue"}
+                </button>
+              </form>
+            )}
           </>
         )}
 
@@ -525,6 +658,60 @@ export function SignInCard({
               {phoneField(true)}
               <button className="si-btn" type="submit" disabled={busy}>
                 {busy ? <><Spinner />Sending code…</> : "Send code on WhatsApp"}
+              </button>
+              <button type="button" className="si-ghost" disabled={busy} onClick={() => go("done")}>Skip for now</button>
+              <p className="si-hint si-center">You can add it later from your account. Order updates on WhatsApp need it.</p>
+            </form>
+          </>
+        )}
+
+        {mode === "merge" && (
+          <>
+            <header className="si-head">
+              <h1 id="si-title">This number already has an account</h1>
+              <p>{mergeText || "This mobile number already belongs to a 369 Mart account. Use that account from now on?"}</p>
+            </header>
+            <div className="si-form">
+              {errFor("code") && <p className="si-err" role="alert">{errFor("code")}</p>}
+              <button className="si-btn" type="button" disabled={busy} onClick={() => verify(otp, undefined, true)}>
+                {busy ? <><Spinner />Joining…</> : "Yes, use my existing account"}
+              </button>
+              <button type="button" className="si-ghost" disabled={busy} onClick={() => { setPhone(""); go("addphone", -1); }}>Cancel</button>
+            </div>
+          </>
+        )}
+
+        {mode === "createemail" && (
+          <>
+            <button type="button" className="si-back-btn" onClick={() => go("create", -1)}><BackIcon />Use mobile instead</button>
+            <header className="si-head">
+              <h1 id="si-title">Create your account</h1>
+              <p>Your name and e-mail. We'll send a 6-digit code to your e-mail.</p>
+            </header>
+            <form onSubmit={submitCreateEmail} noValidate className="si-form">
+              <Field id="si-name" label="Full name" error={errFor("name")}>
+                <input id="si-name" key={shakeK("name")}
+                  className={"si-input" + (error.field === "name" ? " si-shake" : "")}
+                  autoComplete="name" autoFocus placeholder="As on your delivery label"
+                  value={name} onChange={(e) => { setName(e.target.value); clear(); setNotice(""); }} />
+              </Field>
+              {emailField(false)}
+              {notice === "emailtaken" && (
+                <button type="button" className="si-ghost" onClick={() => go("email")}>Sign in instead</button>
+              )}
+              <Field id="si-code" label="Referral code" error={errFor("ref")}
+                hint="Optional. If a friend invited you, their reward lands when you order.">
+                <input id="si-code" className="si-input si-code" autoComplete="off" placeholder="369ABCD"
+                  value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); clear(); }} />
+              </Field>
+              <label className={"si-check" + (error.field === "agree" ? " si-check-err" : "")}>
+                <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); clear(); }} />
+                <Check />
+                <span>I agree to the <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a></span>
+              </label>
+              {errFor("agree") && <p className="si-err" role="alert">{errFor("agree")}</p>}
+              <button className="si-btn" type="submit" disabled={busy || !emailOk}>
+                {busy ? <><Spinner />Sending code…</> : "Continue"}
               </button>
             </form>
           </>
@@ -545,6 +732,9 @@ export function SignInCard({
                   value={name} onChange={(e) => { setName(e.target.value); clear(); }} />
               </Field>
               {phoneField(false)}
+              <div className="si-switch">
+                <button type="button" className="si-link" onClick={() => go("createemail", 1)}>Use email instead</button>
+              </div>
               <Field id="si-code" label="Referral code" error={errFor("code")}
                 hint="Optional. If a friend invited you, their reward lands when you order.">
                 <input id="si-code" className="si-input si-code"
@@ -615,7 +805,7 @@ export function SignInCard({
         )}
       </Stage>
 
-      {(mode === "phone" || mode === "create") && (
+      {(mode === "create" || mode === "createemail") && (
         <p className="si-legal">
           By continuing you agree to 369 Mart's <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a>.
         </p>
@@ -674,30 +864,54 @@ export function SignInAside() {
   );
 }
 
-/* The staff sign-in's frame (StaffSignIn.jsx): navy brand panel, white card.
-   The card keeps its own .si-page scope for its colours and fields. */
+/* What the coloured panel says on each step. */
+function panelText(mode, purpose) {
+  switch (mode) {
+    case "code": return purpose === "email" || purpose === "signupemail"
+      ? ["Check your e-mail", "We've sent you a 6-digit code. Type it in to continue."]
+      : ["Check your WhatsApp", "We've sent you a 6-digit code. Type it in to continue."];
+    case "password": return ["Almost there", "One quick check that this account is yours."];
+    case "merge": return ["One account", "Keep your orders, addresses and wallet together."];
+    case "createemail": return ["Join 369 Mart", "Sign up with your e-mail. Add your mobile number next for WhatsApp updates."];
+    case "create": return ["Join 369 Mart", "One account for the website, the app and your WhatsApp orders."];
+    case "addphone": return ["One last step", "Add your mobile number so your orders and updates reach you. You can skip it for now."];
+    case "forgot": case "sent": return ["Forgot your password?", "No problem - we'll help you back in."];
+    case "done": return ["Welcome", "Happy shopping!"];
+    default: return ["Sign in", "Sign in to see your orders, offers, rewards and saved addresses."];
+  }
+}
+
+const PANEL_PICS = ["a-audio", "a-baskets", "a-chargers", "a-lighting"];
+
+/* Two-panel card: brand-colour panel on the left (logo, heading, a few of
+   the shop's own category pictures), the sign-in steps on the right. On a
+   phone the panel becomes a slim strip above the form. */
 export default function SignInPage({ banner, ...props }) {
+  const [step, setStep] = useState(["phone", "signin"]);
+  const [title, line] = panelText(step[0], step[1]);
   return (
-    <div className="ss-page">
-      <aside className="ss-brand" aria-label="Why sign in">
-        <a className="ss-logo" href="/" aria-label="369 Mart home"><img src="/brand/369mart-logo.png" alt="369 Mart" width="166" height="88" /></a>
-        <p className="ss-eyebrow">369 Mart account</p>
-        <h1>One number for the website and WhatsApp.</h1>
-        <ul className="ss-perks">
-          <li><span aria-hidden="true">🛵</span>Track every order live, from packing to your door</li>
-          <li><span aria-hidden="true">🧾</span>Orders placed on WhatsApp show up in My Orders</li>
-          <li><span aria-hidden="true">📍</span>Home, Work and other addresses saved for checkout</li>
-          <li><span aria-hidden="true">🔁</span>Buy again from past orders in one tap</li>
-        </ul>
-        <p className="ss-trust"><span aria-hidden="true">🔒</span>Sign in with a code sent to your WhatsApp. We never share or sell your number.</p>
-      </aside>
-      <main className="ss-main">
-        <div className="si-page">
-          {banner}
-          <SignInCard {...props} />
-          <a className="ss-back" href="/">← Back to the store</a>
-        </div>
-      </main>
+    <div className="sp-page">
+      <div className="sp-card">
+        <aside className="sp-panel" aria-label="369 Mart account">
+          <a className="sp-logo" href="/" aria-label="369 Mart home">
+            <img src="/brand/369mart-logo-clear.png" alt="369 Mart" width="166" height="88" />
+          </a>
+          <div className="sp-copy" aria-live="polite">
+            <h2>{title}</h2>
+            <p>{line}</p>
+          </div>
+          <div className="sp-pics" aria-hidden="true">
+            {PANEL_PICS.map((n) => <span key={n}><img src={`/images/categories/${n}.svg`} alt="" /></span>)}
+          </div>
+        </aside>
+        <main className="sp-main">
+          <div className="si-page">
+            {banner}
+            <SignInCard {...props} onModeChange={(m, p) => setStep([m, p])} />
+            <a className="sp-back" href="/">← Back to the store</a>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

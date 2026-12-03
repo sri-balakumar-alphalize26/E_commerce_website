@@ -417,3 +417,80 @@ input.si-input::placeholder, .si-input input::placeholder { color: #9aabb8; }
    and its bottom was cut off. */
 .si-step > form { position: relative; z-index: 2; }
 .si-stage:has(.cp-panel) { overflow: visible; }
+
+/* ---------------- two-panel sign-in card (SignInPage) ---------------- */
+.sp-page {
+  min-height: 100vh; display: grid; place-items: center; padding: 32px 16px;
+  background: #f2f6f9; font-family: var(--font-inter, "Inter"), system-ui, sans-serif;
+}
+.sp-card {
+  width: 100%; max-width: 860px; display: grid; grid-template-columns: 40% 60%;
+  background: #fff; border-radius: 16px; overflow: hidden;
+  box-shadow: 0 2px 6px rgba(15, 34, 51, 0.06), 0 24px 60px -32px rgba(11, 74, 110, 0.4);
+}
+.sp-panel {
+  display: flex; flex-direction: column; gap: 18px; padding: 32px 28px 28px; color: #fff;
+  background: linear-gradient(180deg, #0c86be, #08658f);
+}
+.sp-logo { align-self: flex-start; display: inline-flex; padding: 6px 10px; border-radius: 12px; background: #fff; }
+.sp-logo img { display: block; width: 110px; height: auto; }
+.sp-logo:focus-visible { outline: 2px solid #f7931e; outline-offset: 3px; }
+.sp-copy h2 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+.sp-copy p { margin: 12px 0 0; font-size: 16px; line-height: 1.45; color: rgba(255, 255, 255, 0.88); max-width: 26ch; }
+.sp-pics { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 240px; }
+.sp-pics span {
+  aspect-ratio: 1; border-radius: 14px; background: rgba(255, 255, 255, 0.94); display: grid; place-items: center; padding: 10px;
+  box-shadow: 0 10px 20px -14px rgba(3, 20, 32, 0.6);
+}
+.sp-pics span:nth-child(even) { transform: translateY(14px); }
+.sp-pics img { width: 100%; height: 100%; object-fit: contain; }
+.sp-main { padding: 36px 36px 24px; min-width: 0; }
+.sp-main > .si-page { max-width: none; margin: 0; padding: 0; display: grid; gap: 14px; min-width: 0; }
+.sp-main .si-card { border: 0; box-shadow: none; padding: 0; border-radius: 0; animation: none; min-width: 0; }
+.sp-main .lg-again { margin: 0; max-width: none; }
+.sp-back { justify-self: center; font-size: 13.5px; color: #5f7385; text-decoration: none; }
+.sp-back:hover { color: #0f2233; }
+
+.si-head-sm h1 { font-size: 20px; letter-spacing: -0.02em; }
+.si-head-sm p { margin-top: 4px; }
+.si-switch { display: flex; justify-content: flex-end; margin-top: -8px; font-size: 13.5px; }
+.si-pw-switch { justify-content: flex-start; }
+.si-terms { margin: 0; font-size: 12.5px; color: var(--si-muted); }
+.si-terms a { color: var(--si-blue); font-weight: 600; }
+
+/* outlined field with its label sitting on the top border */
+.si-float { position: relative; }
+.si-float-label {
+  position: absolute; left: 10px; top: -9px; padding: 0 5px; background: #fff; z-index: 1;
+  font-size: 12px; font-weight: 600; line-height: 16px; color: var(--si-muted); pointer-events: none;
+  transition: color 160ms;
+}
+.si-float:focus-within .si-float-label { color: var(--si-blue); }
+.si-invalid .si-float-label { color: var(--si-err); }
+
+@media (max-width: 760px) {
+  .sp-page { padding: 0; place-items: start stretch; background: #fff; }
+  .sp-card { grid-template-columns: 1fr; border-radius: 0; box-shadow: none; max-width: none; }
+  .sp-panel { flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px; }
+  .sp-logo { padding: 4px 8px; }
+  .sp-logo img { width: 72px; }
+  .sp-copy h2 { font-size: 18px; }
+  .sp-copy p { margin-top: 2px; font-size: 12.5px; max-width: none; }
+  .sp-pics { display: none; }
+  .sp-main { padding: 22px 18px 20px; }
+}
+
+/* ---- Add a number / e-mail outside the sign-in page (checkout, account) ---- */
+.si-center { text-align: center; }
+.si-page.si-embed { max-width: none; margin: 0; padding: 0; }
+.si-embed .si-form { margin-top: 12px; }
+.si-embed h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.si-embed .si-sub { margin: 0; color: var(--si-muted); font-size: 14px; line-height: 1.45; }
+.si-modal-wrap { position: fixed; inset: 0; z-index: 170; display: grid; place-items: center; padding: 16px; background: rgba(8, 22, 34, 0.45); }
+.si-modal { position: relative; width: min(420px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: #fff; border-radius: 20px; padding: 24px 22px 20px; box-shadow: 0 30px 60px -20px rgba(8, 22, 34, 0.5); }
+.si-modal-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 22px; line-height: 1; color: #5f7385; cursor: pointer; padding: 4px 8px; }
+.si-nudge { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 12px; border-radius: 12px; background: #eaf5fb; color: #0b4a6e; font-size: 14px; }
+.si-nudge > span { flex: 1 1 200px; }
+.si-nudge button { border: 0; background: none; font: inherit; font-weight: 700; color: #0a78ab; cursor: pointer; padding: 2px 4px; }
+.si-nudge .si-nudge-x { color: #5f7385; font-weight: 600; }
+.si-verified { display: inline-flex; align-items: center; gap: 6px; color: #1d7a4c; font-weight: 700; font-size: 13px; }

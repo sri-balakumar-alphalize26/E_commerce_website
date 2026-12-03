@@ -15,7 +15,7 @@ import phonenumbers
 from markupsafe import Markup
 
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessDenied, ValidationError
+from odoo.exceptions import AccessDenied, UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -23,6 +23,84 @@ _logger = logging.getLogger(__name__)
 STAFF_GROUP = 'website.group_website_designer'
 
 AMBIGUOUS = object()
+
+# Rules for a password a customer SETS (sign-up, reset), in the spirit of
+# NIST SP 800-63B: length over forced mixes, no common passwords, nothing
+# that is just the person's own e-mail, name or number. Signing in with an
+# older password is never checked against these.
+PASSWORD_MIN = 8
+PASSWORD_MAX = 64
+COMMON_PASSWORDS = {
+    '123456789', '12345678', '1234567890', '123456789a', '123123123', '987654321',
+    'password', 'password1', 'password12', 'password123', 'passw0rd', 'p@ssw0rd',
+    'qwerty123', 'qwertyuiop', 'qwerty12', '1q2w3e4r', '1qaz2wsx', 'asdfghjkl',
+    'iloveyou', 'iloveyou1', 'admin123', 'administrator', 'abc12345', 'abcd1234',
+    'welcome1', 'welcome123', 'letmein1', 'sunshine', 'princess', 'football',
+    'baseball', 'superman', 'trustno1', 'whatever', 'computer', 'changeme',
+    'monkey123', 'dragon123', 'master123', 'login123', 'test1234',
+    'india123', 'indian123', 'mart369', '369mart', '369mart123', 'mart369123',
+    '369 mart', '369ai', '369ai123', 'shopping', 'shopping1',
+}
+_SHOP_WORDS = ('369mart', 'mart369', '369 mart')
+
+
+def _mart369_easy(low):
+    """A common password, the shop's name, or a repeat / plain sequence."""
+    if low in COMMON_PASSWORDS or any(w in low for w in _SHOP_WORDS):
+        return True
+    if len(set(low)) <= 2:                      # aaaaaaaa, abababab
+        return True
+    steps = {ord(b) - ord(a) for a, b in zip(low, low[1:])}
+    if steps in ({1}, {-1}):                    # abcdefgh, 87654321
+        return True
+    for size in range(1, len(low) // 2 + 1):    # 12341234, abcabcabc
+        unit = low[:size]
+        if len(low) % size == 0 and unit * (len(low) // size) == low:
+            return True
+    return False
+
+
+def mart369_password_problems(password, *same_as):
+    """Which rules a new password misses: a dict of rule -> plain message.
+
+    same_as: the account's e-mail, login, name and mobile.
+    Rules: 'length', 'common', 'personal'. Empty dict means fine.
+    """
+    password = password or ''
+    low = password.strip().lower()
+    out = {}
+    if len(password) < PASSWORD_MIN:
+        out['length'] = 'Use at least %s characters.' % PASSWORD_MIN
+    elif len(password) > PASSWORD_MAX:
+        out['length'] = 'Use at most %s characters.' % PASSWORD_MAX
+    if low and _mart369_easy(low):
+        out['common'] = 'That password is too easy to guess. Try a few words together.'
+    squashed = re.sub(r'\s+', '', low)
+    digits = re.sub(r'\D', '', password)
+    for value in same_as:
+        value = (value or '').strip().lower()
+        if not value:
+            continue
+        parts = [value, value.split('@')[0]] + value.replace('@', ' ').replace('.', ' ').split()
+        parts.append(re.sub(r'\s+', '', value))
+        hit = any(len(p) >= 4 and (p in low or p in squashed) for p in parts)
+        number = re.sub(r'\D', '', value)
+        if len(number) >= 7 and not re.search(r'[a-z]', value.replace('+', '')):
+            tail = number[-8:]
+            hit = hit or (tail in digits) or (len(digits) >= 7 and digits in number)
+        if hit:
+            out['personal'] = "Don't use your e-mail, name or mobile number in the password."
+            break
+    return out
+
+
+def mart369_password_problem(password, *same_as):
+    """The first thing to fix, in plain words, or None when fine."""
+    problems = mart369_password_problems(password, *same_as)
+    for rule in ('length', 'common', 'personal'):
+        if rule in problems:
+            return problems[rule]
+    return None
 
 
 STATUSES = [
@@ -372,6 +450,25 @@ class ResUsers(models.Model):
         # No such name: hand the raw value on so authenticate() fails normally.
         return ident
 
+    @api.model
+    def signup(self, values, token=None):
+        """The "set / reset your password" page (a link with a token): the
+        new password follows the customer password rules. Staff accounts
+        keep the shop's own rules."""
+        if token and values.get('password'):
+            partner = self.env['res.partner'].sudo()._signup_retrieve_partner(
+                token, check_validity=True, raise_exception=False)
+            user = partner.user_ids[:1] if partner else self.browse()
+            if not user or user.share:
+                problem = mart369_password_problem(
+                    values['password'], values.get('login'), values.get('email'), values.get('name'),
+                    partner.name if partner else '',
+                    partner.email if partner else '', partner.phone if partner else '',
+                    user.login if user else '')
+                if problem:
+                    raise UserError(problem)
+        return super().signup(values, token=token)
+
     def _mart369_profile(self):
         self.ensure_one()
         partner = self.partner_id
@@ -383,9 +480,11 @@ class ResUsers(models.Model):
             'email': email,
             'phone': partner.phone or '',
             'phoneVerified': bool(partner.mart369_phone_verified),
+            'emailVerified': bool(email and partner.mart369_email_verified),
             # The mobile number is the customer's identity (it is what joins
-            # their WhatsApp orders): an account without a proven one is sent
-            # to "Add your mobile number" before anything else.
+            # their WhatsApp orders). Without a proven one the storefront
+            # offers "Add your mobile number" (skippable); placing an order
+            # asks for it (mart369_order).
             'needPhone': bool(self.share and not partner.mart369_phone_verified),
             'partner_id': partner.id,
             # Whether the app's admin console should open for this person. The

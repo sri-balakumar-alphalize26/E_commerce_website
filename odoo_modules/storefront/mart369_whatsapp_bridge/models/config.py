@@ -133,6 +133,33 @@ class Mart369Config(models.Model):
         if vals:
             settings.write(vals)
 
+    @api.constrains(*['mart369_wa_text_%s' % s for s in WA_STATES])
+    def _mart369_wa_check_words(self):
+        """The back-office form writes the fields directly: same check as the console."""
+        for config in self:
+            for state in WA_STATES:
+                text = config['mart369_wa_text_%s' % state]
+                if not text:
+                    continue
+                try:
+                    text % {'ref': 'X', 'eta': '', 'link': ''}
+                except (KeyError, TypeError, ValueError):
+                    raise UserError(_(
+                        'The %s wording has a broken placeholder. Use '
+                        '%%(ref)s, %%(eta)s and %%(link)s.', state))
+
+    def mart369_action_order_wa(self):
+        """Open the one settings record on its Order WhatsApp messages form."""
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Order WhatsApp messages'),
+            'res_model': 'mart369.config',
+            'res_id': self.sudo()._get().id,
+            'view_mode': 'form',
+            'views': [(self.env.ref('mart369_whatsapp_bridge.view_mart369_order_wa_form').id, 'form')],
+            'target': 'current',
+        }
+
     # ------------------------------------------------------------- writing
 
     @api.model

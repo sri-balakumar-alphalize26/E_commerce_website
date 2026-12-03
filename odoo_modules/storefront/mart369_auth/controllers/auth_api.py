@@ -17,7 +17,7 @@ from odoo import http
 from odoo.exceptions import AccessDenied
 from odoo.http import request
 from odoo.addons.auth_signup.models.res_partner import SignupError
-from odoo.addons.mart369_auth.models.res_users import AMBIGUOUS
+from odoo.addons.mart369_auth.models.res_users import AMBIGUOUS, mart369_password_problem
 
 _logger = logging.getLogger(__name__)
 
@@ -27,6 +27,7 @@ _POST = {'type': 'http', 'auth': 'public', 'methods': ['POST'], 'csrf': False, '
 _GET = {'type': 'http', 'auth': 'public', 'methods': ['GET'], 'csrf': False, 'sitemap': False}
 
 WRONG = 'Email or password is incorrect.'
+WRONG_PHONE = 'Wrong number or password.'
 
 
 class Mart369AuthApi(http.Controller):
@@ -78,8 +79,9 @@ class Mart369AuthApi(http.Controller):
             return self._fail('Enter your name as it should appear on deliveries.', 'name')
         if not _EMAIL.match(email):
             return self._fail('Enter a valid email address.', 'email')
-        if len(password) < 8:
-            return self._fail('Use at least 8 characters.', 'password')
+        problem = mart369_password_problem(password, email, name, body.get('phone'))
+        if problem:
+            return self._fail(problem, 'password')
         # A mobile is optional at signup, but a wrong one is never accepted.
         ok, phone = request.env['res.partner']._mart369_check_mobile(
             body.get('phone'), required=False)
@@ -127,9 +129,16 @@ class Mart369AuthApi(http.Controller):
 
     @http.route('/369mart/auth/login', **_POST)
     def login(self, **kwargs):
-        """Body: {login, password}. login is the email or the full name."""
+        """Body: {login, password}. login is the email or the full name.
+
+        Or {phone, country, password}: a proven mobile number in place of
+        the login. Unknown number, unproven number, no password on the
+        account or a wrong password all get the same answer.
+        """
         body = self._body()
         password = body.get('password') or ''
+        if body.get('phone'):
+            return self._login_by_phone(body, password)
         login = request.env['res.users']._mart369_resolve_login(body.get('login'))
         if login is None or not password:
             return self._fail(WRONG, status=400)
@@ -141,6 +150,22 @@ class Mart369AuthApi(http.Controller):
             return self._fail(WRONG, status=401)
         if user._mart369_is_staff():
             self._staff_signed_in(user, 'email and password')
+        return self._json(user._mart369_profile())
+
+    def _login_by_phone(self, body, password):
+        Partner = request.env['res.partner'].sudo()
+        ok, phone = Partner._mart369_check_mobile(body.get('phone'), region=body.get('country'))
+        if not ok:
+            return self._fail(phone, 'phone', status=400)
+        partner, user = Partner._mart369_phone_owner(phone)
+        if not user or not partner.mart369_phone_verified or not password:
+            return self._fail(WRONG_PHONE, status=401)
+        try:
+            user = self._sign_in(user.login, password)
+        except AccessDenied:
+            return self._fail(WRONG_PHONE, status=401)
+        if user._mart369_is_staff():
+            self._staff_signed_in(user, 'mobile number and password')
         return self._json(user._mart369_profile())
 
     @staticmethod

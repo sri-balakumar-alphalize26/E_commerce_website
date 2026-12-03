@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- One more tab on WhatsApp and Email's company screen. -->
+    <record id="view_whatsapp_config_form_mart369" model="ir.ui.view">
+        <field name="name">whatsapp.config.form.mart369</field>
+        <field name="model">whatsapp.config</field>
+        <field name="inherit_id" ref="whatsapp_email.view_whatsapp_config_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="369 Mart" name="mart369">
+                    <group>
+                        <group string="369 Mart website">
+                            <field name="mart369_use_main_wa"/>
+                            <field name="mart369_use_main_email"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">
+                        Ticked on the website's company: customers get their sign-in code and
+                        order updates from the number in "Send WhatsApp from". Not ticked: the
+                        number picked in 369 Mart &gt; Settings &gt; WhatsApp is used. The e-mail box: a
+                        customer signing in with an e-mail gets the code from "Send email from".
+                    </div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,6 +1,6 @@
 {
     'name': '369 Mart: Order e-mails',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Website',
     'summary': 'Website orders also tell the customer by e-mail, step by step',
     'description': """
@@ -9,7 +9,8 @@ shipped, out for delivery, delivered (with the invoice), cancelled - now also
 go by e-mail to the customer's account address.
 
 * Each step has its own on/off switch, subject and wording, on the console's
-  Settings > Email tab.
+  Settings > Email tab and in the back office (Website > 369 Mart store menu >
+  Order e-mails).
 * Sent from the company's "Send email from" address (WhatsApp and Email >
   Configuration), the one the e-mail sign-in code uses; without one, through
   the database's own outgoing mail.
@@ -23,7 +24,9 @@ go by e-mail to the customer's account address.
         'mart369_order',
         'whatsapp_email',
     ],
-    'data': [],
+    'data': [
+        'views/mail_settings_views.xml',
+    ],
     'installable': True,
     'application': False,
     'auto_install': True,

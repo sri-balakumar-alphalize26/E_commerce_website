@@ -11,7 +11,9 @@ WhatsApp order and a website account share. So:
   account is sent to sign in; a WhatsApp-only customer gets their login
   attached to the record that already holds their orders.
 * **Add a number** is for a signed-in account that has none proven yet -
-  the older email accounts. They cannot carry on until they do.
+  e-mail accounts. It may be skipped; placing an order asks for it. A
+  number already proven on another account folds a brand-new, empty
+  account into that one - only after the code, and only when asked.
 
 A typed number proves nothing, so nothing here trusts one. The single
 exception to "the code is enough": an account whose number was only ever
@@ -25,7 +27,7 @@ by the storefront's own server or the app.
 import logging
 import re
 
-from odoo import _, http
+from odoo import SUPERUSER_ID, _, http
 from odoo.exceptions import AccessDenied
 from odoo.http import request
 from odoo.addons.auth_signup.models.res_partner import SignupError
@@ -53,8 +55,18 @@ CODE_WRONG = {
     'wrong': "That code is not right.",
 }
 NO_ACCOUNT = "You don't have an account with this number. Please sign up."
+NO_ACCOUNT_EMAIL = "You don't have an account with this e-mail. Please sign up."
 HAS_ACCOUNT = "You already have an account with this number. Sign in instead."
-TAKEN = "This number belongs to another 369 Mart account."
+TAKEN = "This number is already on another account. Sign in with it instead."
+TAKEN_EMAIL = ("This number is already on another account. "
+               "Sign in with it to add this e-mail there.")
+MERGE_OFFER = ("This number already has a 369 Mart account with your orders and "
+               "addresses. Add %s to it?")
+EMAIL_TAKEN = "This e-mail already has an account. Sign in instead."
+EMAIL_ON_OTHER = "This e-mail is already on another account. Sign in with it instead."
+EMAIL_MERGE_OFFER = ("This e-mail already has a 369 Mart account with your orders "
+                     "and addresses. Add your number to it?")
+EMAIL_NOT_SENT = "We couldn't send the code. Try again in a few minutes."
 
 
 class Mart369PhoneApi(http.Controller):
@@ -256,34 +268,88 @@ class Mart369PhoneApi(http.Controller):
 
     # ------------------------------------------- a signed-in account's number
 
+    def _is_empty_account(self, user):
+        """A brand-new account with nothing in it yet: a customer, no order
+        of any kind. Only such an account may be folded into another one."""
+        if not user or not user.share:
+            return False
+        if 'sale.order' in request.env and request.env['sale.order'].sudo().search_count(
+                [('partner_id', 'child_of', user.partner_id.commercial_partner_id.id)]):
+            return False
+        return True
+
+    def _switch_to(self, record, old, new):
+        """Sign the browser in to `old` and archive the empty `new`."""
+        user = self._sign_in_with(record, old)
+        # As the superuser: Odoo refuses to archive "the user you are signed
+        # in as", and this request started as `new`. Its login and e-mail are
+        # freed so they only ever find the old account again.
+        gone = new.with_user(SUPERUSER_ID).sudo()
+        gone.write({'login': '%s.merged-%s' % (gone.login, gone.id)})
+        gone.partner_id.with_context(mart369_phone_proven=True).write({
+            'email': False, 'phone': False, 'mart369_phone_verified': False,
+            'mart369_email_verified': False})
+        gone.write({'active': False})
+        gone.partner_id.write({'active': False})
+        return user
+
     @http.route('/369mart/auth/phone/add-start', **_USER_POST)
     def add_start(self, **kwargs):
-        """Body: {phone, country}. For an account with no proven number."""
+        """Body: {phone, country}. For an account with no proven number.
+
+        A number already proven on another account still gets a code when
+        this account is brand-new and empty: add-verify then offers to fold
+        it into that account."""
         body = self._body()
         phone, failure = self._phone(body)
         if failure:
             return failure
         me = request.env.user
         __, owner = request.env['res.partner'].sudo()._mart369_phone_owner(phone)
-        if owner and owner != me and owner.partner_id.mart369_phone_verified:
-            return self._fail(TAKEN, 'phone', status=409)
+        if owner and owner != me and owner.partner_id.mart369_phone_verified \
+                and not self._is_empty_account(me):
+            return self._fail(TAKEN_EMAIL if me.email else TAKEN, 'phone',
+                              status=409, signin=True)
         return self._send(phone, 'link', user=me)
 
     @http.route('/369mart/auth/phone/add-verify', **_USER_POST)
     def add_verify(self, **kwargs):
-        """Body: {phone, country, code}. Ok: profile + {joined}."""
+        """Body: {phone, country, code, merge?}. Ok: profile + {joined}.
+
+        The number proven on another account, this one empty: without
+        `merge` the code is checked but kept, and the answer is the offer
+        ({mergeOffer, email, text}); with `merge` the right code moves this
+        e-mail onto that account, archives this one and signs in there."""
         body = self._body()
         phone, failure = self._phone(body)
         if failure:
             return failure
         me = request.env.user
         __, owner = request.env['res.partner'].sudo()._mart369_phone_owner(phone)
-        if owner and owner != me and owner.partner_id.mart369_phone_verified:
-            return self._fail(TAKEN, 'phone', status=409)
+        taken = bool(owner and owner != me and owner.partner_id.mart369_phone_verified)
+        if taken and not self._is_empty_account(me):
+            return self._fail(TAKEN_EMAIL if me.email else TAKEN, 'phone',
+                              status=409, signin=True)
+        merge = taken and body.get('merge') is True
         record, why = request.env['mart369.phone.code'].sudo()._mart369_check(
-            phone, 'link', body.get('code'), user=me)
+            phone, 'link', body.get('code'), user=me, spend=not taken or merge)
         if why:
             return self._code_failure(why)
+        if taken and not merge:
+            email = me.email or ''
+            return self._json({'ok': False, 'mergeOffer': True, 'email': email,
+                               'text': MERGE_OFFER % (email or 'this account')})
+        if merge:
+            email = (me.email or '').strip().lower()
+            if email:
+                # The e-mail now signs in to the old account (login or e-mail).
+                me.partner_id.sudo().write({'email': False})
+                owner.partner_id.sudo().write({'email': email,
+                                               'mart369_email_verified': True})
+            user = self._switch_to(record, owner, me)
+            profile = user._mart369_profile()
+            profile.update(merged=True, joined={'orders': 0, 'addresses': 0})
+            return self._json(profile)
         joined = me.partner_id.sudo()._mart369_prove_phone(phone)
         profile = me._mart369_profile()
         profile['joined'] = joined
@@ -363,3 +429,200 @@ class Mart369PhoneApi(http.Controller):
         except Exception:  # noqa: BLE001 - never stops the sign-in itself
             _logger.exception('mart369: staff sign-in alert for %s failed', user.login)
         return self._json(user._mart369_profile())
+
+    # ------------------------------------------------------- e-mail sign-in
+
+    EMAIL_SENT = "If this e-mail has an account, we've sent a code."
+
+    def _customer_by_email(self, email):
+        """The active customer (portal) user with this login or e-mail, or
+        nothing. Staff are never matched."""
+        return request.env['res.users'].sudo().search([
+            ('share', '=', True),
+            '|', ('login', '=ilike', email), ('email', '=ilike', email),
+        ], limit=1)
+
+    def _email(self, body):
+        """(lowercased e-mail, None) or (None, failure response)."""
+        email = (body.get('email') or '').strip().lower()
+        if not _EMAIL.match(email):
+            return None, self._fail(_('Enter a valid email address.'), 'email')
+        return email, None
+
+    @http.route('/369mart/auth/email/start', **_POST)
+    def email_start(self, **kwargs):
+        """Body: {email, purpose?: 'signin' | 'signup', name?}.
+
+        Sign-in: a code by e-mail, for customers only. Like the mobile
+        sign-in, an e-mail with no account is told so and offered sign-up
+        (404, signup), and a code that could not be sent says so (503) -
+        not a quiet "we've sent a code" that never arrives. The hourly
+        limit is checked before anything is looked up.
+
+        Sign-up (like the mobile sign-up) may say an e-mail is taken.
+        """
+        body = self._body()
+        email, failure = self._email(body)
+        if failure:
+            return failure
+        if body.get('purpose') == 'signup':
+            return self._email_signup_start(email, body)
+        Code = request.env['mart369.phone.code'].sudo()
+        ip = self._ip()
+        wait = Code._mart369_wait_minutes(email, ip)
+        if wait:
+            return self._fail(_("Too many codes. Try again in %s minutes.", wait),
+                              'email', status=429, retryInMinutes=wait)
+        user = self._customer_by_email(email)
+        if not user:
+            return self._fail(NO_ACCOUNT_EMAIL, 'email', status=404, signup=True)
+        record, code = Code._mart369_issue(email, 'email', user=user, ip=ip)
+        try:
+            outcome = request.env['res.partner'].sudo()._mart369_send_email_code(email, code)
+        except Exception:  # noqa: BLE001 - logged, and told
+            _logger.exception('mart369: sending an e-mail sign-in code to %s failed', email)
+            outcome = 'offline'
+        if outcome not in SENT:
+            _logger.warning('mart369: e-mail sign-in code to %s not sent (%s)', email, outcome)
+            record.unlink()     # a code nobody received does not count
+            return self._fail(EMAIL_NOT_SENT, 'email', status=503, delivery=outcome)
+        return self._json({'ok': True, 'email': email, 'resendIn': 60,
+                           'message': _("We sent a 6-digit code to your e-mail.")})
+
+    @http.route('/369mart/auth/email/verify', **_POST)
+    def email_verify(self, **kwargs):
+        """Body: {email, code, purpose?, name?, referral?}. Ok: the profile."""
+        body = self._body()
+        email, failure = self._email(body)
+        if failure:
+            return failure
+        if body.get('purpose') == 'signup':
+            return self._email_signup_verify(email, body)
+        user = self._customer_by_email(email)
+        if not user:
+            return self._code_failure('wrong')   # the same as a wrong code
+        record, why = request.env['mart369.phone.code'].sudo()._mart369_check(
+            email, 'email', body.get('code'), user=user)
+        if why:
+            return self._code_failure(why)
+        user = self._sign_in_with(record, user)
+        user.partner_id.sudo().mart369_email_verified = True
+        return self._json(user._mart369_profile())
+
+    # ------------------------------------------------------- e-mail sign-up
+
+    def _email_taken(self, email, but=None):
+        """Any user - archived or staff too - with this login or e-mail."""
+        users = request.env['res.users'].sudo().with_context(active_test=False).search(
+            ['|', ('login', '=ilike', email), ('email', '=ilike', email)])
+        return users - but if but else users
+
+    def _send_email(self, email, purpose, user=None):
+        """Issue and e-mail a code; says plainly when it could not go."""
+        Code = request.env['mart369.phone.code'].sudo()
+        ip = self._ip()
+        wait = Code._mart369_wait_minutes(email, ip)
+        if wait:
+            return self._fail(_("Too many codes. Try again in %s minutes.", wait),
+                              'email', status=429, retryInMinutes=wait)
+        record, code = Code._mart369_issue(email, purpose, user=user, ip=ip)
+        try:
+            outcome = request.env['res.partner'].sudo()._mart369_send_email_code(email, code)
+        except Exception:  # noqa: BLE001
+            _logger.exception('mart369: sending an e-mail code to %s failed', email)
+            outcome = 'offline'
+        if outcome not in SENT:
+            record.unlink()
+            return self._fail(EMAIL_NOT_SENT, 'email', status=503, delivery=outcome)
+        return self._json({'ok': True, 'email': email, 'resendIn': 60,
+                           'message': _("We sent a 6-digit code to your e-mail.")})
+
+    def _email_signup_start(self, email, body):
+        if len((body.get('name') or '').strip()) < 2:
+            return self._fail(_('Enter your name as it should appear on deliveries.'), 'name')
+        if self._email_taken(email):
+            return self._fail(EMAIL_TAKEN, 'email', status=409, signin=True)
+        return self._send_email(email, 'email_signup')
+
+    def _email_signup_verify(self, email, body):
+        """The right code makes a portal account whose login is the e-mail,
+        made the way the mobile sign-up makes one."""
+        name = (body.get('name') or '').strip()
+        if len(name) < 2:
+            return self._fail(_('Enter your name as it should appear on deliveries.'), 'name')
+        if self._email_taken(email):
+            return self._fail(EMAIL_TAKEN, 'email', status=409, signin=True)
+        record, why = request.env['mart369.phone.code'].sudo()._mart369_check(
+            email, 'email_signup', body.get('code'))
+        if why:
+            return self._code_failure(why)
+        try:
+            user = request.env['res.users'].sudo()._create_user_from_template(
+                {'login': email, 'email': email, 'name': name})
+        except (SignupError, ValueError) as exc:
+            return self._fail(str(exc) or _('Could not create the account.'), 'email')
+        user.partner_id.sudo().write({'email': email, 'mart369_email_verified': True,
+                                      'mart369_signup_by_email': True})
+        user = self._sign_in_with(record, user)
+        self._credit_referral(user, body.get('referral'))
+        profile = user._mart369_profile()
+        profile.update(created=True, joined={'orders': 0, 'addresses': 0})
+        return self._json(profile, status=201)
+
+    # ------------------------------------- a signed-in account's e-mail
+
+    @http.route('/369mart/auth/email/add-start', **_USER_POST)
+    def email_add_start(self, **kwargs):
+        """Body: {email}. A code to an e-mail the signed-in customer adds."""
+        body = self._body()
+        email, failure = self._email(body)
+        if failure:
+            return failure
+        me = request.env.user
+        if self._email_taken(email, but=me) and not self._is_empty_account(me):
+            return self._fail(EMAIL_ON_OTHER, 'email', status=409, signin=True)
+        return self._send_email(email, 'email_link', user=me)
+
+    @http.route('/369mart/auth/email/add-verify', **_USER_POST)
+    def email_add_verify(self, **kwargs):
+        """Body: {email, code, merge?}. Ok: the profile, the e-mail saved and
+        proven, so it signs in too. The e-mail on another customer's account
+        and this one empty: the offer first, then with `merge` this number
+        moves onto that account and the browser signs in there."""
+        body = self._body()
+        email, failure = self._email(body)
+        if failure:
+            return failure
+        me = request.env.user
+        others = self._email_taken(email, but=me)
+        if others and not self._is_empty_account(me):
+            return self._fail(EMAIL_ON_OTHER, 'email', status=409, signin=True)
+        owner = others.filtered(lambda u: u.active and u.share)[:1]
+        if others and not owner:
+            # Only an archived or staff user has it: never merged into.
+            return self._fail(EMAIL_ON_OTHER, 'email', status=409, signin=True)
+        merge = bool(owner) and body.get('merge') is True
+        record, why = request.env['mart369.phone.code'].sudo()._mart369_check(
+            email, 'email_link', body.get('code'), user=me,
+            spend=not owner or merge)
+        if why:
+            return self._code_failure(why)
+        if owner and not merge:
+            return self._json({'ok': False, 'mergeOffer': True, 'email': email,
+                               'text': EMAIL_MERGE_OFFER})
+        if merge:
+            phone = me.partner_id.phone if me.partner_id.mart369_phone_verified else ''
+            me.partner_id.sudo().with_context(mart369_phone_proven=True).write({
+                'phone': False, 'mart369_phone_verified': False,
+                'mart369_phone_verified_at': False})
+            # The old account keeps its own proven number; this one's moves
+            # over only when it has none.
+            if phone and not owner.partner_id.mart369_phone_verified:
+                owner.partner_id.sudo()._mart369_prove_phone(phone)
+            owner.partner_id.sudo().mart369_email_verified = True
+            user = self._switch_to(record, owner, me)
+            profile = user._mart369_profile()
+            profile['merged'] = True
+            return self._json(profile)
+        me.partner_id.sudo().write({'email': email, 'mart369_email_verified': True})
+        return self._json(me._mart369_profile())

@@ -65,6 +65,13 @@ class ResPartner(models.Model):
              "Only a proven number signs in, and only a proven number joins "
              "this account to the same person's WhatsApp orders.")
     mart369_phone_verified_at = fields.Datetime(string='Mobile proven on', copy=False)
+    mart369_email_verified = fields.Boolean(
+        string='E-mail proven', copy=False,
+        help="The customer read back a code sent to this e-mail.")
+    mart369_signup_by_email = fields.Boolean(
+        string='Signed up by e-mail', copy=False,
+        help="The account was made with an e-mail code. While it is still empty "
+             "it may be folded into the account that already owns a number.")
 
     # -------------------------------------------------------------- country
 
@@ -200,6 +207,12 @@ class ResPartner(models.Model):
         Nothing can carry it from here; mart369_whatsapp_bridge sends it on
         WhatsApp.
         """
+        return 'none'
+
+    def _mart369_send_email_code(self, email, code):
+        """Deliver an e-mail sign-in code: 'sent', 'queued', 'offline' or
+        'none'. Nothing can carry it from here; mart369_wa_email_link sends it
+        from the company's main e-mail."""
         return 'none'
 
     def _mart369_after_phone_verified(self):

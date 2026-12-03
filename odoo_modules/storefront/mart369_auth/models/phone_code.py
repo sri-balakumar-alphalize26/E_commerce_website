@@ -25,8 +25,8 @@ KEY_PARAM = 'mart369_auth.phone_code_key'
 CODE_MINUTES = 10
 TOKEN_SECONDS = 60
 MAX_TRIES = 5
-SENDS_PER_HOUR = 3          # per number
-IP_SENDS_PER_HOUR = 10      # per caller
+SENDS_PER_HOUR = 5          # per number: a few resends without getting stuck
+IP_SENDS_PER_HOUR = 20      # per caller (a shop or a family shares one connection)
 
 
 class Mart369PhoneCode(models.Model):
@@ -34,12 +34,15 @@ class Mart369PhoneCode(models.Model):
     _description = '369 Mart mobile number code'
     _order = 'id desc'
 
-    phone = fields.Char(required=True, index=True, help="E.164, e.g. +96891234567.")
+    phone = fields.Char(required=True, index=True, help="E.164, e.g. +96891234567 - or, for an e-mail sign-in code, the lowercased e-mail.")
     purpose = fields.Selection([
         ('signin', 'Sign in'),
         ('signup', 'Sign up'),
         ('link', 'Add a number to an account'),
         ('staff', 'Staff sign in'),
+        ('email', 'Sign in by e-mail'),
+        ('email_signup', 'Sign up by e-mail'),
+        ('email_link', 'Add an e-mail to an account'),
     ], required=True, index=True)
     user_id = fields.Many2one(
         'res.users', ondelete='cascade',

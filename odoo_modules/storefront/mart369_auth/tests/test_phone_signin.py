@@ -129,7 +129,8 @@ class TestPhoneSignin(HttpCase):
 
     def test_rate_limit(self):
         self._account()
-        for __ in range(3):
+        from odoo.addons.mart369_auth.models.phone_code import SENDS_PER_HOUR
+        for __ in range(SENDS_PER_HOUR):
             self._post('/369mart/auth/phone/start', {'phone': OLD, 'purpose': 'signin'})
         r = self._post('/369mart/auth/phone/start', {'phone': OLD, 'purpose': 'signin'})
         self.assertEqual(r.status_code, 429)
@@ -197,11 +198,14 @@ class TestPhoneSignin(HttpCase):
 
     def test_another_accounts_proven_number_is_refused(self):
         self._account()
-        self._account(phone=False, verified=False, email='second@369mart.test')
+        second = self._account(phone=False, verified=False, email='second@369mart.test')
+        # An account with an order is never folded into another one.
+        self.env['sale.order'].sudo().create({'partner_id': second.partner_id.id})
         self._post('/369mart/auth/login',
                    {'login': 'second@369mart.test', 'password': 'old-account-369'})
         r = self._post('/369mart/auth/phone/add-start', {'phone': OLD})
         self.assertEqual(r.status_code, 409)
+        self.assertIn('Sign in with it to add this e-mail there', r.json()['error'])
 
     def test_changing_the_number_unproves_it(self):
         user = self._account()

@@ -1,0 +1,237 @@
+"use client";
+/* ==========================================================================
+   Add a mobile number or an e-mail to the signed-in account, outside the
+   sign-in page: at checkout, on the account page, in the small reminders.
+   Number/e-mail -> 6-digit code -> added. If it already belongs to another
+   369 Mart account, the shop says so and offers to carry on in that one
+   ("Yes, use my existing account" sends the same answer again with merge).
+   Same look as the sign-in card (si-* classes).
+   ========================================================================== */
+import { useEffect, useState } from "react";
+import { CodeInput, PhoneInput, Spinner } from "./SignIn";
+import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/* Our own /api/auth/* routes. Any answer (also 4xx) comes back as its body. */
+export async function authPost(path, body) {
+  try {
+    const r = await fetch(`/api/auth/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    return { ...d, status: r.status };
+  } catch (e) {
+    return { ok: false, error: "Can't reach the server. Try again." };
+  }
+}
+
+/* "Remember I said no" for the small reminders. */
+export const remembered = (k) => { try { return localStorage.getItem(k) === "1"; } catch (e) { return false; } };
+export const remember = (k) => { try { localStorage.setItem(k, "1"); } catch (e) {} };
+
+/* One flow for both: kind "phone" (WhatsApp code) or "email" (e-mail code). */
+function useAddFlow(kind, onDone) {
+  const [step, setStep] = useState("enter"); /* enter | code | merge */
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [otp, setOtp] = useState("");
+  const [sentMsg, setSentMsg] = useState("");
+  const [mergeText, setMergeText] = useState("");
+  const [lastBody, setLastBody] = useState(null);
+  /* It is already on another account: sign in with that one instead. */
+  const [signin, setSignin] = useState(false);
+
+  const start = async (body) => {
+    setBusy(true); setError(""); setSignin(false);
+    const r = await authPost(`${kind}/add-start`, body);
+    setBusy(false);
+    if (!r?.ok) { setSignin(!!r?.signin); if (r?.signin) setStep("enter"); setError(r?.error || "Couldn't send the code. Try again."); return; }
+    setLastBody(body); setOtp(""); setSentMsg(r.message || ""); setStep("code");
+  };
+  const verify = async (code = otp, merge = false) => {
+    if (code.length !== 6) { setError("Enter the 6-digit code."); return; }
+    const body = { ...lastBody, code };
+    if (merge) body.merge = true;
+    setBusy(true); setError("");
+    const r = await authPost(`${kind}/add-verify`, body);
+    setBusy(false);
+    if (r?.ok) { onDone?.(r); return; }
+    if (r?.mergeOffer) { setMergeText(r.text || ""); setStep("merge"); return; }
+    if (r?.signin) { setSignin(true); setStep("enter"); }
+    setError(r?.error || "That code is not right.");
+  };
+  return { kind, signin, step, setStep, busy, error, setError, otp, setOtp, sentMsg, mergeText, start, verify, lastBody };
+}
+
+/* Sign out of this account, then the sign-in page (by number or by e-mail). */
+async function signInWithOther(kind) {
+  try { await fetch("/api/auth/logout", { method: "POST" }); } catch (e) {}
+  window.location.href = kind === "phone" ? "/login" : "/login?mode=email";
+}
+function SignInOther({ flow }) {
+  if (!flow.signin) return null;
+  return (
+    <button className="si-ghost" type="button" onClick={() => signInWithOther(flow.kind)}>
+      {flow.kind === "phone" ? "Sign in with that number" : "Sign in with that e-mail"}
+    </button>
+  );
+}
+
+function MergeStep({ flow, what }) {
+  return (
+    <div className="si-form">
+      <p className="si-sub">{flow.mergeText || `This ${what} already belongs to a 369 Mart account. Use that account from now on?`}</p>
+      {flow.error && <p className="si-err" role="alert">{flow.error}</p>}
+      <button className="si-btn" type="button" disabled={flow.busy} onClick={() => flow.verify(flow.otp, true)}>
+        {flow.busy ? <><Spinner />Joining…</> : "Yes, use my existing account"}
+      </button>
+      <button className="si-ghost" type="button" disabled={flow.busy} onClick={() => { flow.setError(""); flow.setStep("enter"); }}>Cancel</button>
+    </div>
+  );
+}
+
+function CodeStep({ flow, sentTo, confirmLabel }) {
+  return (
+    <form className="si-form" noValidate onSubmit={(e) => { e.preventDefault(); flow.verify(); }}>
+      <p className="si-sub">{flow.sentMsg || "We sent a 6-digit code to"} <b>{sentTo}</b></p>
+      <CodeInput value={flow.otp} onChange={(v) => { flow.setOtp(v); flow.setError(""); }}
+        onComplete={(v) => { if (!flow.busy) flow.verify(v); }} />
+      {flow.error && <p className="si-err" role="alert">{flow.error}</p>}
+      <button className="si-btn" type="submit" disabled={flow.busy}>{flow.busy ? <><Spinner />Checking…</> : confirmLabel}</button>
+      <p className="si-resend">
+        <button type="button" className="si-link" disabled={flow.busy} onClick={() => flow.start(flow.lastBody)}>Send a new code</button>
+        {" · "}
+        <button type="button" className="si-link" disabled={flow.busy} onClick={() => { flow.setError(""); flow.setStep("enter"); }}>Change</button>
+      </p>
+    </form>
+  );
+}
+
+/* Add a mobile number (code on WhatsApp). onSkip shows "Skip for now". */
+export function AddPhoneBox({ onDone, onSkip, title = "Add your mobile number", text = "We'll send a 6-digit code to this number on WhatsApp. Your order updates come there too." }) {
+  const flow = useAddFlow("phone", onDone);
+  const [countries, setCountries] = useState([]);
+  const [country, setCountry] = useState("");
+  const [home, setHome] = useState("");
+  const [hint, setHint] = useState(null);
+  const [phone, setPhone] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetch("/api/auth/phone-form").then((r) => r.json()).then((r) => {
+      if (!live || !r?.ok) return;
+      setCountries(r.countries || []);
+      setCountry((c) => c || r.country?.code || "");
+      setHome(r.country?.code || "");
+      setHint(r.phone || null);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    if (!country || hint?.region === country) return;
+    let live = true;
+    fetchMobileRule(country).then((r) => {
+      if (!live || !r) return;
+      setHint(r);
+      setPhone((p) => cleanMobile(p, r));
+    });
+    return () => { live = false; };
+  }, [country]); // eslint-disable-line
+  const rule = hint && hint.region === country ? hint : null;
+  const dial = (countries.find((c) => c.code === country) || {}).dial || "";
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!phone.trim()) return flow.setError("Enter your mobile number.");
+    if (rule && mobileError(phone.trim(), rule)) return flow.setError(mobileError(phone.trim(), rule) + ".");
+    flow.start({ phone: phone.trim(), country });
+  };
+
+  return (
+    <div className="si-page si-embed">
+      <h3>{flow.step === "merge" ? "This number already has an account" : title}</h3>
+      {flow.step === "enter" && (
+        <form className="si-form" noValidate onSubmit={submit}>
+          <p className="si-sub">{text}</p>
+          <div className={"si-field" + (flow.error ? " si-invalid" : "")}>
+            <PhoneInput id="ac-add-phone" countries={countries.length ? countries : [{ code: country, dial: "" }]}
+              country={country} home={home} onCountry={(c) => { setCountry(c); flow.setError(""); }}
+              value={phone} onChange={(v) => { setPhone(v); flow.setError(""); }} rule={rule}
+              invalid={!!flow.error} placeholder={hint?.example || "Mobile number"} autoFocus />
+            {flow.error ? <p className="si-err" role="alert">{flow.error}</p>
+              : rule ? <p className="si-hint">{mobileHint(rule)}.</p> : null}
+          </div>
+          <button className="si-btn" type="submit" disabled={flow.busy}>{flow.busy ? <><Spinner />Sending code…</> : "Send code on WhatsApp"}</button>
+          <SignInOther flow={flow} />
+          {onSkip && <button className="si-ghost" type="button" disabled={flow.busy} onClick={onSkip}>Skip for now</button>}
+        </form>
+      )}
+      {flow.step === "code" && <CodeStep flow={flow} sentTo={`${dial} ${phone.trim()}`.trim()} confirmLabel="Confirm number" />}
+      {flow.step === "merge" && <MergeStep flow={flow} what="number" />}
+    </div>
+  );
+}
+
+/* Add an e-mail (code by e-mail). */
+export function AddEmailBox({ onDone, onSkip, skipLabel = "Not now", title = "Add your e-mail", text = "Get your invoices by e-mail, and sign in with it too. We'll send a 6-digit code to check it.", initial = "" }) {
+  const flow = useAddFlow("email", onDone);
+  const [email, setEmail] = useState(initial);
+  const ok = EMAIL_RE.test(email.trim());
+  const submit = (e) => {
+    e.preventDefault();
+    if (!ok) return flow.setError("Enter your e-mail, like you@example.com.");
+    flow.start({ email: email.trim() });
+  };
+  return (
+    <div className="si-page si-embed">
+      <h3>{flow.step === "merge" ? "This e-mail already has an account" : title}</h3>
+      {flow.step === "enter" && (
+        <form className="si-form" noValidate onSubmit={submit}>
+          <p className="si-sub">{text}</p>
+          <div className={"si-field" + (flow.error ? " si-invalid" : "")}>
+            <input className="si-input" type="email" autoComplete="email" autoFocus placeholder="you@example.com"
+              aria-invalid={!!flow.error || undefined}
+              value={email} onChange={(e) => { setEmail(e.target.value); flow.setError(""); }} />
+            {flow.error && <p className="si-err" role="alert">{flow.error}</p>}
+          </div>
+          <button className="si-btn" type="submit" disabled={flow.busy || !ok}>{flow.busy ? <><Spinner />Sending code…</> : "Send code"}</button>
+          <SignInOther flow={flow} />
+          {onSkip && <button className="si-ghost" type="button" disabled={flow.busy} onClick={onSkip}>{skipLabel}</button>}
+        </form>
+      )}
+      {flow.step === "code" && <CodeStep flow={flow} sentTo={email.trim()} confirmLabel="Confirm e-mail" />}
+      {flow.step === "merge" && <MergeStep flow={flow} what="e-mail" />}
+    </div>
+  );
+}
+
+/* A plain dialog around one of the boxes. */
+export function ContactModal({ onClose, label, children }) {
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && onClose?.();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="si-modal-wrap" role="presentation" onClick={onClose}>
+      <div className="si-modal" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="si-modal-x" aria-label="Close" onClick={onClose}>×</button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* A one-line reminder with [Add] and a close cross; once closed it stays
+   closed on this device (storeKey in localStorage). */
+export function Nudge({ storeKey, text, addLabel = "Add", onAdd, notNow = "×" }) {
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => { setHidden(remembered(storeKey)); }, [storeKey]);
+  if (hidden) return null;
+  return (
+    <div className="si-nudge" role="status">
+      <span>{text}</span>
+      <button type="button" onClick={onAdd}>{addLabel}</button>
+      <button type="button" className="si-nudge-x" aria-label={notNow === "×" ? "Dismiss" : undefined}
+        onClick={() => { remember(storeKey); setHidden(true); }}>{notNow}</button>
+    </div>
+  );
+}

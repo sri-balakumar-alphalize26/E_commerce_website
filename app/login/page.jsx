@@ -30,10 +30,13 @@ export default function LoginRoute() {
   const [addPhone, setAddPhone] = useState(false);
   /* ?again=1: the shop no longer accepted this browser's sign-in. */
   const [again, setAgain] = useState(false);
+  /* ?mode=email: "Sign in with that e-mail" from the add-e-mail box. */
+  const [byEmail, setByEmail] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     setAddPhone(q.get("add") === "phone");
     setAgain(q.get("again") === "1");
+    setByEmail(q.get("mode") === "email");
   }, []);
   const after = () => {
     const next = new URLSearchParams(window.location.search).get("next");
@@ -44,11 +47,11 @@ export default function LoginRoute() {
   };
   return (
     <SignInPage
-        key={addPhone ? "add" : "in"}
+        key={addPhone ? "add" : byEmail ? "email" : "in"}
         banner={again && !addPhone && (
           <p className="lg-again" role="status">You were signed out. Please sign in again to see your account.</p>
         )}
-        initialMode={addPhone ? "addphone" : "signin"}
+        initialMode={addPhone ? "addphone" : byEmail ? "email" : "signin"}
         onGuest={() => router.push("/cart")}
         onDone={after}
         onPhoneForm={phoneForm}
@@ -56,7 +59,10 @@ export default function LoginRoute() {
         onPhoneVerify={(body) => api("phone/verify", body)}
         onAddPhoneStart={(body) => api("phone/add-start", body)}
         onAddPhoneVerify={(body) => api("phone/add-verify", body)}
+        onEmailCodeStart={(body) => api("email/start", body)}
+        onEmailCodeVerify={(body) => api("email/verify", body)}
         onEmailSignIn={(login, password, remember) => api("login", { login, password, remember })}
+        onPhonePasswordSignIn={(body) => api("login", body)}
         onForgotPassword={(email) => api("forgot", { email })}
       />
   );

@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Sign In',
-    'version': '19.0.1.3.0',
+    'version': '19.0.1.5.1',
     'category': 'Website',
     'summary': 'Customers create their own 369 Mart account and sign in with their name or email.',
     'description': """
@@ -28,8 +28,12 @@ grouped by status (New / Active / Dormant) and a full profile per customer.
         'views/customer_desk_views.xml',
         'views/customer_views.xml',
         'views/res_users_list_views.xml',
+        'views/password_rules_views.xml',
     ],
     'assets': {
+        'web.assets_frontend': [
+            'mart369_auth/static/src/password/password_rules.js',
+        ],
         'web.assets_backend': [
             'mart369_auth/static/src/customers/customer_views.scss',
             'mart369_auth/static/src/customers/customer_dashboard.js',
