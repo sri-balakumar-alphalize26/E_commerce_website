@@ -10,12 +10,15 @@ website reference) already hears everything in its own chat.
 """
 
 import base64
-import html
 import logging
+from urllib.parse import urlsplit
 
 from odoo import api, models
+from odoo.tools import format_amount
 
 from odoo.addons.mart369_support.models.whatsapp import LINK_PARAM, DEFAULT_LINK
+
+from . import mail_layout as L
 
 _logger = logging.getLogger(__name__)
 
@@ -90,22 +93,60 @@ class Mart369Mail(models.AbstractModel):
             if pdf:
                 attachments.append(pdf)
         button = values['link'] if state not in ('delivered', 'cancelled') else ''
-        return self._mart369_send(order, to, subject, text.strip(), button, attachments)
+        body = self._mart369_body_html(order, text.strip(), button, state=state,
+                                       invoice=bool(attachments))
+        return self._mart369_send(order, to, subject, text.strip(), body, attachments)
 
     @api.model
-    def _mart369_body_html(self, order, text, link):
-        """The wording as paragraphs, plus a Track button while it is on its way."""
-        name = html.escape(order.partner_id.name or '')
-        lines = ''.join('<p>%s</p>' % html.escape(line)
-                        for line in text.split('\n') if line.strip())
-        button = ''
+    def _mart369_item_rows(self, order):
+        """[(name, qty, price)] of the order's lines, and the total, as text."""
+        currency = order.currency_id
+        rows = []
+        for line in order.order_line.filtered(lambda l: not l.display_type):
+            qty = line.product_uom_qty
+            extra = getattr(line, 'is_delivery', False) or line.price_total < 0
+            name = (line.product_id.display_name or line.name or '') if not extra \
+                else (line.name or '').split('\n')[0]
+            rows.append((name, '' if extra else ('%g' % qty),
+                         format_amount(self.env, line.price_total, currency)))
+        return rows, format_amount(self.env, order.amount_total, currency)
+
+    @api.model
+    def _mart369_body_html(self, order, text, link, state=None, invoice=False):
+        """Design 4 in shop green: title, the shop's wording, the step line,
+        the items and total, and a button (mail_layout.py)."""
+        ref = order.mart369_ref or ''
+        titles = {
+            'placed': 'Order #%s is confirmed' % ref,
+            'packed': 'Order #%s is packed' % ref,
+            'shipped': 'Order #%s has been shipped' % ref,
+            'out': 'Order #%s is out for delivery' % ref,
+            'delivered': 'Delivered!',
+            'cancelled': 'Order #%s was cancelled' % ref,
+        }
+        inner = L.title(titles.get(state, 'Order #%s' % ref))
+        if state == 'delivered':
+            inner += L.para('Order #%s%s' % (ref, ' · invoice attached' if invoice else ''), muted=True)
+        elif state != 'cancelled' and order.mart369_eta:
+            inner += L.para('Arriving %s' % order.mart369_eta, muted=True)
+        if state == 'cancelled':
+            inner += L.note('Cancelled')
+        inner += L.steps(state)
+        inner += L.para('Hi %s,' % (order.partner_id.name or '').split(' ')[0])
+        inner += L.para(text)
+        rows, total = self._mart369_item_rows(order)
+        if rows:
+            inner += L.items(rows, total)
         if link:
-            button = ('<p><a href="%s" style="display:inline-block;padding:10px 18px;'
-                      'background:#1a7f37;color:#fff;border-radius:6px;'
-                      'text-decoration:none">Track your order</a></p>' % html.escape(link))
-        return ('<div style="font-family:Arial,sans-serif;font-size:15px;color:#222">'
-                '<p>Hello %s,</p>%s%s<p>Thank you,<br>%s</p></div>'
-                % (name, lines, button, html.escape(SHOP)))
+            inner += L.button('Track live', link)
+        elif state == 'delivered':
+            track = (self.env['ir.config_parameter'].sudo().get_param(LINK_PARAM)
+                     or DEFAULT_LINK)
+            parts = urlsplit(track)
+            shop = '%s://%s/' % (parts.scheme, parts.netloc) if parts.netloc else ''
+            if shop:
+                inner += L.button('Shop again', shop)
+        return L.page(inner)
 
     @api.model
     def _mart369_invoice_pdf(self, order):
@@ -125,8 +166,7 @@ class Mart369Mail(models.AbstractModel):
         }
 
     @api.model
-    def _mart369_send(self, order, to, subject, text, link, attachments):
-        body = self._mart369_body_html(order, text, link)
+    def _mart369_send(self, order, to, subject, text, body, attachments):
         session = self._mart369_sender()
         try:
             if session:

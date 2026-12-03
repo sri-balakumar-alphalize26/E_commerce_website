@@ -1,6 +1,6 @@
 {
     'name': '369 Mart - WhatsApp and Email link',
-    'version': '19.0.1.1.1',
+    'version': '19.0.1.2.0',
     'category': 'Website',
     'summary': "369 Mart's sign-in codes and order updates go from the company's main WhatsApp",
     'description': """

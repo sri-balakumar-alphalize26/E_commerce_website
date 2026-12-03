@@ -88,11 +88,16 @@ class ResPartner(models.Model):
         text = ("%s is your %s verification code. Valid for 10 minutes.\n\n"
                 "Do not share this code with anyone. %s will never ask for it.\n"
                 "If you did not ask for it, you can ignore this e-mail." % (code, shop, shop))
-        body = ("<p><b style=\"font-size:24px;letter-spacing:4px\">%s</b></p>"
-                "<p>is your %s verification code. Valid for 10 minutes.</p>"
-                "<p>Do not share this code with anyone. %s will never ask for it.<br>"
-                "If you did not ask for it, you can ignore this e-mail.</p>"
-                % (code, html.escape(shop), html.escape(shop)))
+        try:
+            # The shop's e-mail look (green, big code), shared with the order e-mails.
+            from odoo.addons.mart369_email_notify.models.mail_layout import code_mail
+            body = code_mail(code, shop)
+        except ImportError:
+            body = ("<p><b style=\"font-size:24px;letter-spacing:4px\">%s</b></p>"
+                    "<p>is your %s verification code. Valid for 10 minutes.</p>"
+                    "<p>Do not share this code with anyone. %s will never ask for it.<br>"
+                    "If you did not ask for it, you can ignore this e-mail.</p>"
+                    % (code, html.escape(shop), html.escape(shop)))
         sent = session.sudo().with_context(wa_from_name=shop).send_email(
             email, subject, body_html=body, body_text=text)
         return 'sent' if sent else 'offline'

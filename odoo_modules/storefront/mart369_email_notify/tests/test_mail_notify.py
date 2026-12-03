@@ -16,8 +16,11 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         super().setUpClass()
         cls.sent = []    # (to, subject, text, attachments)
 
-        def send(self, order, to, subject, text, link, attachments):
+        cls.bodies = []
+
+        def send(self, order, to, subject, text, body, attachments):
             cls.sent.append((to, subject, text, attachments))
+            cls.bodies.append(body)
             return True
 
         patcher = patch.object(cls.env.registry['mart369.mail'], '_mart369_send', send)
@@ -28,6 +31,7 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
     def setUp(self):
         super().setUp()
         self.sent.clear()
+        self.bodies.clear()
 
     def _subjects(self):
         return [subject for __, subject, __, __ in self.sent]
@@ -74,6 +78,26 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         __, subject, __, attachments = self.sent[-1]
         self.assertIn('delivered', subject)
         self.assertEqual(attachments[0]['filename'], 'INV.pdf')
+
+    def test_body_has_steps_items_and_button(self):
+        order = self._place()
+        Mail = self.env['mart369.mail']
+        Mail._mart369_notify(order, 'placed')
+        body = self.bodies[-1]
+        self.assertIn(order.mart369_ref, body)
+        self.assertIn('Packed', body)              # the step line
+        self.assertIn('Total', body)
+        self.assertIn(order.order_line[:1].product_id.display_name, body)
+        self.assertIn('Track live', body)
+        Mail._mart369_notify(order, 'cancelled')
+        self.assertNotIn('Track live', self.bodies[-1])
+        self.assertNotIn('>Packed<', self.bodies[-1])
+
+    def test_code_mail_look(self):
+        from odoo.addons.mart369_email_notify.models.mail_layout import code_mail
+        body = code_mail('482915')
+        self.assertIn('482915', body)
+        self.assertIn('Your sign-in code', body)
 
     def test_settings_group_and_save(self):
         Config = self.env['mart369.config']
