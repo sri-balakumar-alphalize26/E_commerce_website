@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Support',
-    'version': '19.0.1.6.1',
+    'version': '19.0.1.7.0',
     'category': 'Website',
     'summary': 'The support bot, real tickets, and order updates on WhatsApp.',
     'description': """
@@ -46,6 +46,7 @@ Operators work these in **369 Mart -> Support**.
     'data': [
         'security/ir.model.access.csv',
         'data/bot_rules.xml',
+        'data/notify_cron.xml',
         'views/ticket_views.xml',
         'views/support_desk_views.xml',
         'views/rule_views.xml',

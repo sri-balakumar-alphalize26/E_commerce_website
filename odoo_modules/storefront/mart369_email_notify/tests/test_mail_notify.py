@@ -93,6 +93,17 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         self.assertNotIn('Track live', self.bodies[-1])
         self.assertNotIn('>Packed<', self.bodies[-1])
 
+    def test_background_queue_sends(self):
+        """A queued step is sent by the cron, once."""
+        order = self._place()
+        Job = self.env['mart369.notify.job'].sudo()
+        job = Job.create({'order_id': order.id, 'state': 'packed'})
+        Job._mart369_run()
+        self.assertTrue(job.done)
+        self.assertEqual(len([s for s in self._subjects() if 'packed' in s]), 1)
+        Job._mart369_run()
+        self.assertEqual(len([s for s in self._subjects() if 'packed' in s]), 1)
+
     def test_code_mail_look(self):
         from odoo.addons.mart369_email_notify.models.mail_layout import code_mail
         body = code_mail('482915')

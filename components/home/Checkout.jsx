@@ -758,10 +758,20 @@ export default function CheckoutPage({
      from what the page happened to be holding is how a receipt ends up
      disagreeing with the invoice. */
   const placed = async () => {
-    const answer = await api(`/orders/${encodeURIComponent(ref.current)}`, { raw: true, fresh: true });
-    api.invalidate("/orders");
-    if (answer?.order) onPlaced(answer.order);
+    /* The order is placed: the customer is never held here. The read-back
+       gets 4 seconds; slow, failed or offline, the order page opens anyway
+       and loads the order itself. */
+    const placedRef = ref.current;
     ref.current = null;
+    let answer = null;
+    try {
+      const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const t = ctl && setTimeout(() => ctl.abort(), 4000);
+      answer = await api(`/orders/${encodeURIComponent(placedRef)}`, { raw: true, fresh: true, signal: ctl?.signal });
+      if (t) clearTimeout(t);
+    } catch (e) { answer = null; }
+    api.invalidate("/orders");
+    onPlaced(answer?.order || { id: placedRef });
   };
 
   if (!ready) return <div className="co-page"><div className="co-skel"><span /><span /><span /></div></div>;

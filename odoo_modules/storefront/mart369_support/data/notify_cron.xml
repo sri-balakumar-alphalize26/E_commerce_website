@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Sends order updates (WhatsApp, e-mail) in the background. Started at
+         once by each order step; the 5-minute run only catches anything left. -->
+    <record id="cron_mart369_notify_jobs" model="ir.cron">
+        <field name="name">369 Mart: send order updates</field>
+        <field name="model_id" ref="model_mart369_notify_job"/>
+        <field name="state">code</field>
+        <field name="code">model._mart369_run()</field>
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

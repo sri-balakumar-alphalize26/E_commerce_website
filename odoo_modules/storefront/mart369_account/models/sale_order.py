@@ -40,6 +40,9 @@ class SaleOrder(models.Model):
             # is the thing that must not be lost.
             _logger.exception(
                 'mart369: rewarding %s on %s failed', self.mart369_ref, state)
+        if self.env.context.get('mart369_push_later'):
+            # mart369_support sends it from its background queue instead.
+            return moved
         try:
             # A pop-up on the customer's phone or computer (push.py).
             self.env['mart369.push']._mart369_on_order_step(self, state)
