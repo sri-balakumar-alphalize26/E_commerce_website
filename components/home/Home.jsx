@@ -70,6 +70,7 @@ import Logo from "@/components/Logo";
 import Bell from "./Bell";
 import { AllCategoriesPage, BuyAgainPage, CategoryPage, NotFoundView, OffersPage, SearchResults, SiteFooter } from "./Browse";
 import InfoPage from "./InfoPage";
+import { AddEmailBox, AddPhoneBox, ContactModal, Nudge } from "@/components/signin/AddContact";
 
 /* ---------- header ---------- */
 function ModeToggle({ mode, onMode, copy }) {
@@ -415,26 +416,31 @@ export default function Home({
      cookie is already gone (api/auth/me drops it); a page that needs an
      account sends the customer to sign in again instead of drawing one. */
   const [signedOut, setSignedOut] = useState(false);
+  /* Who is signed in. An account with no proven mobile number (made with an
+     e-mail) is no longer sent away to add one: a small reminder on the
+     account page asks, and checkout asks before the order is placed. */
+  const [contact, setContact] = useState(null); /* "phone" | "email": the add dialog */
+  const loadMe = useCallback(() => fetch("/api/auth/me").then((r) => {
+    if (r.status === 401) { setMe(null); setSignedOut(true); return null; }
+    return r.ok ? r.json() : null; /* 503: the store is unreachable, not a sign-out */
+  }).then((d) => {
+    if (!d?.ok) return;
+    setMe({ name: d.name, email: d.email, phone: d.phone || "",
+      needPhone: !!d.needPhone && !d.staff, emailVerified: !!d.emailVerified });
+  }).catch(() => {}), []);
   useEffect(() => {
     const out = () => { setMe(null); setSignedOut(true); };
     window.addEventListener("369mart:signedout", out);
-    fetch("/api/auth/me").then((r) => {
-      if (r.status === 401) { out(); return null; }
-      return r.ok ? r.json() : null; /* 503: the store is unreachable, not a sign-out */
-    }).then((d) => {
-      if (!d?.ok) return;
-      /* The mobile number is the account's identity - it is what brings the
-         customer's WhatsApp orders in. An account without a proven one adds
-         it before anything else. */
-      if (d.needPhone && !d.staff) {
-        const here = window.location.pathname + window.location.search;
-        window.location.replace(`/login?add=phone&next=${encodeURIComponent(here)}`);
-        return;
-      }
-      setMe({ name: d.name, email: d.email, phone: d.phone || "" });
-    }).catch(() => {});
+    loadMe();
     return () => window.removeEventListener("369mart:signedout", out);
-  }, []);
+  }, [loadMe]);
+  const contactAdded = (r) => {
+    setContact(null);
+    /* Joined into an existing account: everything on the page belongs to that
+       one now, so start fresh. */
+    if (r?.merged) { window.location.reload(); return; }
+    loadMe();
+  };
   useEffect(() => {
     if (!signedOut || !["account", "checkout", "track", "order"].includes(view)) return;
     const here = window.location.pathname + window.location.search;
@@ -888,7 +894,11 @@ export default function Home({
   } else if (view === "account") {
     body = (
       <main className="hm-wrap hm-view-account" key={"account-" + (route.param || "")}>
-        <AccountPage user={me || undefined} byId={byId} cart={cart} setQty={setQty} section={route.param || undefined}
+        {me?.needPhone && (
+          <Nudge storeKey="369mart.nudge.phone" text="Add your mobile number to get order updates on WhatsApp"
+            onAdd={() => setContact("phone")} />
+        )}
+        <AccountPage user={me || undefined} onAddEmail={() => setContact("email")} onAddPhone={() => setContact("phone")} byId={byId} cart={cart} setQty={setQty} section={route.param || undefined}
           addresses={addresses} onSaveAddress={saveAddress} addressForm={addressForm} addrMe={me}
           addrPrefill={addrPrefill} onPrefillUsed={() => setAddrPrefill(null)} onRemoveAddress={removeAddress}
           selectedAddress={address} onSelectAddress={pickAddress} addrBusy={addrAct.busy} addrError={addrAct.error?.message} orders={orders}
@@ -942,6 +952,10 @@ export default function Home({
     const o = orders.find((x) => x.id === route.param);
     body = (
       <main className="hm-wrap hm-view-order" key={"order-" + route.param}>
+        {me && me.phone && !me.needPhone && !me.emailVerified && orders.length > 0 && (
+          <Nudge storeKey="369mart.nudge.email" text="Add your e-mail to get invoices and sign in with it too"
+            onAdd={() => setContact("email")} notNow="Not now" />
+        )}
         {o && o.bill ? (
           <ReceiptPrinter order={o} byId={byId} onTrack={() => nav("track", o.id)} onShop={() => nav("home")} />
         ) : ready ? (
@@ -1012,6 +1026,13 @@ export default function Home({
         onSearch={() => { onSearch?.(); setSearchOpen(true); }} address={address} locOpen={locOpen} onLoc={() => setLocOpen(true)} />
       {withTabs && <Tabs key={"t" + mode} tabs={tabs} active={activeTab} onChange={pickTab} />}
       {body}
+      {contact && (
+        <ContactModal label={contact === "phone" ? "Add your mobile number" : "Add your e-mail"} onClose={() => setContact(null)}>
+          {contact === "phone"
+            ? <AddPhoneBox onDone={contactAdded} />
+            : <AddEmailBox onDone={contactAdded} />}
+        </ContactModal>
+      )}
       {!["cart", "checkout", "order"].includes(view) && <SiteFooter />}
       {view === "home" && freeDeliveryAt > 0 && <FreeDelivery total={total} threshold={freeDeliveryAt} />}
       {browsing && (
