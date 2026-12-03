@@ -1109,6 +1109,50 @@ function WhatsAppLinks({ value, onChange }) {
   );
 }
 
+/* Order e-mails for website orders (3 Dec 2026): the same six steps as the
+   WhatsApp updates, each with a switch, a subject and its wording. */
+const MAIL_STEPS = [
+  ["placed", "Order placed", "bell"], ["packed", "Packed", "layers"], ["shipped", "Shipped", "live"],
+  ["out", "Out for delivery", "live"], ["delivered", "Delivered", "shield"], ["cancelled", "Cancelled", "info"],
+];
+
+function EmailUpdates({ value, onChange }) {
+  const setIn = (key, step, v) => onChange({ ...value, [key]: { ...value[key], [step]: v } });
+  return (
+    <div className="ad-rows">
+      <p className="ad-hint"><Icon n="info" size={14} />
+        {value.from
+          ? <>Website orders e-mail the customer at each step, from <b>{value.from}</b>. Orders taken in a WhatsApp group are not e-mailed. You can use %(ref)s for the order number, %(eta)s for the delivery time and %(link)s for the tracking link.</>
+          : <>No shop e-mail address is set, so e-mails go out through the shop&rsquo;s own outgoing mail. Set &ldquo;Send email from&rdquo; in WhatsApp and Email to send from the shop&rsquo;s address. You can use %(ref)s, %(eta)s and %(link)s in the wording.</>}
+      </p>
+      {MAIL_STEPS.map(([step, label, icon], i) => {
+        const on = !!value.on?.[step];
+        return (
+          <div key={step} className="ad-row-set ad-row-tall" style={{ "--i": i }}>
+            <span className="ad-row-ic"><Icon n={icon} size={18} /></span>
+            <span className="ad-row-txt"><b>{label}</b>
+              {on ? (
+                <>
+                  <input className="ad-rev-reply" value={value.subjects?.[step] || ""} aria-label={`${label} subject`}
+                    placeholder="Subject" onChange={(e) => setIn("subjects", step, e.target.value)} />
+                  <textarea className="ad-rev-reply" rows={2} value={value.texts?.[step] || ""} aria-label={`${label} wording`}
+                    onChange={(e) => setIn("texts", step, e.target.value)} />
+                </>
+              ) : <small>No e-mail at this step</small>}
+            </span>
+            <Switch on={on} onChange={(v) => setIn("on", step, v)} label={`E-mail: ${label}`} />
+          </div>
+        );
+      })}
+      <div className="ad-row-set" style={{ "--i": MAIL_STEPS.length }}>
+        <span className="ad-row-ic"><Icon n="layers" size={18} /></span>
+        <span className="ad-row-txt"><b>Attach the invoice when delivered</b><small>The invoice PDF goes with the Delivered e-mail.</small></span>
+        <Switch on={!!value.invoice} onChange={(v) => onChange({ ...value, invoice: v })} label="Attach the invoice" />
+      </div>
+    </div>
+  );
+}
+
 export function SettingsSection({ flash }) {
   const [tab, setTab] = useState("store");
   const { data, loading, error, reload } = useResource("/admin/settings");
@@ -1176,7 +1220,7 @@ export function SettingsSection({ flash }) {
     <div className="ad-stack">
       <section className="ad-card">
         <div className="ad-toolbar">
-          <Tabs value={tab} onChange={(t) => { setTab(t); setErr(""); }} tabs={[["store", "Store"], ...(pay ? [["payments", "Payments"]] : []), ...(draft.customers ? [["customers", "Customers"]] : []), ...(draft.orders ? [["orders", "Orders"]] : []), ...(draft.reviews ? [["reviews", "Reviews"]] : []), ...(draft.loyalty ? [["loyalty", "Loyalty"]] : []), ...(draft.whatsapp?.links?.rows?.length ? [["whatsapp", "WhatsApp"]] : []), ["alerts", "Alerts"]]} />
+          <Tabs value={tab} onChange={(t) => { setTab(t); setErr(""); }} tabs={[["store", "Store"], ...(pay ? [["payments", "Payments"]] : []), ...(draft.customers ? [["customers", "Customers"]] : []), ...(draft.orders ? [["orders", "Orders"]] : []), ...(draft.reviews ? [["reviews", "Reviews"]] : []), ...(draft.loyalty ? [["loyalty", "Loyalty"]] : []), ...(draft.whatsapp?.links?.rows?.length ? [["whatsapp", "WhatsApp"]] : []), ...(draft.email ? [["email", "Email"]] : []), ["alerts", "Alerts"]]} />
           <div className="ad-toolbar-right">
             {dirty && <span className="ad-dim">Unsaved changes</span>}
             <button className="ad-btn" disabled={!dirty || busy} onClick={() => { setDraft(saved); setErr(""); }}>Reset</button>
@@ -1303,6 +1347,10 @@ export function SettingsSection({ flash }) {
         {tab === "whatsapp" && draft.whatsapp?.links?.rows && (
           <WhatsAppLinks value={draft.whatsapp.links}
             onChange={(links) => setDraft((d) => ({ ...d, whatsapp: { ...d.whatsapp, links } }))} />
+        )}
+
+        {tab === "email" && draft.email && (
+          <EmailUpdates value={draft.email} onChange={(email) => setDraft((d) => ({ ...d, email }))} />
         )}
 
         {tab === "alerts" && (

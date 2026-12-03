@@ -1,0 +1,128 @@
+"""Settings > Email: one switch, one subject and one wording per order step.
+
+The twin of Settings > WhatsApp (mart369_whatsapp_bridge/models/config.py):
+the fields live on `mart369.config`, the console reads and writes them through
+`_mart369_admin_settings_groups` / `_mart369_admin_save_group`, and a broken
+placeholder is refused at save rather than failing quietly at send time.
+"""
+
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
+
+from odoo.addons.mart369_support.models.whatsapp import MESSAGES
+
+MAIL_STATES = ('placed', 'packed', 'shipped', 'out', 'delivered', 'cancelled')
+
+SUBJECTS = {
+    'placed': "Order #%(ref)s is confirmed",
+    'packed': "Order #%(ref)s is packed",
+    'shipped': "Order #%(ref)s has been shipped",
+    'out': "Order #%(ref)s is out for delivery",
+    'delivered': "Order #%(ref)s has been delivered",
+    'cancelled': "Order #%(ref)s was cancelled",
+}
+
+SAMPLE = {'ref': 'X', 'eta': '', 'link': ''}
+
+
+class Mart369Config(models.Model):
+    _inherit = 'mart369.config'
+
+    mart369_mail_send_invoice = fields.Boolean(
+        string='E-mail the invoice when delivered', default=True)
+
+    mart369_mail_on_placed = fields.Boolean(string='E-mail: placed', default=True)
+    mart369_mail_on_packed = fields.Boolean(string='E-mail: packed', default=True)
+    mart369_mail_on_shipped = fields.Boolean(string='E-mail: shipped', default=True)
+    mart369_mail_on_out = fields.Boolean(string='E-mail: out for delivery', default=True)
+    mart369_mail_on_delivered = fields.Boolean(string='E-mail: delivered', default=True)
+    mart369_mail_on_cancelled = fields.Boolean(string='E-mail: cancelled', default=True)
+
+    mart369_mail_subject_placed = fields.Char(string='Subject: placed')
+    mart369_mail_subject_packed = fields.Char(string='Subject: packed')
+    mart369_mail_subject_shipped = fields.Char(string='Subject: shipped')
+    mart369_mail_subject_out = fields.Char(string='Subject: out for delivery')
+    mart369_mail_subject_delivered = fields.Char(string='Subject: delivered')
+    mart369_mail_subject_cancelled = fields.Char(string='Subject: cancelled')
+
+    mart369_mail_text_placed = fields.Text(string='E-mail wording: placed')
+    mart369_mail_text_packed = fields.Text(string='E-mail wording: packed')
+    mart369_mail_text_shipped = fields.Text(string='E-mail wording: shipped')
+    mart369_mail_text_out = fields.Text(string='E-mail wording: out for delivery')
+    mart369_mail_text_delivered = fields.Text(string='E-mail wording: delivered')
+    mart369_mail_text_cancelled = fields.Text(string='E-mail wording: cancelled')
+
+    # ------------------------------------------------------------- reading
+
+    def _mart369_mail_on(self, state):
+        field = 'mart369_mail_on_%s' % state
+        return bool(self[field]) if field in self._fields else False
+
+    def _mart369_mail_subject(self, state):
+        field = 'mart369_mail_subject_%s' % state
+        custom = self[field] if field in self._fields else ''
+        return (custom or '').strip() or SUBJECTS.get(state, '')
+
+    def _mart369_mail_text(self, state):
+        field = 'mart369_mail_text_%s' % state
+        custom = self[field] if field in self._fields else ''
+        return (custom or '').strip() or MESSAGES.get(state, '')
+
+    @api.model
+    def _mart369_admin_settings_groups(self):
+        groups = super()._mart369_admin_settings_groups()
+        config = self._get()
+        sender = self.env['mart369.mail']._mart369_sender()
+        groups['email'] = {
+            # Where it comes from, so the screen can say so.
+            'from': (sender.authorized_email or '') if sender else '',
+            'invoice': bool(config.mart369_mail_send_invoice),
+            'on': {s: config._mart369_mail_on(s) for s in MAIL_STATES},
+            'subjects': {s: config._mart369_mail_subject(s) for s in MAIL_STATES},
+            'texts': {s: config._mart369_mail_text(s) for s in MAIL_STATES},
+        }
+        return groups
+
+    # ------------------------------------------------------------- writing
+
+    @api.model
+    def _mart369_mail_checked(self, kind, state, text):
+        try:
+            text % SAMPLE
+        except (KeyError, TypeError, ValueError):
+            raise UserError(_(
+                'The %(state)s %(kind)s has a broken placeholder. Use '
+                '%%(ref)s, %%(eta)s and %%(link)s.', state=state, kind=kind))
+        return text
+
+    @api.model
+    def _mart369_admin_save_group(self, group, values):
+        if group != 'email':
+            return super()._mart369_admin_save_group(group, values)
+        config = self._get()
+        vals = {}
+        if 'invoice' in values:
+            vals['mart369_mail_send_invoice'] = bool(values['invoice'])
+        on = values.get('on') or {}
+        subjects = values.get('subjects') or {}
+        texts = values.get('texts') or {}
+        for state in MAIL_STATES:
+            if state in on:
+                vals['mart369_mail_on_%s' % state] = bool(on[state])
+            if state in subjects:
+                subject = ' '.join((subjects[state] or '').split())
+                if subject:
+                    self._mart369_mail_checked(_('subject'), state, subject)
+                # Empty, or the default, stores as empty: the default keeps
+                # working and keeps translating.
+                vals['mart369_mail_subject_%s' % state] = (
+                    subject if subject != SUBJECTS.get(state) else False)
+            if state in texts:
+                text = (texts[state] or '').strip()
+                if text:
+                    self._mart369_mail_checked(_('wording'), state, text)
+                vals['mart369_mail_text_%s' % state] = (
+                    text if text != MESSAGES.get(state, '') else False)
+        if vals:
+            config.write(vals)
+        return True

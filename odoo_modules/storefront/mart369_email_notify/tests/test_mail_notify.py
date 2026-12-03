@@ -1,0 +1,97 @@
+"""Website orders e-mail the customer, step by step - and only when they should."""
+
+from unittest.mock import patch
+
+from odoo.exceptions import UserError
+from odoo.tests import TransactionCase, tagged
+
+from odoo.addons.mart369_order.tests.common import Mart369OrderFixtures
+
+
+@tagged('post_install', '-at_install')
+class TestMailNotify(Mart369OrderFixtures, TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.sent = []    # (to, subject, text, attachments)
+
+        def send(self, order, to, subject, text, link, attachments):
+            cls.sent.append((to, subject, text, attachments))
+            return True
+
+        patcher = patch.object(cls.env.registry['mart369.mail'], '_mart369_send', send)
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
+        cls.config = cls.env['mart369.config'].sudo()._get()
+
+    def setUp(self):
+        super().setUp()
+        self.sent.clear()
+
+    def _subjects(self):
+        return [subject for __, subject, __, __ in self.sent]
+
+    def test_placed_mails_the_account_address(self):
+        order = self._place()
+        self._pay(order)
+        placed = [s for s in self.sent if 'confirmed' in s[1]]
+        self.assertEqual(len(placed), 1)
+        to, subject, text, __ = placed[0]
+        self.assertEqual(to, self.partner.email)
+        self.assertIn(order.mart369_ref, subject)
+        self.assertIn(order.mart369_ref, text)
+
+    def test_switch_off_silences_one_step(self):
+        self.config.mart369_mail_on_placed = False
+        self._pay(self._place())
+        self.assertFalse([s for s in self._subjects() if 'confirmed' in s])
+
+    def test_no_email_no_mail(self):
+        self.partner.email = False
+        self._pay(self._place())
+        self.assertFalse(self.sent)
+
+    def test_custom_wording_is_used(self):
+        self.config.mart369_mail_subject_placed = 'We have %(ref)s'
+        self.config.mart369_mail_text_placed = 'Got it! %(link)s'
+        order = self._place()
+        self._pay(order)
+        self.assertIn('We have %s' % order.mart369_ref, self._subjects())
+
+    def test_order_without_website_reference_is_skipped(self):
+        order = self._place()
+        order.sudo().mart369_ref = False
+        self.assertFalse(self.env['mart369.mail']._mart369_notify(order, 'placed'))
+
+    def test_delivered_carries_the_invoice(self):
+        order = self._place()
+        self._pay(order)
+        with patch.object(self.env.registry['mart369.mail'], '_mart369_invoice_pdf',
+                          lambda self, order: {'filename': 'INV.pdf', 'content': b'%PDF',
+                                               'mimetype': 'application/pdf'}):
+            self.env['mart369.mail']._mart369_notify(order, 'delivered')
+        __, subject, __, attachments = self.sent[-1]
+        self.assertIn('delivered', subject)
+        self.assertEqual(attachments[0]['filename'], 'INV.pdf')
+
+    def test_settings_group_and_save(self):
+        Config = self.env['mart369.config']
+        mail = Config._mart369_admin_settings_groups()['email']
+        self.assertIn('placed', mail['texts'])
+        self.assertIn('placed', mail['subjects'])
+        Config._mart369_admin_save_group('email', {
+            'invoice': False,
+            'on': {'packed': False},
+            'subjects': {'out': 'On the way: %(ref)s'},
+            'texts': {'out': 'Nearly there. %(link)s'},
+        })
+        self.assertFalse(self.config.mart369_mail_send_invoice)
+        self.assertFalse(self.config.mart369_mail_on_packed)
+        self.assertEqual(self.config._mart369_mail_subject('out'), 'On the way: %(ref)s')
+        self.assertEqual(self.config._mart369_mail_text('out'), 'Nearly there. %(link)s')
+
+    def test_broken_placeholder_is_refused(self):
+        with self.assertRaises(UserError):
+            self.env['mart369.config']._mart369_admin_save_group(
+                'email', {'subjects': {'placed': 'Order %(nope)s'}})
