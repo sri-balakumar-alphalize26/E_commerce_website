@@ -498,6 +498,9 @@ export default function Home({
   const wallet = walletData?.balance ?? 0;
   /* Switched off in the backend: no wallet anywhere in the app. */
   const walletOn = walletData?.enabled !== false;
+  /* Loyalty switched off (Settings > Loyalty): no points page for customers. */
+  const { data: pointsData } = useResource("/loyalty", { enabled: !!me });
+  const pointsOn = pointsData?.enabled !== false;
   const { data: wishData } = useResource("/wishlist", { enabled: !!me });
   const [wishIds, setWishIds] = useState([]);
   const wishAct = useAction();
@@ -904,7 +907,7 @@ export default function Home({
           selectedAddress={address} onSelectAddress={pickAddress} addrBusy={addrAct.busy} addrError={addrAct.error?.message} orders={orders}
           onBrowse={() => nav("home")}
           onReorder={reorder} onTrack={(o) => nav("track", o.id)}
-          wallet={wallet} walletOn={walletOn} onWallet={walletMove} onNav={nav}
+          wallet={wallet} walletOn={walletOn} pointsOn={pointsOn} onWallet={walletMove} onNav={nav}
           onSection={(k) => { if (syncUrl) history.replaceState(null, "", routeToPath("account", k)); }}
           onSignOut={async () => { try { await fetch("/api/auth/logout", { method: "POST" }); } catch (e) {} setMe(null); onSignOut ? onSignOut() : nav("home"); }} />
       </main>

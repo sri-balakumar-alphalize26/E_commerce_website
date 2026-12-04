@@ -416,7 +416,7 @@ export default function AccountPage({
   section: initialSection = "list",
   byId, cart, setQty, addresses, onSaveAddress, addressForm, addrMe, addrPrefill, onPrefillUsed, onRemoveAddress, selectedAddress, onSelectAddress, addrBusy, addrError,
   orders = [], onBrowse, onReorder, onTrack, onSignOut,
-  wallet = 0, walletOn = true, onWallet, onNav, onSection, onAddEmail, onAddPhone,
+  wallet = 0, walletOn = true, pointsOn = true, onWallet, onNav, onSection, onAddEmail, onAddPhone,
 }) {
   const [user, setUser] = useState(initialUser);
   useEffect(() => { if (initialUser) setUser(initialUser); }, [initialUser?.name, initialUser?.email, initialUser?.emailVerified, initialUser?.needPhone, initialUser?.phone]); // eslint-disable-line
@@ -476,7 +476,7 @@ export default function AccountPage({
   else if (section === "reviews") body = <ReviewsSec orders={orders} byId={byId} onOpen={openProduct} flash={flash} />;
   else if (section === "notifications") body = <NotifsSec orders={orders} onNav={onNav} goSection={go} />;
   else if (section === "wallet") body = walletOn ? <WalletSec onNav={onNav} /> : <ListSec byId={byId} cart={cart} setQty={setQty} onBrowse={onBrowse} />;
-  else if (section === "points") body = <PointsSec onNav={onNav} />;
+  else if (section === "points") body = pointsOn ? <PointsSec onNav={onNav} /> : <ListSec byId={byId} cart={cart} setQty={setQty} onBrowse={onBrowse} />;
   else if (section === "payments") body = <PaymentsSec flash={flash} />;
   else if (section === "rewards") body = <RewardsSec onNav={onNav} flash={flash} />;
   else if (section === "refer") body = <ReferSec user={user} flash={flash} />;
@@ -493,7 +493,7 @@ export default function AccountPage({
         </div>
         <nav className="ac-nav" ref={nav} aria-label="Account">
           {ind && <span className="ac-ind" style={{ transform: `translate(${ind.x}px, ${ind.y}px)`, height: ind.h, width: ind.w }} aria-hidden="true" />}
-          {MENU.filter((m) => walletOn || m.key !== "wallet").map((m, i) => m.group ? (
+          {MENU.filter((m) => (walletOn || m.key !== "wallet") && (pointsOn || m.key !== "points")).map((m, i) => m.group ? (
             <p key={m.group} className="ac-group" style={{ "--i": i }}>{m.group}</p>
           ) : (
             <button key={m.key} data-k={m.key} className={section === m.key ? "ac-cur" : ""} aria-current={section === m.key ? "page" : undefined}
