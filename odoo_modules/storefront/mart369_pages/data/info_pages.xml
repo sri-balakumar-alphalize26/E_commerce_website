@@ -76,12 +76,12 @@
 
     <!-- ========================================================= Company -->
     <record id="page_about" model="mart369.info.page">
-        <field name="name">About 369 Mart</field>
+        <field name="name">About {shop name}</field>
         <field name="slug">about</field>
         <field name="column">company</field>
         <field name="sequence">10</field>
         <field name="summary">Computer parts and gear, in minutes or in days</field>
-        <field name="body" type="html"><p>369 Mart brings computer parts, accessories and gear to your door - Quick delivery in minutes from a store near you, and Express delivery in days from our warehouse.</p><p>Order on the website, the app or WhatsApp: one account, one set of orders, one wallet.</p></field>
+        <field name="body" type="html"><p>{shop name} brings computer parts, accessories and gear to your door - Quick delivery in minutes from a store near you, and Express delivery in days from our warehouse.</p><p>Order on the website, the app or WhatsApp: one account, one set of orders, one wallet.</p></field>
     </record>
     <record id="page_careers" model="mart369.info.page">
         <field name="name">Careers</field>
@@ -92,7 +92,7 @@
         <field name="body" type="html"><p>We're always glad to hear from people who love technology and good service - in our stores, on delivery, and behind the scenes.</p><p>Write to us through the Contact page with a few lines about yourself.</p></field>
     </record>
     <record id="page_sell" model="mart369.info.page">
-        <field name="name">Sell on 369 Mart</field>
+        <field name="name">Sell on {shop name}</field>
         <field name="slug">sell</field>
         <field name="column">company</field>
         <field name="sequence">30</field>
@@ -114,8 +114,8 @@
         <field name="slug">terms</field>
         <field name="column">policies</field>
         <field name="sequence">10</field>
-        <field name="summary">The rules for using 369 Mart</field>
-        <field name="body" type="html"><p><b>Edit this page in 369ai before going live: 369 Mart &gt; Page building &gt; Info pages.</b></p><h2>Using 369 Mart</h2><p>By using the website, the app or WhatsApp ordering, you agree to these terms. Prices, offers and stock can change; the price you see at checkout is the price you pay.</p><h2>Your account</h2><p>Keep your sign-in to yourself. You are responsible for orders placed from your account.</p><h2>Orders</h2><p>An order is accepted when we confirm it. We may cancel an order we cannot fulfil, and refund anything you paid.</p></field>
+        <field name="summary">The rules for using {shop name}</field>
+        <field name="body" type="html"><p><b>Edit this page in 369ai before going live: 369 Mart &gt; Page building &gt; Info pages.</b></p><h2>Using {shop name}</h2><p>By using the website, the app or WhatsApp ordering, you agree to these terms. Prices, offers and stock can change; the price you see at checkout is the price you pay.</p><h2>Your account</h2><p>Keep your sign-in to yourself. You are responsible for orders placed from your account.</p><h2>Orders</h2><p>An order is accepted when we confirm it. We may cancel an order we cannot fulfil, and refund anything you paid.</p></field>
     </record>
     <record id="page_privacy" model="mart369.info.page">
         <field name="name">Privacy policy</field>

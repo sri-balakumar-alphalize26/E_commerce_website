@@ -8,6 +8,8 @@ the shop serves.
 """
 
 from odoo import api, fields, models
+from markupsafe import escape
+
 from odoo.tools import html2plaintext, html_sanitize
 
 COLUMNS = [
@@ -22,6 +24,27 @@ KINDS = [
     ('contact', 'Contact details'),
     ('areas', 'Delivery areas'),
 ]
+
+
+SHOP_TOKEN = '{shop name}'
+
+
+def _shop_name(env):
+    """The shop's name from Settings (mart369.config), '369 Mart' until set."""
+    try:
+        cfg = env.get('mart369.config')
+        return ((cfg.sudo()._mart369_brand() or {}).get('name') or '369 Mart') if cfg is not None else '369 Mart'
+    except Exception:
+        return '369 Mart'
+
+
+def _fill(env, text, html=False):
+    """The starter pages say {shop name}; the shop sees its own name there.
+    Pages the shop rewrote without the token are left exactly as written."""
+    if not text or SHOP_TOKEN not in text:
+        return text
+    name = _shop_name(env)
+    return text.replace(SHOP_TOKEN, str(escape(name)) if html else name)
 
 
 def _clean(html):
@@ -71,7 +94,7 @@ class Mart369InfoPage(models.Model):
         out = []
         pages = self.sudo().search([('column', '!=', 'none')])
         for key, title in COLUMNS[:-1]:
-            links = [{'label': p.name, 'slug': p.slug} for p in pages if p.column == key]
+            links = [{'label': _fill(self.env, p.name), 'slug': p.slug} for p in pages if p.column == key]
             if links:
                 out.append({'key': key, 'title': title, 'links': links})
         return out
@@ -81,18 +104,19 @@ class Mart369InfoPage(models.Model):
         self.ensure_one()
         vals = {
             'slug': self.slug,
-            'title': self.name,
-            'summary': self.summary or '',
+            'title': _fill(self.env, self.name),
+            'summary': _fill(self.env, self.summary or ''),
             'kind': self.kind,
             'column': self.column,
-            'html': _clean(self.body),
+            'html': _fill(self.env, _clean(self.body), html=True),
             'updated': fields.Date.to_string(self.write_date.date()) if self.write_date else '',
             # The other pages of the same column, for the side list.
-            'siblings': [{'label': p.name, 'slug': p.slug} for p in self.sudo().search(
+            'siblings': [{'label': _fill(self.env, p.name), 'slug': p.slug} for p in self.sudo().search(
                 [('column', '=', self.column), ('column', '!=', 'none')])],
         }
         if self.kind == 'faqs':
-            vals['faqs'] = [{'q': f.question, 'a': _clean(f.answer)} for f in self.faq_ids]
+            vals['faqs'] = [{'q': _fill(self.env, f.question), 'a': _fill(self.env, _clean(f.answer), html=True)}
+                           for f in self.faq_ids]
         if self.kind == 'contact':
             vals['contact'] = self._mart369_contact()
         if self.kind == 'areas':

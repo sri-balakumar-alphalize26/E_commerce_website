@@ -10,8 +10,28 @@ nearest thing to an aisle.
 from odoo import models
 
 
+def _shop_name(env):
+    """The shop's name from Settings (mart369.config), '369 Mart' until set."""
+    try:
+        cfg = env.get('mart369.config')
+        return ((cfg.sudo()._mart369_brand() or {}).get('name') or '369 Mart') if cfg is not None else '369 Mart'
+    except Exception:
+        return '369 Mart'
+
+
+class AccountMove(models.Model):
+    _inherit = 'account.move'
+
+    def _mart369_shop_name(self):
+        return _shop_name(self.env)
+
+
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
+
+    def _mart369_shop_name(self):
+        """The shop's name for printed documents and their file names."""
+        return _shop_name(self.env)
 
     def _mart369_print_lines(self):
         """The lines that go in the bag: products, not notes or sections,

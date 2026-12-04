@@ -14,8 +14,9 @@
          (models/order_print.py). -->
 
     <record id="action_report_mart369_packing_slip" model="ir.actions.report">
-        <field name="name">369 Mart packing slips</field>
+        <field name="name">Packing slips</field>
         <field name="model">sale.order</field>
+        <field name="print_report_name">'%s packing slip %s' % (object._mart369_shop_name(), object.mart369_ref or object.name)</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">mart369_order.report_packing_slip</field>
         <field name="report_file">mart369_order.report_packing_slip</field>
@@ -23,8 +24,9 @@
     </record>
 
     <record id="action_report_mart369_picklist" model="ir.actions.report">
-        <field name="name">369 Mart picklist</field>
+        <field name="name">Picklist</field>
         <field name="model">sale.order</field>
+        <field name="print_report_name">'%s picklist' % object._mart369_shop_name()</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">mart369_order.report_picklist</field>
         <field name="report_file">mart369_order.report_picklist</field>

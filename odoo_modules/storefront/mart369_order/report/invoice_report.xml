@@ -16,7 +16,7 @@
          anybody does with an invoice is check it against what they were shown.
     -->
     <record id="action_report_mart369_invoice" model="ir.actions.report">
-        <field name="name">369 Mart invoice</field>
+        <field name="name">Shop invoice</field>
         <field name="model">account.move</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">mart369_order.report_invoice</field>
