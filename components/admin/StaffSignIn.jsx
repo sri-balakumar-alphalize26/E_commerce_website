@@ -15,6 +15,8 @@
    ========================================================================== */
 import "./staff-signin.css";
 import { useEffect, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
+import Logo from "@/components/Logo";
 import { PhoneInput } from "@/components/signin/SignIn";
 
 const post = async (path, body) => {
@@ -31,6 +33,7 @@ const post = async (path, body) => {
 const consoleBase = () => "/" + (window.location.pathname.split("/")[1] || "admin");
 
 export default function StaffSignIn() {
+  const { name: shopName } = useBrand();
   const [tab, setTab] = useState("mobile");
   const [countries, setCountries] = useState([]);
   const [country, setCountry] = useState("");
@@ -111,8 +114,8 @@ export default function StaffSignIn() {
 
   return (
     <div className="ss-page">
-      <aside className="ss-brand" aria-label="369 Mart staff console">
-        <span className="ss-logo"><img src="/brand/369mart-logo.png" alt="369 Mart" width="166" height="88" /></span>
+      <aside className="ss-brand" aria-label={`${shopName} staff console`}>
+        <span className="ss-logo"><Logo /></span>
         <p className="ss-eyebrow">Staff console</p>
         <h1>Run the shop from one place.</h1>
         <ul className="ss-perks">

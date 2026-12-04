@@ -17,7 +17,7 @@
     -->
     <template id="sa_brand_layout" name="369 Mart Link Page Layout">
         <t t-set="head_title" t-value="head_title or 'Order'"/>
-        <t t-set="brand_name" t-value="brand_name or (res_company and res_company.name) or '369 Mart'"/>
+        <t t-set="brand_name" t-value="brand_name or res_company.env['sa.brand'].shop_name()"/>
         <!-- res_company is always injected by QWeb; `request` is not bound in a shell -->
         <t t-set="brand_logo" t-value="res_company.env['sa.brand'].logo_url()"/>
         &lt;!DOCTYPE html&gt;

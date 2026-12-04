@@ -10,6 +10,7 @@
    and carry a banner saying so, until Phase B wires each one.
    ========================================================================== */
 import { useEffect, useMemo, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { useResource } from "@/lib/useFetch";
 import { api } from "@/lib/api";
 import Logo from "@/components/Logo";
@@ -381,6 +382,7 @@ function SampleBanner({ label }) {
 
 /* ================================== shell =============================== */
 export default function AdminApp({ section: initial = "dashboard", onSection, onExit }) {
+  const { name: shopName } = useBrand();
   const [section, setSection] = useState(SECTIONS.some((s) => s.key === initial) ? initial : "dashboard");
   const [openId, setOpenId] = useState(null);
   /* What the topbar handed to Orders to search for. Orders owns its own box;
@@ -518,8 +520,8 @@ export default function AdminApp({ section: initial = "dashboard", onSection, on
     <div className={"ad-app" + (collapsed ? " ad-collapsed" : "") + (mobileNav ? " ad-nav-open" : "")}>
       <aside className="ad-side">
         <div className="ad-brand">
-          <span className="ad-logo brand-chip"><Logo /></span>
-          <span className="ad-brand-txt"><b>369 Mart</b><small>Admin console</small></span>
+          <span className="ad-logo brand-chip"><Logo onDark /></span>
+          <span className="ad-brand-txt"><b>{shopName}</b><small>Admin console</small></span>
           <button className="ad-collapse" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? "Expand menu" : "Collapse menu"}><Icon n={collapsed ? "right" : "left"} size={16} /></button>
         </div>
         <nav className="ad-nav" aria-label="Sections">

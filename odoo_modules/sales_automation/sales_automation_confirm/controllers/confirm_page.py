@@ -220,7 +220,7 @@ _PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
  .ov .x{position:fixed;top:12px;right:14px;width:40px;height:40px;border-radius:50%%;background:rgba(255,255,255,.16);color:#fff;font-size:20px;line-height:40px;text-align:center;cursor:pointer;z-index:10}
  .ov .tip{position:fixed;left:0;right:0;bottom:16px;text-align:center;color:#c9d6df;font-size:13px;pointer-events:none}
 </style></head><body class="%(body_class)s">
-<header class="brand"><img src="%(logo)s" alt=""><span class="badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Secure</span></header>
+<header class="brand"><img src="%(logo)s" alt="%(shop)s"><span class="badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Secure</span></header>
 %(ask)s<main class="wrap">%(body)s</main>
 <div class="ov" id="ov" onclick="closeOv()"><span class="x" role="button" aria-label="Close">&#10005;</span><div class="in"><img id="ovimg" alt="" onclick="event.stopPropagation();this.classList.toggle('z')"></div><div class="tip">Tap the picture to zoom in, then move around</div></div>
 <script>
@@ -262,6 +262,7 @@ def _page(title, body, status=200, ask='', body_class=''):
     logo = request.env['sa.brand'].logo_url()
     body += _public_address() if status == 200 else ''
     return request.make_response(_PAGE % {'title': title, 'body': body, 'logo': html.escape(logo),
+                                          'shop': html.escape(request.env['sa.brand'].shop_name(), quote=True),
                                           'ask': ask, 'body_class': body_class,
                                           'image_host': (request.env['sa.picture'].preconnect_html()
                                                          if 'sa.picture' in request.env else '')}, status=status,

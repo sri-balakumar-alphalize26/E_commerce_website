@@ -8,9 +8,9 @@
    the page still opens, with the site's own title. */
 import { headers } from "next/headers";
 import { odooFetch } from "@/lib/odoo";
+import { getBrand } from "@/lib/brand";
 import ProductRoute from "./ProductRoute";
 
-const SITE = "369 Mart";
 
 function feedPath(id) {
   const raw = String(id || "");
@@ -30,7 +30,8 @@ export async function generateMetadata({ params }) {
   const host = h.get("x-forwarded-host") || h.get("host");
   const proto = h.get("x-forwarded-proto") || (host && host.startsWith("localhost") ? "http" : "https");
   const base = host ? new URL(`${proto}://${host}`) : undefined;
-  const fallback = { metadataBase: base, title: SITE };
+  const SITE = (await getBrand()).name;
+  const fallback = { metadataBase: base, title: { absolute: SITE } };
 
   const path = feedPath(decodeURIComponent(id));
   if (!path) return fallback;
@@ -49,7 +50,7 @@ export async function generateMetadata({ params }) {
   const url = `/product/${encodeURIComponent(decodeURIComponent(id))}`;
   return {
     metadataBase: base,
-    title,
+    title: { absolute: title },
     description,
     alternates: { canonical: url },
     openGraph: {

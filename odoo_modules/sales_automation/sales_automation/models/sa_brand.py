@@ -32,3 +32,19 @@ class SaBrand(models.AbstractModel):
                 return url
         return (self.env['ir.config_parameter'].sudo().get_param('sa.brand_logo_url', '')
                 or fallback)
+
+    @api.model
+    def shop_name(self):
+        """The name next to the logo: the shop name set on the storefront
+        (mart369.config.shop_name), else the company's, else '369 Mart'."""
+        config = self.env.get('mart369.config')
+        if config is not None:
+            try:
+                name = (config.sudo()._mart369_brand() or {}).get('name')
+            except Exception:  # noqa: BLE001 - their change must never break a page
+                name = ''
+            if name:
+                return name
+        name = (self.env.company.name or '').strip()
+        return name if name and 'odoo' not in name.lower() else '369 Mart'
+

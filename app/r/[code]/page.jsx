@@ -11,6 +11,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { useParams, useRouter } from "next/navigation";
 import { rememberReferral } from "@/lib/referral";
 
@@ -23,6 +24,7 @@ const cleanCode = (raw) => {
 };
 
 export default function ReferralLanding() {
+  const { name: shopName } = useBrand();
   const { code } = useParams();
   const router = useRouter();
   const good = cleanCode(code);
@@ -45,7 +47,7 @@ export default function ReferralLanding() {
       <main className="hm-page" style={{ padding: "48px 20px", textAlign: "center" }}>
         <p style={{ fontWeight: 700 }}>This invite link doesn&apos;t look right.</p>
         <p>Ask your friend to send it again, or start shopping now.</p>
-        <p><a href="/" style={link}>Go to 369 Mart</a></p>
+        <p><a href="/" style={link}>Go to {shopName}</a></p>
       </main>
     );
   }

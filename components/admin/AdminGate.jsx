@@ -16,6 +16,7 @@
    - staff               -> the console, told who is signed in (useAdminMe)
    ========================================================================== */
 import { createContext, useContext, useEffect, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { usePathname } from "next/navigation";
 import { consolePath } from "@/lib/consolePath";
 
@@ -32,6 +33,7 @@ export async function signOut() {
 }
 
 export default function AdminGate({ children }) {
+  const { name: shopName } = useBrand();
   const path = usePathname();
   /* "<console>/login" - /admin/login, or the secret address + /login. */
   const open = /^\/[^/]+\/login\/?$/.test(path || "");
@@ -77,7 +79,7 @@ export default function AdminGate({ children }) {
     <div className="ad-gate">
       {state.phase === "customer" ? (
         <div className="ad-gate-card">
-          <b>This area is for 369 Mart staff</b>
+          <b>This area is for {shopName} staff</b>
           <p>
             {state.me.name}{state.me.email ? ` (${state.me.email})` : ""} is not a staff account any more.
             Sign in with a staff account to open the console.

@@ -1,6 +1,6 @@
 {
     'name': '369 Mart',
-    'version': '19.0.2.0.11',
+    'version': '19.0.2.0.13',
     'category': 'Website',
     'summary': 'The foundation every 369 Mart module is built on.',
     'description': """
@@ -61,6 +61,8 @@ you want from the Apps list.
             'mart369/static/src/ui/pick.xml',
             # Numbers only in every number box on a 369 Mart screen.
             'mart369/static/src/ui/number_guard.js',
+            'mart369/static/src/ui/leave_guard.js',
+            'mart369/static/src/ui/leave_guard.xml',
             'mart369/static/src/ui/switch.js',
             'mart369/static/src/ui/switch.xml',
             'mart369/static/src/ui/search.js',

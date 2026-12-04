@@ -21,10 +21,19 @@ img { max-width: 100%; }
 
 .lg-hdr { background: #fff; border-bottom: 1px solid #e7ecf0; padding: 14px 20px; }
 /* The logo picture (components/Logo.jsx): each place sets its height. */
-.brand-logo { display: block; width: auto; max-width: none; mix-blend-mode: multiply; border: 0; border-radius: 0; box-shadow: none; background: none; }
+/* Any uploaded logo - wide, tall or square - fits its place: each place sets
+   a height and a max-width; object-fit keeps the shape, never stretched. */
+.brand-logo { display: block; width: auto; max-width: none; object-fit: contain; object-position: left center; mix-blend-mode: multiply; border: 0; border-radius: 0; box-shadow: none; background: none; }
+/* On a dark or coloured ground (sign-in panel, footer, admin side bar): real
+   colours, never blended, with a thin white outline that follows the shape -
+   made for whatever logo is uploaded (its haze-free dark copy). */
+.brand-logo.brand-logo-dark { mix-blend-mode: normal; filter: drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.2)); }
 /* The logo picture carries its own white ground: multiply lets the page colour show through, so it never sits in a white box. */
 /* On a dark background the logo sits on white - its "MART" is navy. */
-.brand-chip { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 12px; background: #fff; }
+/* The logo on a dark or coloured ground (footer, admin side bar): its real
+   colours with a thin white outline that follows its shape, no white box. */
+.brand-chip { display: inline-flex; align-items: center; padding: 0; border-radius: 0; background: none; }
+.brand-chip .brand-logo { mix-blend-mode: normal; }
 .lg-logo { display: inline-flex; text-decoration: none; }
-.lg-logo .brand-logo { height: 46px; }
+.lg-logo .brand-logo { height: 46px; max-width: 180px; }
 .lg-again { max-width: 480px; margin: 20px auto 0; padding: 10px 14px; border-radius: 12px; background: #fff1de; color: #8a4b05; font-size: 14px; font-weight: 600; text-align: center; }

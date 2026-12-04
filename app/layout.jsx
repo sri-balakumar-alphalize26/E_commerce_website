@@ -1,10 +1,24 @@
 import "./globals.css";
 /* Inter is self-hosted from app/fonts (latin + latin-ext so ₹ renders) — no build-time font download. */
 
-export const metadata = {
-  title: "369 Mart",
-  description: "Computer parts and gear. In minutes, or in days.",
-};
+import { getBrand } from "@/lib/brand";
+import { BrandProvider } from "@/lib/brandClient";
+import { withVersion } from "@/lib/brandData.mjs";
+
+/* The shop's name (Odoo: /369mart/brand) heads every tab; a page that sets its
+   own title gets " · <name>" after it. The tab icon is the uploaded logo
+   (/369mart/icon), the site's own icon behind it and favicon.ico last. */
+export async function generateMetadata() {
+  const brand = await getBrand();
+  return {
+    title: { default: brand.name, template: `%s · ${brand.name}` },
+    description: "Computer parts and gear. In minutes, or in days.",
+    icons: {
+      icon: [{ url: withVersion("/369mart/icon", brand.version) }, { url: "/favicon.ico", sizes: "any" }],
+      shortcut: "/favicon.ico",
+    },
+  };
+}
 
 export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ffffff" };
 
@@ -20,7 +34,8 @@ function imageHost() {
   }
 }
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const brand = await getBrand();
   const host = imageHost();
   return (
     <html lang="en">
@@ -30,7 +45,7 @@ export default function RootLayout({ children }) {
           <link rel="dns-prefetch" href={host} />
         </head>
       ) : null}
-      <body>{children}</body>
+      <body><BrandProvider brand={brand}>{children}</BrandProvider></body>
     </html>
   );
 }
