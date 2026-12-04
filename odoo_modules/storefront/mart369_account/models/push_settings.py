@@ -10,7 +10,7 @@
 
 from odoo import api, fields, models
 
-from .push import PUSH_NOTES
+from .push import PUSH_NOTES, shop_name
 
 STEPS = ('placed', 'packed', 'shipped', 'out', 'delivered', 'cancelled')
 
@@ -134,7 +134,8 @@ class Mart369PushSteps(models.AbstractModel):
         if message and own.strip():
             try:
                 message['body'] = (own % {'ref': order.mart369_ref or '',
-                                          'eta': order.mart369_eta or ''}).strip()
+                                          'eta': order.mart369_eta or '',
+                                          'shop': shop_name(self.env)}).strip()
             except (KeyError, TypeError, ValueError):
                 # Words with a stray % are sent as they were typed.
                 message['body'] = own.strip()

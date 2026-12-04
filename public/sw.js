@@ -23,7 +23,8 @@ self.addEventListener("push", (event) => {
     const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     tabs.forEach((tab) => tab.postMessage({ type: "369mart:push", note }));
     if (tabs.some((tab) => tab.visibilityState === "visible" && tab.focused)) return;
-    await self.registration.showNotification(note.title || "369 Mart", {
+    await self.registration.showNotification(/* The shop's name travels in the push itself (no fetch here). */
+      note.title || note.shopName || note.shop || "369 Mart", {
       body: note.body || "",
       icon: "/brand/369mart-icon.png",
       tag: note.id || undefined,

@@ -18,6 +18,8 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 
+from .push import shop_name
+
 TYPE_CHOICES = [
     ('offer', 'Offer'),
     ('order', 'Order'),
@@ -131,7 +133,8 @@ class Mart369Notifications(models.AbstractModel):
                 'type': 'order',
                 'title': title,
                 'text': template % {'ref': order.mart369_ref or '',
-                                    'eta': order.mart369_eta or ''},
+                                    'eta': order.mart369_eta or '',
+                                    'shop': shop_name(self.env)},
                 'at': int(when.timestamp() * 1000) if when else None,
                 'go': go,
             })

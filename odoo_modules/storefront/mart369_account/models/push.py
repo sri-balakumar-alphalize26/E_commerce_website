@@ -54,6 +54,15 @@ PUSH_NOTES = {
 FEED_SUFFIX = {'packed': 'placed'}
 
 TIMEOUT = 10
+
+
+def shop_name(env):
+    """The shop's name from Settings (mart369.config), '369 Mart' until set."""
+    try:
+        cfg = env.get('mart369.config')
+        return ((cfg.sudo()._mart369_brand() or {}).get('name') or '369 Mart') if cfg is not None else '369 Mart'
+    except Exception:
+        return '369 Mart'
 GONE = (404, 410)
 
 
@@ -214,7 +223,8 @@ class Mart369Push(models.AbstractModel):
         return {
             'id': 'n-%s-%s' % (ref, FEED_SUFFIX.get(state, state)),
             'title': title,
-            'body': (template % {'ref': ref, 'eta': order.mart369_eta or ''}).strip(),
+            'body': (template % {'ref': ref, 'eta': order.mart369_eta or '',
+                                 'shop': shop_name(self.env)}).strip(),
             'url': '/track/%s' % ref,
         }
 
