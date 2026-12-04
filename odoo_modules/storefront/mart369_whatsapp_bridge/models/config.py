@@ -33,7 +33,7 @@ class Mart369Config(models.Model):
     mart369_wa_card = fields.Boolean(
         string='Dress up the messages', default=True,
         help='Each order update gets a bold headline with an emoji, the step '
-             'line and the total, around the shop's words. Plain text, no '
+             'line and the total, around the shop’s words. Plain text, no '
              'pictures. Off: the words only, as before.')
 
     mart369_wa_on_placed = fields.Boolean(string='Tell: placed', default=True)
