@@ -284,3 +284,7 @@
 .ct-codebox-msg.ct-ok { color: #157a3f; }
 .ct-codebox-msg.ct-bad { color: #c0392b; }
 .ct-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* One "Proceed to payment" button across the card (4 Dec 2026). */
+.ct-pay .ct-proceed { grid-column: 1 / -1; }
+.ct-mobile-pay .ct-proceed { flex: 1; }

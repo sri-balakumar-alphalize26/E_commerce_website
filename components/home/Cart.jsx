@@ -437,11 +437,10 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
 
           <div className="ct-card ct-pay">
             <div className="ct-topay"><small>To pay</small>{priced ? <Amount value={total} /> : <span className="ct-amt ct-amt-wait">…</span>}</div>
-            <button className="ct-cod" disabled={blocked || !priced || !!paying} onClick={() => pay("cod")}>
-              {paying === "cod" ? <span className="ct-spin" /> : <><b>Pay cash</b><small>on delivery</small></>}
-            </button>
-            <button className="ct-primary" disabled={blocked || !priced || !!paying} onClick={() => pay("online")}>
-              {paying === "online" ? <span className="ct-spin" /> : "Pay online"}
+            {/* One button (4 Dec 2026): cash or online is picked on the
+                payment step, where every way to pay is listed. */}
+            <button className="ct-primary ct-proceed" disabled={blocked || !priced || !!paying} onClick={() => pay("online")}>
+              {paying ? <span className="ct-spin" /> : "Proceed to payment"}
             </button>
             {blocked && rules?.[fg] && <p className="ct-blocked">Add {money(rules[fg].minOrder - sub[fg])} more to your {one ? "order" : "Quick items"} to continue</p>}
           </div>
@@ -477,10 +476,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
       <div className="ct-mobile-pay">
         {blocked && rules?.[fg] && <p className="ct-blocked ct-mobile-why">Add {money(rules[fg].minOrder - sub[fg])} more to your {one ? "order" : "Quick items"} to continue</p>}
         <div className="ct-topay"><small>To pay</small>{priced ? <Amount value={total} /> : <span className="ct-amt ct-amt-wait">…</span>}</div>
-        <button className="ct-cod" disabled={blocked || !priced || !!paying} onClick={() => pay("cod")}>
-          {paying === "cod" ? <span className="ct-spin" /> : <><b>Pay cash</b><small>on delivery</small></>}
-        </button>
-        <button className="ct-primary" disabled={blocked || !priced || !!paying} onClick={() => pay("online")}>{paying === "online" ? <span className="ct-spin" /> : "Pay online"}</button>
+        <button className="ct-primary ct-proceed" disabled={blocked || !priced || !!paying} onClick={() => pay("online")}>{paying ? <span className="ct-spin" /> : "Proceed to payment"}</button>
       </div>
 
       <CouponSheet open={couponOpen} onClose={() => setCouponOpen(false)} coupons={coupons} offers={bill.coupons} applied={couponValid ? coupon : null} onApply={applyCoupon} />

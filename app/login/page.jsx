@@ -43,7 +43,10 @@ export default function LoginRoute() {
     /* Only a path on this site. "//evil.com" also starts with "/", and a
        browser reads it as another host - as it does "/\evil.com". */
     const safe = next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\");
-    router.push(safe ? next : "/");
+    /* After signing in: always the home page (4 Dec 2026), except a basket
+       on its way to paying, which goes back to the checkout or cart. */
+    const keep = safe && /^\/(checkout|cart)(\/|\?|$)/.test(next);
+    router.push(keep ? next : "/");
   };
   return (
     <SignInPage

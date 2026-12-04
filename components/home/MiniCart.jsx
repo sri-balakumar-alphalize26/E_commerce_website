@@ -211,7 +211,7 @@ export default function MiniCart({ lines, count, total, freeAt = 499, setQty, on
             <div className="mc-actions">
               <button className="mc-view" onClick={() => close(onViewCart)}>View cart</button>
               <button className="mc-checkout" onClick={() => close(onCheckout)}>
-                <span>Proceed to checkout</span><span className="mc-checkout-amt"><Amount value={total} /><Icon n="right" size={15} /></span>
+                <span>Proceed to checkout</span><Icon n="right" size={15} />
               </button>
             </div>
           </section>

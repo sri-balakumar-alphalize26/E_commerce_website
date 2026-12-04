@@ -496,7 +496,10 @@ export default function Home({
       needPhone: !!d.needPhone && !d.staff, emailVerified: !!d.emailVerified });
   }).catch(() => {}), []);
   useEffect(() => {
-    const out = () => { setMe(null); setSignedOut("expired"); };
+    /* Some request said "not signed in": ask the sign-in check what that
+       means - a guest who never signed in is not "signed out", and a
+       sign-in that still works keeps the page as it is. */
+    const out = () => { loadMe(); };
     window.addEventListener("369mart:signedout", out);
     loadMe();
     return () => window.removeEventListener("369mart:signedout", out);
