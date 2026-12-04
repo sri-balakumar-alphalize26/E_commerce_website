@@ -21,3 +21,4 @@ from . import order_customer
 from . import payment_journal
 from . import order_accounting
 from . import wallet_books
+from . import return_rules

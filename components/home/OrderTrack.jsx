@@ -328,7 +328,8 @@ function ReturnSheet({ o, byId, onClose, onSubmit }) {
   const [step, setStep] = useState(0);
   const [pick, setPick] = useState({});
   const [reason, setReason] = useState("");
-  const [mode, setMode] = useState("refund");
+  /* The shop's choices (return_rules.py): money back and/or same item again. */
+  const [mode, setMode] = useState(o.returnPolicy && !o.returnPolicy.refund ? "replace" : "refund");
   const [slot, setSlot] = useState("today");
   const chosen = Object.entries(pick).filter(([, q]) => q > 0);
   /* A return is settled against the order total, not line by line - that is
@@ -373,7 +374,7 @@ function ReturnSheet({ o, byId, onClose, onSubmit }) {
         )}
         {step === 1 && (
           <div className="ot-radios">
-            {RETURN_REASONS.map((r, i) => (
+            {(o.returnPolicy?.reasons?.length ? o.returnPolicy.reasons : RETURN_REASONS).map((r, i) => (
               <label key={r} className={"ot-radio" + (reason === r ? " ot-on" : "")} style={{ "--i": i }}>
                 <input type="radio" name="rr" checked={reason === r} onChange={() => setReason(r)} /><span className="ot-dot"><i /></span>{r}
               </label>
@@ -383,8 +384,8 @@ function ReturnSheet({ o, byId, onClose, onSubmit }) {
         {step === 2 && (
           <>
             <div className="ot-choice">
-              <button className={mode === "refund" ? "ot-on" : ""} onClick={() => setMode("refund")}><Icon n="wallet" size={20} /><b>Refund {m(amount)}</b><small>To {o.refundsTo === "wallet" ? "369 Wallet" : o.pay || "original payment"}</small></button>
-              <button className={mode === "replace" ? "ot-on" : ""} onClick={() => setMode("replace")}><Icon n="reorder" size={20} /><b>Replace items</b><small>Same items, delivered with pickup</small></button>
+              {o.returnPolicy?.refund !== false && <button className={mode === "refund" ? "ot-on" : ""} onClick={() => setMode("refund")}><Icon n="wallet" size={20} /><b>Refund {m(amount)}</b><small>To {o.refundsTo === "wallet" ? "369 Wallet" : o.pay || "original payment"}</small></button>}
+              {o.returnPolicy?.replace !== false && <button className={mode === "replace" ? "ot-on" : ""} onClick={() => setMode("replace")}><Icon n="reorder" size={20} /><b>Replace items</b><small>Same items, delivered with pickup</small></button>}
             </div>
             <span className="ot-sub">Pickup slot</span>
             <div className="ot-chips ot-slots">
@@ -599,7 +600,15 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
         <aside className="ot-side">
           <section className="ot-card ot-actions">
             {cancellable(o, s) && <button className="ot-act ot-act-red" onClick={() => setSheet("cancel")}><Icon n="x" size={17} />Cancel order<small>Before it's packed</small></button>}
-            {returnable(o, s) && <button className="ot-act" onClick={() => setSheet("return")}><Icon n="reorder" size={17} />Return or replace<small>Within 7 days</small></button>}
+            {returnable(o, s) && <button className="ot-act" onClick={() => setSheet("return")}><Icon n="reorder" size={17} />{o.returnPolicy && !o.returnPolicy.replace ? "Return" : o.returnPolicy && !o.returnPolicy.refund ? "Replace" : "Return or replace"}<small>{o.returnPolicy?.left ? `${o.returnPolicy.left} day${o.returnPolicy.left === 1 ? "" : "s"} left` : "Within 7 days"}</small></button>}
+            {/* Warranty (shop switch on): the brand's number, or a chat with the shop. */}
+            {s.key === "delivered" && o.warranty?.on && o.warranty.claim && (o.warranty.lines || []).length > 0 && (
+              <button className="ot-act" onClick={() => {
+                const w = o.warranty.lines[0];
+                if (w.by === "brand" && w.phone) window.location.href = "tel:" + w.phone.replace(/[^\d+]/g, "");
+                else openChat(`Warranty claim for order #${o.id}`);
+              }}><Icon n="check" size={17} />Claim warranty<small>{o.warranty.lines[0].by === "brand" && o.warranty.lines[0].phone ? `Brand: ${o.warranty.lines[0].phone}` : "Chat with us"}</small></button>
+            )}
             {s.key === "delivered" && !o.rating && <button className="ot-act" onClick={() => rateRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}><Icon n="star" size={17} />Rate order<small>Takes 10 seconds</small></button>}
             {o.bill && <button className="ot-act" onClick={onReceipt}><Icon n="printer" size={17} />View receipt<small>Print or download</small></button>}
             <button className="ot-act" onClick={() => openChat(`Help with order #${o.id}`)}><Icon n="chat" size={17} />Need help?<small>Chat with us</small></button>
@@ -624,6 +633,10 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
                 </li>
               ))}
             </ul>
+            {/* Warranty per item (shop switch on, return_rules.py). */}
+            {o.warranty?.on && (o.warranty.lines || []).map((w, i) => (
+              <p key={"w" + i} className="ot-points"><Icon n="check" size={15} />{w.name}: {w.text}{w.until ? ` · until ${new Date(w.until).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}` : ""}</p>
+            ))}
             <dl className="ot-bill">
               <div><dt>Items</dt><dd>{m(o.bill?.items ?? itemsTotal)}</dd></div>
               {o.bill?.mrp > o.bill?.items && <div className="ot-green"><dt>You saved</dt><dd>−{m(o.bill.mrp - o.bill.items + (o.bill.couponOff || 0))}</dd></div>}

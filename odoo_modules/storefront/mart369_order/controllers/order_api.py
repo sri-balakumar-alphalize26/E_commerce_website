@@ -205,12 +205,25 @@ class Mart369OrderApi(http.Controller):
             return self._fail(
                 'You can ask for a return once the order has been delivered.',
                 status=409)
+        # The shop's return rules (return_rules.py, 4 Dec 2026).
+        policy = order.sudo()._mart369_return_policy()
+        if not policy.get('can'):
+            why = {
+                '': 'Returns are not available.',
+                'not_returnable': 'The items in this order cannot be returned.',
+                'too_late': 'The time to return this order has passed.',
+                'already': 'A return was already asked for on this order.',
+            }.get(policy.get('why') or '', 'Returns are not available.')
+            return self._fail(why, status=409)
 
         body = self._body()
         reason = (body.get('reason') or '').strip()
         if not reason:
             return self._fail('Tell us what went wrong.', 'reason')
-        kind = body.get('kind') if body.get('kind') in ('refund', 'replace') else 'refund'
+        kinds = [k for k in ('refund', 'replace') if policy.get(k)]
+        kind = body.get('kind') if body.get('kind') in kinds else kinds[0]
+        if policy.get('photo') and not (body.get('photos') or []):
+            return self._fail('Add a photo of the item.', 'photos')
 
         try:
             photos = self._attachments(order, body.get('photos') or [])

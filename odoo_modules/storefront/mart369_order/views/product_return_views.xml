@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Per product: keep the shop's return / warranty rule, or its own (4 Dec 2026). -->
+    <record id="view_product_template_form_mart369_returns" model="ir.ui.view">
+        <field name="name">product.template.form.mart369.returns</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Returns &amp; warranty" name="mart369_returns">
+                    <group>
+                        <group string="Returns">
+                            <field name="mart369_return_rule" widget="radio"/>
+                            <field name="mart369_return_days" string="How many days"
+                                   invisible="mart369_return_rule != 'days'"/>
+                        </group>
+                        <group string="Warranty">
+                            <field name="mart369_warranty_rule" widget="radio"/>
+                            <field name="mart369_warranty_months" string="How many months"
+                                   invisible="mart369_warranty_rule != 'own'"/>
+                            <field name="mart369_warranty_by" widget="radio"
+                                   invisible="mart369_warranty_rule != 'own'"/>
+                        </group>
+                    </group>
+                    <p class="text-muted">The shop's rules are set in 369 Mart › Page building › Help, Rules &amp; About us. Nothing shows to customers while Returns or Warranty is switched off there.</p>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

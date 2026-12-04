@@ -84,9 +84,14 @@ export const riderFirst = (name) => (name ? name.split(" ")[0] : "your rider");
    about what to offer rather than what to allow - the route refuses anything
    it should not accept. */
 export const cancellable = (o, s) => (o.canCancel ?? (s.key === "placed")) && o.status !== "cancelled";
-export const returnable = (o, s, now = Date.now()) =>
-  s.key === "delivered" && !(o.returns || []).length &&
-  (!s.times[3] || now - s.times[3] < RETURN_DAYS * 864e5);
+/* The shop's return rules (Odoo return_rules.py, 4 Dec 2026): it says
+   whether this order can be returned now. Older answers without it keep the
+   old 7-day rule. */
+export const returnable = (o, s, now = Date.now()) => {
+  if (o.returnPolicy) return !!o.returnPolicy.can;
+  return s.key === "delivered" && !(o.returns || []).length &&
+    (!s.times[3] || now - s.times[3] < RETURN_DAYS * 864e5);
+};
 
 /* "Today, 4:05 pm". The order carries the shop's own rendering of this too,
    but in the shop's timezone - printed beside a stamp the browser formats,

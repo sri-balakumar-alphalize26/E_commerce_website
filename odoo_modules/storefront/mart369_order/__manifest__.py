@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Orders',
-    'version': '19.0.1.6.4',
+    'version': '19.0.1.6.6',
     'category': 'Website',
     'summary': 'Real orders behind the app - placed, packed, delivered, returned.',
     'description': """
@@ -50,6 +50,7 @@ not try to do.
         'account',
     ],
     'data': [
+        'views/product_return_views.xml',
         'security/ir.model.access.csv',
         'data/order_data.xml',
         # Cash on delivery and 369 Wallet journals, per company.
