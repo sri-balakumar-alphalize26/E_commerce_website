@@ -25,6 +25,8 @@ import re
 
 from odoo import _, api, fields, models
 
+from odoo.addons.mart369_support.models.whatsapp import shop_name
+
 from odoo.addons.whatsapp_gateway.models.whatsapp_session import WhatsAppQueued
 
 _logger = logging.getLogger(__name__)
@@ -53,9 +55,9 @@ class ResPartner(models.Model):
         session = self.env['mart369.whatsapp']._mart369_session()
         if not session:
             return 'none'
-        body = _("Your 369 Mart code is *%(code)s*\n\n"
+        body = _("Your %(shop)s code is *%(code)s*\n\n"
                  "It expires in 10 minutes. Don't share it with anyone - "
-                 "369 Mart will never ask you for it.", code=code)
+                 "%(shop)s will never ask you for it.", code=code, shop=shop_name(self.env))
         try:
             sent = session.send_message(_digits(phone), body)
         except WhatsAppQueued:

@@ -27,7 +27,7 @@ import logging
 
 from odoo import api, models
 
-from odoo.addons.mart369_support.models.whatsapp import MESSAGES, LINK_PARAM, DEFAULT_LINK
+from odoo.addons.mart369_support.models.whatsapp import MESSAGES, LINK_PARAM, DEFAULT_LINK, shop_name
 from odoo.addons.whatsapp_gateway.models.whatsapp_session import WhatsAppQueued
 
 _logger = logging.getLogger(__name__)
@@ -99,6 +99,7 @@ class Mart369Whatsapp(models.AbstractModel):
                 'eta': order.mart369_eta or '',
                 'link': link % (order.mart369_ref or '') if '%s' in link else link,
                 'items': order._mart369_items_line(),
+                'shop': shop_name(self.env),
             }
             body = body.replace(' ()', '')   # no items: no empty brackets
         except (KeyError, TypeError, ValueError):
@@ -110,39 +111,72 @@ class Mart369Whatsapp(models.AbstractModel):
         return sent
 
     # The look of an order update (4 Dec 2026): WhatsApp's own text styling -
-    # *bold* and emoji - around the shop's words. Plain text, no pictures or
-    # templates: a normal number sending normal messages.
+    # *bold*, _italic_ and emoji - in short blocks, plain text only (a normal
+    # number sending normal messages). The track link goes last, so the
+    # preview card WhatsApp draws for it sits with the message.
     ICONS = {'placed': '🛍️', 'packed': '📦', 'shipped': '🚚',
-             'out': '🛵', 'delivered': '🏠', 'cancelled': '❌'}
-    HEADS = {'placed': 'Order #%s is confirmed', 'packed': 'Order #%s is packed',
-             'shipped': 'Order #%s has left the store', 'out': 'Order #%s is on the way',
-             'delivered': 'Order #%s was delivered', 'cancelled': 'Order #%s is cancelled'}
+             'out': '🛵', 'delivered': '🎉', 'cancelled': '❌'}
+    HEADS = {'placed': 'Order confirmed', 'packed': 'Order packed',
+             'shipped': 'On its way to your area', 'out': 'Out for delivery',
+             'delivered': 'Delivered', 'cancelled': 'Order cancelled'}
+    LINES = {'placed': "Thanks for your order! The store is getting it ready.",
+             'packed': "Your order is packed and waiting for a rider.",
+             'shipped': "Your order has left the store.",
+             'out': "Your rider is on the way. Keep your delivery code ready.",
+             'delivered': "Enjoy your order! Thank you for shopping with 369 Mart.",
+             'cancelled': "Your order was cancelled. If you paid, the money is on its way back."}
     DONE = {'placed': 1, 'packed': 2, 'shipped': 3, 'out': 3, 'delivered': 4}
+    SHOWN_ITEMS = 5
 
     @api.model
     def _mart369_styled(self, order, state, body):
-        """The shop's words with a bold headline, the step line and the
-        total - or the words alone when "Dress up the messages" is off."""
+        """The update laid out in short blocks - or the shop's words alone
+        when "Dress up the messages" is off. Words the shop wrote itself on
+        Settings > WhatsApp are kept, under the headline; the standard words
+        are replaced by the blocks (they only repeated the same facts)."""
         config = self.env['mart369.config'].sudo()._get()
         if not state or state not in self.HEADS or not config.mart369_wa_card:
             return body
         ref = order.mart369_ref or ''
-        out = ['*%s %s*' % (self.ICONS[state], self.HEADS[state] % ref)]
+        custom = (config._mart369_wa_text(state) or '').strip()
+        own_words = custom and custom != (MESSAGES.get(state) or '').strip()
+
+        out = ['%s *%s*' % (self.ICONS[state], self.HEADS[state]),
+               '_Order #%s_' % ref, '']
+        out.append(body.strip() if own_words else self.LINES[state])
+
         done = self.DONE.get(state)
         if done:
             names = ('Placed', 'Packed', 'On the way', 'Delivered')
-            out.append(' ─ '.join(
-                ('✅ ' if i < done else '⚪ ') + n for i, n in enumerate(names)))
-        out += ['', body.strip()]
+            out += ['', '  ›  '.join(
+                ('✅ *%s*' % n) if i < done else ('▫️ %s' % n) for i, n in enumerate(names))]
+
         lines = order.order_line.filtered(
             lambda l: not l.display_type and not getattr(l, 'is_delivery', False)
             and l.price_total >= 0 and l.product_uom_qty > 0)
+        if lines:
+            out += ['', '🛒 *Your items*']
+            for line in lines[:self.SHOWN_ITEMS]:
+                name = line.product_id.with_context(display_default_code=False).display_name or line.name or ''
+                out.append('• %s × %s' % ('%g' % line.product_uom_qty, name))
+            if len(lines) > self.SHOWN_ITEMS:
+                out.append('• _and %s more_' % (len(lines) - self.SHOWN_ITEMS))
         currency = order.currency_id
         total = '%s %s' % (currency.name, '{:,.{p}f}'.format(
             order.amount_total, p=currency.decimal_places))
-        out += ['', '🧾 %s item%s · *%s*' % (
-            len(lines), '' if len(lines) == 1 else 's', total)]
-        return '\n'.join(out)
+        out += ['', '💰 Total: *%s*' % total]
+        eta = (order.mart369_eta or '').strip()
+        if eta and state not in ('delivered', 'cancelled'):
+            out.append('🕒 %s' % eta)
+
+        if state not in ('delivered', 'cancelled'):
+            link = (self.env['ir.config_parameter'].sudo().get_param(LINK_PARAM)
+                    or DEFAULT_LINK)
+            link = link % ref if '%s' in link else link
+            out += ['', '📍 *Track your order*', link]
+        else:
+            out += ['', '💚 _369 Mart_']
+        return chr(10).join(out)
 
     def _mart369_send(self, order, body, state=None):
         """Through the session, and queued counts as sent."""
@@ -179,7 +213,7 @@ class Mart369Whatsapp(models.AbstractModel):
         try:
             session.send_odoo_report(
                 number, 'mart369_order.action_report_mart369_invoice',
-                invoice, caption=self.env._('Your 369 Mart invoice'))
+                invoice, caption=self.env._('Your %(shop)s invoice', shop=shop_name(self.env)))
             return True
         except WhatsAppQueued:
             return True

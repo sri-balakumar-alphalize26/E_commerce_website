@@ -91,7 +91,9 @@ class ResPartner(models.Model):
         try:
             # The shop's e-mail look (green, big code), shared with the order e-mails.
             from odoo.addons.mart369_email_notify.models.mail_layout import code_mail
-            body = code_mail(code, shop)
+            logo = (self.env['mart369.mail'].sudo()._mart369_mail_logo_url()
+                    if 'mart369.mail' in self.env else '')
+            body = code_mail(code, shop, logo)
         except ImportError:
             body = ("<p><b style=\"font-size:24px;letter-spacing:4px\">%s</b></p>"
                     "<p>is your %s verification code. Valid for 10 minutes.</p>"

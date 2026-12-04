@@ -1,7 +1,11 @@
 """The website's updates, really sent - and only to those who asked."""
 
+from unittest.mock import patch
+
 from odoo.exceptions import UserError
 from odoo.tests import tagged
+
+from odoo.addons.mart369_support.models.whatsapp import shop_name
 
 from .common import Mart369BridgeCase
 
@@ -125,3 +129,33 @@ class TestNotify(Mart369BridgeCase):
         with self.assertRaises(UserError):
             self.env['mart369.config']._mart369_admin_save_group(
                 'whatsapp', {'texts': {'placed': 'Order %(nope)s placed'}})
+
+    def _test_shop(self):
+        Config = self.env['mart369.config']
+        if 'shop_name' not in Config._fields:
+            self.skipTest('mart369.config.shop_name is not there yet')
+        Config.sudo()._get().shop_name = 'Test Shop'
+
+    def test_delivered_text_and_invoice_carry_the_shop_name(self):
+        self._test_shop()
+        captions = []
+        Session = self.env.registry['whatsapp.session']
+
+        def send_odoo_report(session, phone, report_xmlid, record, caption=''):
+            captions.append(caption)
+            return True
+        with patch.object(Session, 'send_odoo_report', send_odoo_report):
+            order = self._opted_in_order(ref='369M-TESTS')
+            self._pay(order)
+            code = order.sudo().mart369_otp_code
+            order.mart369_action_advance()
+            order.mart369_action_advance()
+            order.mart369_action_deliver(code)
+            self.env['mart369.whatsapp']._mart369_send_invoice(order)
+        # The delivered words (a rider's job says "delivered" its own way, so
+        # the website's words are filled here the way the sender fills them).
+        config = self.env['mart369.config'].sudo()._get()
+        words = config._mart369_wa_text('delivered') % {
+            'ref': 'X', 'eta': '', 'link': '', 'items': '', 'shop': shop_name(self.env)}
+        self.assertIn('Thank you for shopping with Test Shop.', words)
+        self.assertIn('Your Test Shop invoice', captions)

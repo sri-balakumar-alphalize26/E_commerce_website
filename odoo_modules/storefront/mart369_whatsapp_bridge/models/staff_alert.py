@@ -14,6 +14,8 @@ import logging
 
 from odoo import _, fields, models
 
+from odoo.addons.mart369_support.models.whatsapp import shop_name
+
 _logger = logging.getLogger(__name__)
 
 
@@ -40,11 +42,11 @@ class ResUsers(models.Model):
             self.with_context(tz=self.env.company.partner_id.tz or self.tz or 'Asia/Dubai'),
             fields.Datetime.now()).strftime('%d %b %Y, %I:%M %p')
         device = self._mart369_device(agent)
-        body = _("\U0001F510 *369 Mart console sign-in*\n\n"
+        body = _("\U0001F510 *%(shop)s console sign-in*\n\n"
                  "%(name)s (%(login)s) signed in with %(how)s.\n"
                  "When: %(when)s\nWhere: %(ip)s%(device)s\n\n"
                  "Not expected? Change their password and the console address.",
-                 name=self.name, login=self.login, how=how, when=when,
+                 shop=shop_name(self.env), name=self.name, login=self.login, how=how, when=when,
                  ip=ip or 'unknown address', device=(', ' + device) if device else '')
         for owner in owners:
             try:

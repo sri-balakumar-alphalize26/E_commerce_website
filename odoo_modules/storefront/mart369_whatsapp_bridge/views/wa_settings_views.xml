@@ -39,7 +39,7 @@
                         <field name="mart369_wa_text_packed" string="Packed" placeholder="Order #%%(ref)s is packed and waiting for a rider (%%(items)s). %%(link)s" readonly="not mart369_wa_on_packed"/>
                         <field name="mart369_wa_text_shipped" string="Shipped" placeholder="Order #%%(ref)s has been shipped (%%(items)s). %%(link)s" readonly="not mart369_wa_on_shipped"/>
                         <field name="mart369_wa_text_out" string="Out for delivery" placeholder="Order #%%(ref)s is out for delivery (%%(items)s). %%(eta)s %%(link)s" readonly="not mart369_wa_on_out"/>
-                        <field name="mart369_wa_text_delivered" string="Delivered" placeholder="Order #%%(ref)s has been delivered (%%(items)s). Thank you for shopping with 369 Mart." readonly="not mart369_wa_on_delivered"/>
+                        <field name="mart369_wa_text_delivered" string="Delivered" placeholder="Order #%%(ref)s has been delivered (%%(items)s). Thank you for shopping with %%(shop)s." readonly="not mart369_wa_on_delivered"/>
                         <field name="mart369_wa_text_cancelled" string="Cancelled" placeholder="Order #%%(ref)s was cancelled (%%(items)s). Any refund is on its way." readonly="not mart369_wa_on_cancelled"/>
                     </group>
                 </sheet>

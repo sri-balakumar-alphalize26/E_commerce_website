@@ -11,6 +11,7 @@ import logging
 
 from odoo import _, api, fields, models
 from odoo.addons.whatsapp_gateway.models.whatsapp_session import WhatsAppQueued
+from odoo.addons.mart369_support.models.whatsapp import shop_name
 
 
 _logger = logging.getLogger(__name__)
@@ -98,10 +99,7 @@ class Mart369StockAlert(models.Model):
 
     @api.model
     def _mart369_shop_name(self):
-        name = (self.env.company.name or '').strip()
-        if not name or 'odoo' in name.lower():
-            name = '369 Mart'
-        return name
+        return shop_name(self.env)
 
     def _mart369_body(self):
         self.ensure_one()

@@ -151,11 +151,11 @@ class Mart369Config(models.Model):
                 if not text:
                     continue
                 try:
-                    text % {'ref': 'X', 'eta': '', 'link': '', 'items': ''}
+                    text % {'ref': 'X', 'eta': '', 'link': '', 'items': '', 'shop': ''}
                 except (KeyError, TypeError, ValueError):
                     raise UserError(_(
                         'The %s wording has a broken placeholder. Use '
-                        '%%(ref)s, %%(eta)s, %%(link)s and %%(items)s.', state))
+                        '%%(ref)s, %%(eta)s, %%(link)s, %%(items)s and %%(shop)s.', state))
 
     def mart369_action_order_wa(self):
         """Open the one settings record on its Order WhatsApp messages form."""
@@ -199,11 +199,11 @@ class Mart369Config(models.Model):
                 text = (texts[state] or '').strip()
                 if text:
                     try:
-                        text % {'ref': 'X', 'eta': '', 'link': '', 'items': ''}
+                        text % {'ref': 'X', 'eta': '', 'link': '', 'items': '', 'shop': ''}
                     except (KeyError, TypeError, ValueError):
                         raise UserError(_(
                             'The %s wording has a broken placeholder. Use '
-                            '%%(ref)s, %%(eta)s, %%(link)s and %%(items)s.', state))
+                            '%%(ref)s, %%(eta)s, %%(link)s, %%(items)s and %%(shop)s.', state))
                 # Empty, or the shipped default, stores as empty - the
                 # default keeps working and keeps translating.
                 vals['mart369_wa_text_%s' % state] = (

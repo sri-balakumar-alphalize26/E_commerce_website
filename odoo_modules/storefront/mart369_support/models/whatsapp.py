@@ -27,12 +27,21 @@ MESSAGES = {
     'packed': "Order #%(ref)s is packed and waiting for a rider (%(items)s). %(link)s",
     'shipped': "Order #%(ref)s has been shipped (%(items)s). %(link)s",
     'out': "Order #%(ref)s is out for delivery (%(items)s). %(eta)s %(link)s",
-    'delivered': "Order #%(ref)s has been delivered (%(items)s). Thank you for shopping with 369 Mart.",
+    'delivered': "Order #%(ref)s has been delivered (%(items)s). Thank you for shopping with %(shop)s.",
     'cancelled': "Order #%(ref)s was cancelled (%(items)s). Any refund is on its way.",
 }
 
 LINK_PARAM = 'mart369_support.track_url'
 DEFAULT_LINK = 'https://shop.369ai.biz/track/%s'
+
+
+def shop_name(env):
+    """The shop's name from Settings (mart369.config), '369 Mart' until set."""
+    try:
+        cfg = env.get('mart369.config')
+        return ((cfg.sudo()._mart369_brand() or {}).get('name') or '369 Mart') if cfg is not None else '369 Mart'
+    except Exception:
+        return '369 Mart'
 
 
 class Mart369Whatsapp(models.AbstractModel):
@@ -86,6 +95,7 @@ class Mart369Whatsapp(models.AbstractModel):
                 'eta': order.mart369_eta or '',
                 'link': link % (order.mart369_ref or '') if '%s' in link else link,
                 'items': order._mart369_items_line(),
+                'shop': shop_name(self.env),
             }
             body = body.replace(' ()', '')   # no items: no empty brackets
         except (KeyError, TypeError):

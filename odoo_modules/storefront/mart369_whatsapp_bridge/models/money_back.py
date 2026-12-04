@@ -23,6 +23,8 @@ import logging
 
 from odoo import _, fields, models
 
+from odoo.addons.mart369_support.models.whatsapp import shop_name
+
 _logger = logging.getLogger(__name__)
 
 
@@ -119,8 +121,9 @@ class SaleOrderMoneyBack(models.Model):
             return False
         return job._sa_tell_customer(_(
             "\U0001F4B8 *%(amount)s* has been refunded to your 369 Wallet for "
-            "order %(order)s.\n\nSign in to 369 Mart with this number to use it.",
-            amount=self.currency_id.format(amount), order=self.name), unique=True)
+            "order %(order)s.\n\nSign in to %(shop)s with this number to use it.",
+            amount=self.currency_id.format(amount), order=self.name,
+            shop=shop_name(self.env)), unique=True)
 
     # ----------------------------------------------------------------- cancelling
 
