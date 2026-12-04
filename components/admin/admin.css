@@ -1539,3 +1539,9 @@ html.ad-lock { overflow: hidden; }
 .ad-newcust-check { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; font-weight: 600; cursor: pointer; }
 .ad-newcust-check input { width: 18px; height: 18px; accent-color: #17703a; cursor: pointer; }
 .ad-newcust-check small { font-weight: 400; color: var(--ad-muted, #6b7280); }
+
+/* Delivery > Settings: the Quick and Express switch and its setup button */
+.ds-qe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.ds-qe .ds-box-h { flex: 1 1 320px; }
+.ds-qe-go { display: inline-flex; align-items: center; gap: 6px; }
+.ds-qe > .ad-hint { flex-basis: 100%; }

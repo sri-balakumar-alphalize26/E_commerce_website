@@ -31,6 +31,15 @@ test("out of stock with its own Express promise keeps that promise", () => {
   assert.equal(deliveryLine(p, { mode: "quick", when: "30 mins" }), "Express · Next day");
 });
 
+test("Quick and Express off: one delivery, never Quick or Express", () => {
+  assert.equal(modeOf({ stock: 5 }, { mode: "quick" }, true), "all");
+  assert.equal(deliveryLine({ stock: 5 }, { mode: "quick", when: "30 mins" }, true), "Delivery · 30 mins");
+  assert.equal(deliveryLine({ stock: 5 }, null, true), "Delivery");
+  assert.equal(deliveryLine({ delivery: "2 days" }, null, true), "Delivery · 2 days");
+  assert.equal(deliveryLine({ stock: 0 }, null, true), "");
+  assert.equal(deliveryLine({ stock: 0, delivery: "Next day" }, null, true), "Delivery · Next day");
+});
+
 test("a product Inventory does not track (no stock sent) is not out", () => {
   assert.equal(isOut({}), false);
   assert.equal(deliveryLine({}), "Quick · 10–20 mins");

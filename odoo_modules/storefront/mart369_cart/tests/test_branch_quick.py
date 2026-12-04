@@ -45,7 +45,9 @@ class TestBranchQuick(TransactionCase):
             'name': 'Zz Test Second Branch', 'code': 'ZZT2', 'company_id': company.id,
         })
 
-        Template = env['product.template']
+        # As module data: where the product review step is on, a new product
+        # would otherwise wait for a reviewer and never be on sale here.
+        Template = env['product.template'].with_context(mart369_review_system=True)
         cls.milk = Template.create({'name': 'Zz Branch Milk', 'list_price': 40.0,
                                     'is_published': True})
         cls.eggs = Template.create({'name': 'Zz Branch Eggs', 'list_price': 60.0,

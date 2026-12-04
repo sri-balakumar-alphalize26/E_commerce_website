@@ -54,8 +54,22 @@
 
                 <div t-if="state.banner" class="dz-banner" t-esc="state.banner"/>
 
+                <!-- Quick and Express on or off (4 Dec 2026), and a button to set it up -->
+                <section class="dz-card dz-qe" id="dz-qe">
+                    <div class="dz-box-h">
+                        <Switch on="d.quickOn" label="'Quick and Express'" onChange="(v) => this.setVal(d, 'quickOn', v)"/>
+                        <span><b>Quick and Express</b>
+                            <small t-if="d.quickOn">On: items near a branch come Quick, everything else Express. Each has its own fee and slots.</small>
+                            <small t-else="">Off: one delivery for everything. Customers never see Quick or Express. The fee and slots below are used.</small>
+                        </span>
+                    </div>
+                    <button class="btn btn-secondary dz-qe-go" t-on-click="() => this.goSetUp()">
+                        <t t-if="d.quickOn">Set up Quick and Express</t><t t-else="">Set up delivery</t>
+                    </button>
+                </section>
+
                 <!-- how we deliver -->
-                <section class="dz-card">
+                <section t-if="d.quickOn" class="dz-card">
                     <h3>How we deliver</h3>
                     <div class="dz-two">
                         <label t-attf-class="dz-mode #{d.mode === 'one' ? 'on' : ''}">
@@ -70,7 +84,7 @@
                 </section>
 
                 <!-- branches -->
-                <section class="dz-card">
+                <section t-if="d.quickOn" class="dz-card" id="dz-branches">
                     <h3>Branches <small>A branch is a warehouse. Its pin and Quick are kept the same on its WhatsApp delivery shop.</small></h3>
                     <div class="dz-scroll">
                         <table class="dz-table">
@@ -106,7 +120,7 @@
                 </section>
 
                 <!-- between branches -->
-                <section t-if="d.mode === 'many'" class="dz-card" id="dz-routes">
+                <section t-if="d.quickOn and d.mode === 'many'" class="dz-card" id="dz-routes">
                     <h3>Between branches <small>Row: where the product is. Column: the branch nearest the customer.</small></h3>
                     <p t-if="page.routes.hubs.length &lt; 2" class="dz-hint">Put at least two branches on the map to use this.</p>
                     <div t-else="" class="dz-scroll">
@@ -146,7 +160,7 @@
                 <section class="dz-card" id="dz-fees">
                     <h3>Fees</h3>
                     <div class="dz-two">
-                        <t t-foreach="[['quick', 'Quick delivery', 'From a branch near the customer.'], ['all', 'Express delivery', 'Everything else, including from another branch.']]" t-as="m" t-key="m[0]">
+                        <t t-foreach="d.quickOn ? [['quick', 'Quick delivery', 'From a branch near the customer.'], ['all', 'Express delivery', 'Everything else, including from another branch.']] : [['all', 'Delivery', 'Every order, while Quick and Express are off.']]" t-as="m" t-key="m[0]">
                             <t t-set="f" t-value="d.fees[m[0]]"/>
                             <div t-if="f" class="dz-box">
                                 <div class="dz-box-h">
@@ -188,7 +202,7 @@
                                 <tr t-if="!d.slots.length"><td colspan="11" class="dz-hint">No slots yet. Add one below.</td></tr>
                                 <t t-foreach="d.slots" t-as="s" t-key="slotRowKey(s)">
                                     <t t-set="rk" t-value="slotRowKey(s)"/>
-                                    <tr t-att-class="s.active ? '' : 'dz-muted'">
+                                    <tr t-if="d.quickOn or s.mode !== 'quick'" t-att-class="s.active ? '' : 'dz-muted'">
                                         <td><Switch on="s.active" label="'Slot ' + (s.heading or '') + ' on'" onChange="(v) => this.setVal(s, 'active', v)"/></td>
                                         <td><select class="dz-in" t-model="s.mode">
                                                 <t t-foreach="page.slots.modes" t-as="o" t-key="o.key"><option t-att-value="o.key" t-esc="o.label"/></t>

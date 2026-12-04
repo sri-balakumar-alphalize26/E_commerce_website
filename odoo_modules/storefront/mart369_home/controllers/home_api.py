@@ -55,6 +55,12 @@ class Mart369HomeApi(http.Controller):
         # in.
         payload = dict(payload, currency=request.env['mart369.serializable']
                        .sudo()._mart369_shop_currency())
+        # Quick and Express switched off (Delivery > Settings, mart369_cart):
+        # one delivery, so the Quick home tab is not offered at all.
+        quick_on = bool(getattr(request.env.company.sudo(), 'mart369_quick_on', True))
+        payload['quickOn'] = quick_on
+        if not quick_on and isinstance(payload.get('all'), dict):
+            payload.pop('quick', None)
         max_age = max(config.cache_seconds or 0, 0)
         return request.make_json_response(payload, headers=[
             ('Cache-Control', 'public, max-age=%d' % max_age),

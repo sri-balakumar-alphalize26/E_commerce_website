@@ -7,7 +7,7 @@ export const WishContext = createContext(null);
 /* open the product page: open(product, rectOfTappedImage) */
 export const OpenContext = createContext(null);
 import ProductArt from "./art";
-import { modeOf, useBadgeState, useSellersShown } from "@/lib/delivery";
+import { modeOf, useBadgeState, useQuickOn, useSellersShown } from "@/lib/delivery";
 
 /* Re-exported so the eighty-odd call sites that already import it from
    here keep working. What it prints is the shop's answer now, not a rupee
@@ -361,7 +361,8 @@ export function ProductCard({ p, qty, setQty, i }) {
      says Quick and then flips to Express, and "Sold by" never pushes in late. */
   const { badge, ready } = useBadgeState(p.id);
   const sellersRoom = useSellersShown();
-  const express = modeOf(p, badge) === "all";
+  const one = !useQuickOn();
+  const express = modeOf(p, badge, one) === "all";
   return (
     <article className={"hm-card" + (oos ? " hm-oos" : "")} style={{ "--i": i }} data-open={open ? "" : undefined}
       onClick={(e) => {
@@ -402,7 +403,7 @@ export function ProductCard({ p, qty, setQty, i }) {
             {oos ? (p.delivery ? <span className="hm-quick hm-ship"><Icon n="truck" size={12} />{p.delivery}</span> : null)
               : !ready ? <span className="hm-wait hm-wait-mode" aria-label="Checking delivery" /> : express
               ? <span className="hm-quick hm-ship" title={badge?.maybe ? "May come today, when a rider is free" : undefined}>
-                  <Icon n="truck" size={12} />{p.delivery || badge?.when || "Express"}
+                  <Icon n="truck" size={12} />{p.delivery || badge?.when || (one ? "Delivery" : "Express")}
                 </span>
               : <span className="hm-quick"><Icon n="bolt" size={11} className="hm-fill" />{badge?.when ? `Quick · ${badge.when}` : "Quick"}</span>}
             {badge?.cargo && !oos && <span className="hm-cargo">Cargo</span>}

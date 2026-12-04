@@ -26,6 +26,7 @@ import LiveTrackCard from "./LiveTrackCard";
 import { api } from "@/lib/api";
 import { openChat } from "./support";
 import { useAction, useResource } from "@/lib/useFetch";
+import { useQuickOn } from "@/lib/delivery";
 import { addressText } from "@/lib/address";
 import { EARN_WHEN, pointsText } from "./points";
 
@@ -469,6 +470,7 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
     if (s.key === "out") flash(`${name || "Your rider"} picked up your order`);
   }, [s.key]); // eslint-disable-line
 
+  const one = !useQuickOn();
   const cancelled = s.key === "cancelled";
   const title = cancelled ? (o.cancel?.returned ? "Returned to store" : "Order cancelled") : s.key === "delivered" ? "Order delivered" : s.key === "out" ? (s.mode === "quick" ? "On the way" : "Out for delivery") : s.key === "placed" ? "Order confirmed" : s.mode === "quick" ? "Packing your order" : "Shipped";
   const sub = cancelled ? (o.cancel?.refundTo === "wallet" ? `${m(o.cancel.amount)} added to your 369 Wallet` : o.cancel?.refundTo ? `Refund of ${m(o.cancel.amount)} to ${o.pay} in 3–5 working days` : "No payment was taken for this order")
@@ -489,7 +491,7 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
           <section className="ot-card ot-hero">
             <StatusArt k={s.key} />
             <div className="ot-hero-txt">
-              <span className={"ot-mode ot-mode-" + s.mode}><Icon n={s.mode === "quick" ? "bolt" : "truck"} size={12} className={s.mode === "quick" ? "hm-fill" : ""} />{s.mode === "quick" ? "Quick" : "Express"}</span>
+              <span className={"ot-mode ot-mode-" + s.mode}><Icon n={s.mode === "quick" ? "bolt" : "truck"} size={12} className={s.mode === "quick" ? "hm-fill" : ""} />{s.mode === "quick" ? "Quick" : one ? "Delivery" : "Express"}</span>
               <h2 key={title}>{title}</h2>
               <p key={sub}>{sub}</p>
             </div>

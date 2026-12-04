@@ -40,7 +40,7 @@ class SaleOrderPortalSlots(models.Model):
                                       and o._sa_line_kind(l) == 'item')
         if not lines:
             return ''
-        cart = self.env['mart369.cart'].sudo()
+        cart = self.env['mart369.cart'].with_company(o.company_id).sudo()
         address = o.partner_shipping_id or o.partner_id
         try:
             where = cart._mart369_where(address)

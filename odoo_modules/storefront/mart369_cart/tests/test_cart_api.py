@@ -27,7 +27,9 @@ class TestMart369CartApi(HttpCase):
         # which a branch measuring distance would stand in for.
         cls.env['stock.warehouse'].search([]).write({'mart369_own_fees': False,
                                                      'mart369_quick': False})
-        Template = cls.env['product.template']
+        # As module data: where the product review step is on, a new product
+        # would otherwise wait for a reviewer and never be on sale here.
+        Template = cls.env['product.template'].with_context(mart369_review_system=True)
         # Quick items: no delivery promise.
         cls.apple = Template.create({
             'name': 'Test Cart Apple', 'list_price': 100.0,
@@ -320,3 +322,34 @@ class TestMart369CartApi(HttpCase):
         # Capacity is only enforced once mart369_order exists to book it; the
         # check must not explode before then.
         self.assertFalse(slot._mart369_is_full(self.env.cr.now()))
+
+    # ------------------------------------------- Quick and Express switched off
+
+    def test_quick_and_express_off_is_one_delivery(self):
+        """4 Dec 2026: with the switch off every item goes the Express way -
+        one group, one fee, no Quick minimum - and the feeds say so."""
+        self.env.company.mart369_quick_on = False
+        status, bill = self._bill({self._id(self.apple): 1, self._id(self.ssd): 1})
+        self.assertEqual(status, 200)
+        self.assertEqual(set(bill['modes'].values()), {'all'})
+        self.assertEqual(bill['sub']['quick'], 0.0)
+        self.assertEqual(bill['fees'], 49.0, 'one Express fee, not Quick + Express')
+        status, bill = self._bill({self._id(self.bread): 1})
+        self.assertFalse(bill['blocked'], 'the Quick minimum does not apply')
+
+        status, data = self._get('/369mart/cart/rules')
+        self.assertFalse(data['quickOn'])
+        self.assertNotIn('quick', data['rules'])
+        self.assertIn('all', data['rules'])
+        status, slots = self._get('/369mart/slots')
+        self.assertFalse(slots['quickOn'])
+        self.assertEqual(slots['quick'], [])
+
+    def test_quick_and_express_on_is_unchanged(self):
+        self.env.company.mart369_quick_on = True
+        status, data = self._get('/369mart/cart/rules')
+        self.assertTrue(data['quickOn'])
+        self.assertIn('quick', data['rules'])
+        status, bill = self._bill({self._id(self.apple): 1, self._id(self.ssd): 1})
+        self.assertEqual(bill['modes'][self._id(self.apple)], 'quick')
+        self.assertEqual(bill['modes'][self._id(self.ssd)], 'all')

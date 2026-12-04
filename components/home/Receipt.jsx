@@ -14,6 +14,7 @@ import { Icon, money } from "./shared";
 import Logo from "@/components/Logo";
 import { audioRunning, onAudioState, playPrint, playRewind, playRip, playTug, unlockAudio } from "./sound";
 import { addressText } from "@/lib/address";
+import { useQuickOn } from "@/lib/delivery";
 
 const SOUND_KEY = "369mart.sound";
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -53,6 +54,7 @@ function edges(torn) {
 const METHOD_LABEL = { upi: "UPI", card: "Card", netbanking: "Net banking", wallet: "369 Wallet", cod: "Cash on delivery" };
 
 function ReceiptPaper({ order, byId, paperRef, torn }) {
+  const one = !useQuickOn();
   const b = order.bill;
   const when = new Date(order.at || Date.now());
   const date = when.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
@@ -64,7 +66,7 @@ function ReceiptPaper({ order, byId, paperRef, torn }) {
       <div className="rc-top">
         <div>
           <span className="rc-brand"><Logo /></span>
-          <small>{order.mode === "all" ? "EXPRESS ORDER RECEIPT" : "QUICK ORDER RECEIPT"}</small>
+          <small>{order.mode === "all" ? (one ? "ORDER RECEIPT" : "EXPRESS ORDER RECEIPT") : "QUICK ORDER RECEIPT"}</small>
         </div>
         <span className="rc-seal" aria-hidden="true"><Icon n={cod ? "cash" : "check"} size={18} /></span>
       </div>

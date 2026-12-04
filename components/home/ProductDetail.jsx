@@ -33,7 +33,7 @@ import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/pho
 import { galleryOf, preload, whenIdle } from "@/lib/images";
 import { toSafeHtml } from "@/lib/safeHtml";
 import { startPreviewBridge } from "./previewBridge";
-import { deliveryLine, modeOf, useBadgeState, useSellersShown } from "@/lib/delivery";
+import { deliveryLine, modeOf, useBadgeState, useQuickOn, useSellersShown } from "@/lib/delivery";
 
 const ZOOM = 2.6;
 /* A limit on the download for a product with a very long list of variants. */
@@ -516,6 +516,7 @@ function TrustBadges({ badges }) {
 /* Amazon's "Compare with similar items": this product beside up to three
    similar ones, and the Product details they share. */
 function CompareTable({ p, details, rating, ratingCount, others, cart, setQty }) {
+  const one = !useQuickOn();
   const open = useContext(OpenContext);
   if (!others?.length) return null;
   const cols = [
@@ -548,7 +549,7 @@ function CompareTable({ p, details, rating, ratingCount, others, cart, setQty })
           <tbody>
             <tr><th scope="row">Price</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}><b>{money(c.card.price)}</b></td>)}</tr>
             <tr><th scope="row">Rating</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}>{c.rating != null ? <>★ {Number(c.rating).toFixed(1)} <small>({c.ratingCount})</small></> : "—"}</td>)}</tr>
-            <tr><th scope="row">Delivery</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}>{deliveryLine(c.card) || "—"}</td>)}</tr>
+            <tr><th scope="row">Delivery</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}>{deliveryLine(c.card, null, one) || "—"}</td>)}</tr>
             {shown.map((k) => (
               <tr key={k}><th scope="row">{k}</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}>{valueOf(c, k)}</td>)}</tr>
             ))}
@@ -774,9 +775,10 @@ export default function ProductDetail({
   const badge = asked.ready ? asked.badge : held?.badge ?? null;
   const badgeReady = asked.ready || !!held;
   const sellersRoom = useSellersShown();
-  const quick = modeOf(p, badge) === "quick";
+  const one = !useQuickOn();
+  const quick = modeOf(p, badge, one) === "quick";
   /* "" when out of stock with no Express promise of its own: no delivery line. */
-  const line = deliveryLine(p, badge);
+  const line = deliveryLine(p, badge, one);
   const lineReady = badgeReady || oos;
   /* How many to add, before any are in the basket: 1 up to 12, or what is
      left when only a few are. */
@@ -1001,6 +1003,7 @@ export default function ProductDetail({
                 {line ? (
                   <em className={quick ? "pd-quick" : "pd-express"}><Icon n={quick ? "bolt" : "truck"} size={11} className={quick ? "hm-fill" : ""} />
                     {quick ? `Quick delivery in ${badge?.when || "10–20 mins"}`
+                      : one ? ((p.delivery || badge?.when) ? `Delivery in ${p.delivery || badge?.when}` : "Delivery")
                       : (p.delivery || badge?.when) ? `Express delivery in ${p.delivery || badge?.when}` : "Express delivery"}</em>
                 ) : null}
               </span>

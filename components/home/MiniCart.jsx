@@ -13,6 +13,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon, OpenContext, Thumb, money, useFlying } from "./shared";
 import { Amount } from "./Cart";
+import { useQuickOn } from "@/lib/delivery";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const inset = (from, box, r) => {
@@ -26,6 +27,7 @@ function PillThumb({ p, i }) {
 }
 
 function Row({ p, qty, setQty, i, onOpen }) {
+  const one = !useQuickOn();
   const [leaving, setLeaving] = useState(false);
   const change = (n) => {
     if (n <= 0) { setLeaving(true); setTimeout(() => setQty(p.id, 0), 300); }
@@ -36,7 +38,7 @@ function Row({ p, qty, setQty, i, onOpen }) {
       <div>
         <button className="mc-row-img" onClick={() => onOpen(p)} aria-label={`Open ${p.name}`}><Thumb p={p} /></button>
         <div className="mc-row-txt">
-          <small>{p.delivery ? "Express · " : p.stock === 0 ? "" : "Quick · "}{p.unit}</small>
+          <small>{one ? "" : p.delivery ? "Express · " : p.stock === 0 ? "" : "Quick · "}{p.unit}</small>
           <b>{p.name}</b>
         </div>
         <div className="mc-step" role="group" aria-label={`${p.name} quantity`}>

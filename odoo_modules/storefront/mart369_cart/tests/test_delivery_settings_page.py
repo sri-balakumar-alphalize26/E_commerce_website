@@ -154,3 +154,32 @@ class TestDeliverySettingsApi(HttpCase):
         body = response.json()
         self.assertFalse(body['ok'])
         self.assertEqual(body['errors'][0]['field'], 'fee')
+
+
+@tagged('post_install', '-at_install')
+class TestQuickExpressSwitch(TransactionCase):
+    """4 Dec 2026: Quick and Express on or off, saved with the page."""
+
+    def setUp(self):
+        super().setUp()
+        self.Page = self.env['mart369.delivery.settings.page']
+        self.env.company.mart369_quick_on = True
+
+    def test_on_by_default_and_on_the_page(self):
+        page = self.Page.mart369_settings_get()
+        self.assertTrue(page['quickOn'])
+
+    def test_switching_off_is_saved_and_explained(self):
+        result = self.Page.mart369_settings_save({'quickOn': False})
+        self.assertTrue(result['ok'], result)
+        self.assertFalse(self.env.company.mart369_quick_on)
+        self.assertFalse(result['page']['quickOn'])
+        self.assertIn('Quick and Express are off', result['page']['explain'][0])
+        self.assertFalse(self.env['mart369.cart']._mart369_quick_on())
+        result = self.Page.mart369_settings_save({'quickOn': True})
+        self.assertTrue(self.env.company.mart369_quick_on)
+
+    def test_a_save_without_the_switch_leaves_it_alone(self):
+        self.env.company.mart369_quick_on = False
+        self.Page.mart369_settings_save({'slotsOn': True})
+        self.assertFalse(self.env.company.mart369_quick_on)

@@ -47,9 +47,12 @@ class Mart369CartApi(http.Controller):
         """
         Rule = request.env['mart369.delivery.rule'].sudo()
         Coupon = request.env['mart369.coupon'].sudo()
+        quick_on = request.env['mart369.cart'].sudo()._mart369_quick_on(request.env.company)
         return self._cached({
             'rules': {mode: rule._mart369_serialize()
-                      for mode, rule in Rule._mart369_rules().items()},
+                      for mode, rule in Rule._mart369_rules().items()
+                      if quick_on or mode != 'quick'},
+            'quickOn': quick_on,
             'coupons': [c._mart369_serialize() for c in Coupon.search([])
                         if c._mart369_live()],
         })
@@ -130,6 +133,8 @@ class Mart369CartApi(http.Controller):
         """Exactly what `demoCheck` answered, so the picker is unchanged:
         {ok: true, quick: bool, eta: str} or {ok: false, error: str}."""
         answer = request.env['mart369.service.area'].sudo()._mart369_check(pin)
+        if answer.get('ok') and not request.env['mart369.cart'].sudo()._mart369_quick_on(request.env.company):
+            answer.update(quick=False, needPin=False, quickOn=False)
         return request.make_json_response(answer, status=200 if answer['ok'] else 200)
 
     @http.route('/369mart/pincode-spot', **_PUBLIC_JSON)
@@ -163,4 +168,7 @@ class Mart369CartApi(http.Controller):
         on = Slot._mart369_slots_on(request.env.company)
         data = Slot._mart369_slots() if on else {'quick': [], 'all': []}
         data['on'] = on
+        data['quickOn'] = request.env['mart369.cart'].sudo()._mart369_quick_on(request.env.company)
+        if not data['quickOn']:
+            data['quick'] = []
         return request.make_json_response(data)

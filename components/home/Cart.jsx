@@ -11,6 +11,7 @@ import ProductArt from "./art";
 import { Icon, OpenContext, Rail, Thumb, money } from "./shared";
 import { useResource } from "@/lib/useFetch";
 import { api } from "@/lib/api";
+import { useQuickOn } from "@/lib/delivery";
 
 /* The delivery rules and the coupons are the shop's, not a copy of them kept
    here. Both pages that spend money ask for them, and so do the two that only
@@ -21,8 +22,10 @@ export function useRules() {
   return {
     rules: data?.rules || null,
     coupons: useMemo(() => data?.coupons || [], [data]),
+    quickOn: data?.quickOn !== false,
   };
 }
+export { useQuickOn };
 
 /* What is in the basket, and which storefront each line ships from. This is
    layout, not money: which lines sit under "Delivery in 13 mins" and which
@@ -32,11 +35,11 @@ export function useRules() {
    item is Quick only when a branch near it has it in stock, which only the
    shop knows. Until that answer arrives the product decides, as it always
    has - a delivery promise makes it Express. */
-export function computeBill({ cart, byId, modes = null }) {
+export function computeBill({ cart, byId, modes = null, one = false }) {
   const groups = { quick: [], all: [] };
   Object.entries(cart).forEach(([id, qty]) => {
     const p = byId[id];
-    const mode = modes?.[id] || (p?.delivery ? "all" : "quick");
+    const mode = one ? "all" : modes?.[id] || (p?.delivery ? "all" : "quick");
     if (p && qty > 0) groups[mode].push({ p, qty });
   });
   const lines = [...groups.quick, ...groups.all];
@@ -55,7 +58,8 @@ export function computeBill({ cart, byId, modes = null }) {
 export function useBill({ cart, byId, rules, coupon = null, slotFee = 0, addressId = null, usePoints = false }) {
   const [money, setMoney] = useState(null);
   const [error, setError] = useState(null);
-  const shape = useMemo(() => computeBill({ cart, byId, modes: money?.modes }), [cart, byId, money]);
+  const one = !useQuickOn();
+  const shape = useMemo(() => computeBill({ cart, byId, modes: money?.modes, one }), [cart, byId, money, one]);
   const tick = useRef(0);
   const key = JSON.stringify([cart, coupon || "", slotFee, addressId || "", !!usePoints]);
 
@@ -149,11 +153,12 @@ function LineItem({ p, qty, setQty, i, seller = null, note = null }) {
   );
 }
 
-function DeliveryGroup({ group, lines, setQty, rules, onAddMore, sellers = null, notes = null }) {
+function DeliveryGroup({ group, lines, setQty, rules, onAddMore, sellers = null, notes = null, one = false }) {
   const subtotal = lines.reduce((s, l) => s + l.p.price * l.qty, 0);
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const short = rules ? Math.max(0, rules.minOrder - subtotal) : 0;
   rules = rules || { label: group === "quick" ? "Quick" : "Express", eta: "", minOrder: 0 };
+  if (one) rules = { ...rules, label: "Delivery" };
   return (
     <section className={"ct-card ct-group ct-group-" + group}>
       <header className="ct-group-head">
@@ -294,13 +299,18 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
   const [toast, setToast] = useState("");
   const [paying, setPaying] = useState("");
 
-  const { rules, coupons } = useRules();
+  const { rules, coupons, quickOn } = useRules();
+  const one = !quickOn;
   const bill = useBill({ cart, byId, rules, coupon, addressId });
   const { groups, mrp, items, sub, feeFor, couponValid, couponOff, total, saved, blocked, count, priced } = bill;
   /* The shop decides a coupon no longer applies, not the page. */
   useEffect(() => { if (priced && coupon && !couponValid) { setCoupon(null); flash(`${coupon} removed — cart no longer qualifies`); } }, [couponValid, priced]); // eslint-disable-line
 
-  const nextFree = rules && groups.quick.length && sub.quick < rules.quick.freeAbove ? rules.quick.freeAbove - sub.quick : 0;
+  /* The free-delivery bar follows Quick, or the one delivery when Quick and
+     Express are off. */
+  const fg = one ? "all" : "quick";
+  const nextFree = rules?.[fg] && groups[fg].length && sub[fg] < rules[fg].freeAbove ? rules[fg].freeAbove - sub[fg] : 0;
+  const orderWord = one ? "order" : "Quick order";
 
   function flash(msg) { setToast(msg); clearTimeout(flash.t); flash.t = setTimeout(() => setToast(""), 2600); }
   const applyCoupon = (code) => {
@@ -345,7 +355,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
             </p>
           )}
           {["quick", "all"].map((g) => groups[g].length > 0 && (
-            <DeliveryGroup key={g} group={g} lines={groups[g]} setQty={setQty} rules={rules?.[g]} onAddMore={onBack} sellers={bill.sellers} notes={bill.notes} />
+            <DeliveryGroup key={g} group={g} lines={groups[g]} setQty={setQty} rules={rules?.[g]} onAddMore={onBack} sellers={bill.sellers} notes={bill.notes} one={one} />
           ))}
           {recommended.length > 0 && (
             <div className="ct-card ct-railcard">
@@ -373,11 +383,11 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
           {nextFree > 0 ? (
             <div className="ct-card ct-free">
               <span className="ct-free-ic"><Icon n="scooter" size={18} /></span>
-              <p>Shop for <b><Amount value={nextFree} /></b> more to get <b>free delivery</b> on your Quick order</p>
-              <span className="ct-bar"><i style={{ width: Math.min(100, (sub.quick / rules.quick.freeAbove) * 100) + "%" }} /></span>
+              <p>Shop for <b><Amount value={nextFree} /></b> more to get <b>free delivery</b> on your {orderWord}</p>
+              <span className="ct-bar"><i style={{ width: Math.min(100, (sub[fg] / rules[fg].freeAbove) * 100) + "%" }} /></span>
             </div>
-          ) : groups.quick.length > 0 ? (
-            <div className="ct-card ct-free ct-free-done"><span className="ct-free-ic"><Icon n="check" size={18} /></span><p><b>Free delivery unlocked</b> on your Quick order</p></div>
+          ) : groups[fg].length > 0 && (!one || rules?.all?.freeAbove > 0) ? (
+            <div className="ct-card ct-free ct-free-done"><span className="ct-free-ic"><Icon n="check" size={18} /></span><p><b>Free delivery unlocked</b> on your {orderWord}</p></div>
           ) : null}
 
           <label className="ct-card ct-wa">
@@ -397,7 +407,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
               <div><dt>Subtotal</dt><dd><Amount value={items} /></dd></div>
               {["quick", "all"].map((g) => groups[g].length > 0 && rules?.[g] && (
                 <div key={g} className="ct-fee">
-                  <dt>Delivery fee ({rules[g].label})<small>{feeFor(g) ? `Free above ${money(rules[g].freeAbove)}` : "Free on this order"}</small></dt>
+                  <dt>Delivery fee{one ? "" : ` (${rules[g].label})`}<small>{feeFor(g) ? `Free above ${money(rules[g].freeAbove)}` : "Free on this order"}</small></dt>
                   <dd>{feeFor(g) ? money(feeFor(g)) : <><s>{money(rules[g].fee)}</s> <span className="ct-free-tag">FREE</span></>}</dd>
                 </div>
               ))}
@@ -415,7 +425,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
             <button className="ct-primary" disabled={blocked || !priced || !!paying} onClick={() => pay("online")}>
               {paying === "online" ? <span className="ct-spin" /> : "Pay online"}
             </button>
-            {blocked && rules && <p className="ct-blocked">Add {money(rules.quick.minOrder - sub.quick)} more to your Quick items to continue</p>}
+            {blocked && rules?.[fg] && <p className="ct-blocked">Add {money(rules[fg].minOrder - sub[fg])} more to your {one ? "order" : "Quick items"} to continue</p>}
           </div>
 
           <div className="ct-card ct-policy">

@@ -27,6 +27,7 @@ import AddressForm from "./AddressForm";
 import { addressLines, phoneText } from "@/lib/address";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/useFetch";
+import { useQuickOn } from "@/lib/delivery";
 
 const MENU = [
   { key: "profile", label: "My Profile", icon: "user" },
@@ -351,9 +352,18 @@ function Accordion({ items }) {
     </div>
   );
 }
+/* Quick and Express switched off: one delivery, so the first three answers
+   speak of it as one. */
+const FAQ_ONE = [
+  ["How fast is delivery?", "Your order is packed and sent to your address. The delivery time for your area is shown at checkout and on your order."],
+  ["How do I cancel an order?", "Open Orders, choose the order and tap Cancel. An order can be cancelled until it is shipped."],
+  ...FAQ.slice(3),
+];
+
 function HelpSec() {
   const [q, setQ] = useState("");
-  const hits = FAQ.filter(([t, a]) => (t + a).toLowerCase().includes(q.toLowerCase()));
+  const one = !useQuickOn();
+  const hits = (one ? FAQ_ONE : FAQ).filter(([t, a]) => (t + a).toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="ac-stack">
       <div className="ac-card ac-help-search"><Icon n="search" size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search help topics" aria-label="Search help topics" /></div>
@@ -372,16 +382,19 @@ function HelpSec() {
   );
 }
 function AboutSec() {
+  const one = !useQuickOn();
   return (
     <div className="ac-stack">
       <div className="ac-card ac-about">
-        <div className="ac-about-hero"><span className="ac-about-logo"><Logo /></span><p>Computer parts and gear. In minutes, or in days.</p></div>
+        <div className="ac-about-hero"><span className="ac-about-logo"><Logo /></span><p>{one ? "Computer parts and gear, delivered." : "Computer parts and gear. In minutes, or in days."}</p></div>
         <div className="ac-about-stats">
-          {[["10–20", "min Quick delivery"], ["2–5", "day Express delivery"], ["7 days", "support"]].map(([n, l], i) => (
+          {(one ? [["2–5", "day delivery"], ["7 days", "support"]] : [["10–20", "min Quick delivery"], ["2–5", "day Express delivery"], ["7 days", "support"]]).map(([n, l], i) => (
             <span key={l} style={{ "--i": i }}><b>{n}</b>{l}</span>
           ))}
         </div>
-        <p className="ac-about-copy">369 Mart brings everyday electricals from neighbourhood stores to your door in minutes, and ships electronics, home and office products from our warehouse through Express.</p>
+        <p className="ac-about-copy">{one
+          ? "369 Mart brings everyday electricals, electronics, home and office products to your door."
+          : "369 Mart brings everyday electricals from neighbourhood stores to your door in minutes, and ships electronics, home and office products from our warehouse through Express."}</p>
       </div>
     </div>
   );
@@ -390,7 +403,7 @@ const LEGAL = [
   ["Terms of use", "The terms that apply when you browse, order and pay on 369 Mart.", "terms"],
   ["Privacy policy", "What we collect, why, how long we keep it and how to ask us to delete it.", "privacy"],
   ["Cancellation & refund policy", "When orders can be cancelled and how refunds are processed.", "cancellation-policy"],
-  ["Shipping policy", "Delivery areas, timelines and charges for Quick and Express.", "shipping-policy"],
+  ["Shipping policy", "Delivery areas, timelines and charges.", "shipping-policy"],
   ["Grievance officer", "How to raise a complaint and our response timelines.", "grievance"],
 ];
 function LegalSec() {

@@ -278,8 +278,32 @@ class Mart369PhoneApi(http.Controller):
             return False
         return True
 
+    def _move_addresses(self, new, old):
+        """The delivery addresses saved on `new` go to `old` before `new` is
+        archived - an address added on the e-mail account is not lost. One
+        `old` already has (same street, area, city, PIN) is left behind.
+        Returns how many moved."""
+        src = new.partner_id.sudo()
+        dst = old.partner_id.sudo().commercial_partner_id
+        key = lambda p: tuple((p[f] or '').strip().lower()
+                              for f in ('street', 'street2', 'city', 'zip'))
+        have = {key(p) for p in dst.child_ids if p.type in ('delivery', 'other')}
+        moved = 0
+        for addr in src.child_ids.filtered(lambda p: p.active and p.type in ('delivery', 'other')):
+            if key(addr) in have:
+                continue
+            vals = {'parent_id': dst.id}
+            if 'mart369_default' in addr._fields and addr.mart369_default:
+                # The kept account's own default stays the default.
+                vals['mart369_default'] = False
+            addr.write(vals)
+            have.add(key(addr))
+            moved += 1
+        return moved
+
     def _switch_to(self, record, old, new):
         """Sign the browser in to `old` and archive the empty `new`."""
+        self._mart369_moved = self._move_addresses(new, old)
         user = self._sign_in_with(record, old)
         # As the superuser: Odoo refuses to archive "the user you are signed
         # in as", and this request started as `new`. Its login and e-mail are
@@ -348,7 +372,8 @@ class Mart369PhoneApi(http.Controller):
                                                'mart369_email_verified': True})
             user = self._switch_to(record, owner, me)
             profile = user._mart369_profile()
-            profile.update(merged=True, joined={'orders': 0, 'addresses': 0})
+            profile.update(merged=True, joined={
+                'orders': 0, 'addresses': getattr(self, '_mart369_moved', 0)})
             return self._json(profile)
         joined = me.partner_id.sudo()._mart369_prove_phone(phone)
         profile = me._mart369_profile()
@@ -623,6 +648,7 @@ class Mart369PhoneApi(http.Controller):
             user = self._switch_to(record, owner, me)
             profile = user._mart369_profile()
             profile['merged'] = True
+            profile['joined'] = {'orders': 0, 'addresses': getattr(self, '_mart369_moved', 0)}
             return self._json(profile)
         me.partner_id.sudo().write({'email': email, 'mart369_email_verified': True})
         return self._json(me._mart369_profile())

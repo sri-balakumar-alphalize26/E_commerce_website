@@ -287,11 +287,20 @@ class Mart369Cart(models.AbstractModel):
         return notes
 
     @api.model
+    def _mart369_quick_on(self, company=None):
+        """Is this company offering Quick and Express? (Delivery > Settings.)"""
+        company = company or self.env.company
+        return bool(getattr(company.sudo(), 'mart369_quick_on', True))
+
+    @api.model
     def _mart369_offer(self, product, qty=1, where=None, variant=None):
         """{'mode', 'branch', 'when'?, 'cargo'?, 'maybe'?} for one line: the
         hub rules' full answer when they are on, else `_mart369_mode_of`'s
         (ours or the WhatsApp bridge's)."""
         where = where or {}
+        if not self._mart369_quick_on():
+            # Quick and Express switched off: one delivery, the Express way.
+            return {'mode': EXPRESS, 'branch': self.env['stock.warehouse'].browse()}
         if where.get('hubs') is not None:
             return self._mart369_hub_offer(product, qty, where, variant=variant)
         mode, branch = self._mart369_mode_of(product, qty, where, variant=variant)

@@ -40,7 +40,7 @@ import PinPicker from "@/components/home/PinPicker";
 
 /* The three shopper feeds this screen can change under a customer's feet. A
    staff edit that leaves them cached is an edit nobody sees. */
-const SHOPPER_FEEDS = ["/cart/rules", "/slots", "/serviceability"];
+const SHOPPER_FEEDS = ["/cart/rules", "/slots", "/serviceability", "/home"];
 
 const TABS = [
   ["settings", "Settings"],
@@ -211,6 +211,7 @@ function draftOf(page) {
   (page.routes?.cells || []).forEach((c) => { cells[`${c.from}-${c.to}`] = { ...c }; });
   return {
     mode: page.mode,
+    quickOn: page.quickOn !== false,
     branches: (page.branches || []).map((b) => ({ ...b, quickKm: asText(b.quickKm), maybeKm: asText(b.maybeKm),
       quickFee: asText(b.quickFee), expressFee: asText(b.expressFee), freeAbove: asText(b.freeAbove) })),
     cells,
@@ -239,12 +240,12 @@ const STATE_WORD = { ok: "Ready", wait: "Setting up", todo: "Needs you", off: "N
    name and no detail line). Saved with Save all; a slot is never deleted,
    it is switched off. */
 let newSlotCount = 0;
-function SlotTable({ page, draft, set, errs }) {
+function SlotTable({ page, draft, set, errs, one = false }) {
   const sp = page.slots || {};
   const rk = (s) => s.id || s.key;
   const add = () => set((d) => {
     newSlotCount += 1;
-    d.slots.push({ id: null, key: `new-${newSlotCount}`, mode: "quick", kind: "window", heading: "Today",
+    d.slots.push({ id: null, key: `new-${newSlotCount}`, mode: one ? "all" : "quick", kind: "window", heading: "Today",
       detail: sp.detail ? "6 - 8 PM" : "", dayOffset: "0", fromHour: "18", toHour: "20", orderBefore: "24",
       fee: "0", capacity: "0", active: true });
   });
@@ -263,11 +264,11 @@ function SlotTable({ page, draft, set, errs }) {
             <th className="ad-num">Order before</th><th className="ad-num">Extra fee</th><th className="ad-num">Orders per slot</th></tr></thead>
           <tbody>
             {!draft.slots.length && <tr><td colSpan={11} className="ad-hint">No slots yet. Add one below.</td></tr>}
-            {draft.slots.map((s, i) => (
+            {draft.slots.map((s, i) => (one && s.mode === "quick") ? null : (
               <tr key={rk(s)} className={s.active ? "" : "ds-muted"}>
                 <td><Switch on={s.active} label={`Slot ${s.heading || ""} on`} onChange={(v) => set((d) => { d.slots[i].active = v; })} /></td>
-                <td><select className="ds-in" value={s.mode} aria-label="Delivery" onChange={upd(i, "mode")}>
-                  {(sp.modes || []).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</select>
+                <td><select className="ds-in" value={s.mode} aria-label="Delivery" onChange={upd(i, "mode")} disabled={one}>
+                  {(sp.modes || []).filter((o) => !one || o.key === "all").map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</select>
                   <Err errs={errs} k={`slots|${rk(s)}|mode`} /></td>
                 <td><select className="ds-in" value={s.kind} aria-label="Kind" onChange={upd(i, "kind")}>
                   {(sp.kinds || []).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</select>
@@ -317,6 +318,7 @@ function SettingsPanel({ page, busy, onSave, onRun, onEditBranch, onTab, done })
     setSaving(true); setErrs({}); setBanner("");
     const body = {
       mode: draft.mode,
+      quickOn: draft.quickOn,
       branches: draft.branches.map((b) => ({ id: b.id, pin: b.pin, quick: b.quick, quickKm: b.quickKm,
         maybeKm: b.maybeKm, ownFees: b.ownFees, quickFee: b.quickFee, expressFee: b.expressFee, freeAbove: b.freeAbove })),
       cells: Object.values(draft.cells).filter((c) => c.arrives),
@@ -337,6 +339,9 @@ function SettingsPanel({ page, busy, onSave, onRun, onEditBranch, onTab, done })
     }
   };
   const discard = () => { setDraft(draftOf(page)); setErrs({}); setBanner(""); };
+  /* The button under the Quick and Express switch: to the part of this page
+     that sets it up. */
+  const goTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
     <div className="ds">
@@ -381,8 +386,28 @@ function SettingsPanel({ page, busy, onSave, onRun, onEditBranch, onTab, done })
 
       {banner && <p className="ad-hint ad-hint-warn ds-banner"><Icon n="info" size={14} /><span>{banner}</span></p>}
 
+      {/* Quick and Express on or off (4 Dec 2026). The button under the switch
+          follows it: on, it goes to the Quick and Express setup (branches and
+          their map pins, then fees and slots); off, to the one delivery's fee
+          and slots. Quick-only parts are hidden while it is off. */}
+      <section className="ds-card ds-qe" id="ds-qe">
+        <div className="ds-box-h">
+          <Switch on={draft.quickOn} label="Quick and Express" onChange={(v) => set((d) => { d.quickOn = v; })} />
+          <span><b>Quick and Express</b>
+            <small>{draft.quickOn
+              ? "On: items near a branch come Quick, everything else Express. Each has its own fee and slots."
+              : "Off: one delivery for everything. Customers never see Quick or Express. The fee and slots below are used."}</small>
+          </span>
+        </div>
+        <button className="ad-btn ds-qe-go" onClick={() => goTo(draft.quickOn ? "ds-branches" : "ds-fees")}>
+          <Icon n={draft.quickOn ? "pin" : "truck"} size={16} />
+          {draft.quickOn ? "Set up Quick and Express" : "Set up delivery"}<Icon n="right" size={16} />
+        </button>
+        {draft.quickOn !== (page.quickOn !== false) && <small className="ad-hint">Save all to switch it {draft.quickOn ? "on" : "off"} for customers.</small>}
+      </section>
+
       {/* how we deliver */}
-      <section className="ds-card">
+      {draft.quickOn && <section className="ds-card">
         <h3>How we deliver</h3>
         <div className="ds-modes">
           {[["one", "One area", "Each branch delivers near itself. Anything farther goes Express from wherever it is, with no branch-to-branch times."],
@@ -395,10 +420,10 @@ function SettingsPanel({ page, busy, onSave, onRun, onEditBranch, onTab, done })
               </label>
             ))}
         </div>
-      </section>
+      </section>}
 
       {/* branches */}
-      <section className="ds-card">
+      {draft.quickOn && <section className="ds-card" id="ds-branches">
         <h3>Branches <small>A branch is a warehouse. Its pin and Quick are kept the same on its WhatsApp delivery shop.</small></h3>
         <div className="ad-table-wrap">
           <table className="ad-table ds-table">
@@ -432,10 +457,10 @@ function SettingsPanel({ page, busy, onSave, onRun, onEditBranch, onTab, done })
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
 
       {/* between branches */}
-      {draft.mode === "many" && (
+      {draft.quickOn && draft.mode === "many" && (
         <section className="ds-card" id="ds-routes">
           <h3>Between branches <small>Row: where the product is. Column: the branch nearest the customer.</small></h3>
           {hubs.length < 2 ? <p className="ad-hint">Put at least two branches on the map to use this.</p> : (
@@ -481,7 +506,9 @@ function SettingsPanel({ page, busy, onSave, onRun, onEditBranch, onTab, done })
       <section className="ds-card" id="ds-fees">
         <h3>Fees</h3>
         <div className="ds-two">
-          {[["quick", "Quick delivery", "From a branch near the customer."], ["all", "Express delivery", "Everything else, including from another branch."]].map(([mode, t, h]) => {
+          {(draft.quickOn
+            ? [["quick", "Quick delivery", "From a branch near the customer."], ["all", "Express delivery", "Everything else, including from another branch."]]
+            : [["all", "Delivery", "Every order, while Quick and Express are off."]]).map(([mode, t, h]) => {
             const f = draft.fees[mode];
             if (!f) return null;
             const upd = (key) => (e) => set((d) => { d.fees[mode][key] = e.target.value; });
@@ -512,7 +539,7 @@ function SettingsPanel({ page, busy, onSave, onRun, onEditBranch, onTab, done })
             <small>Optional for the customer, on the website checkout and the WhatsApp order page. Off: everyone gets the soonest delivery.</small>
           </span>
         </div>
-        <SlotTable page={page} draft={draft} set={set} errs={errs} />
+        <SlotTable page={page} draft={draft} set={set} errs={errs} one={!draft.quickOn} />
       </section>
 
       {/* whatsapp */}

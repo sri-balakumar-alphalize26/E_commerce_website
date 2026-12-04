@@ -44,6 +44,7 @@ export function draftOf(page) {
     }
     return {
         mode: page.mode,
+        quickOn: page.quickOn !== false,
         branches: (page.branches || []).map((b) => ({
             ...b, quickKm: str(b.quickKm), maybeKm: str(b.maybeKm),
             quickFee: str(b.quickFee), expressFee: str(b.expressFee), freeAbove: str(b.freeAbove),
@@ -159,7 +160,7 @@ export class DeliverySettings extends Component {
     addSlot() {
         this.newSlots = (this.newSlots || 0) + 1;
         this.state.draft.slots.push({
-            id: null, key: `new-${this.newSlots}`, mode: "quick", kind: "window",
+            id: null, key: `new-${this.newSlots}`, mode: this.state.draft.quickOn ? "quick" : "all", kind: "window",
             heading: _t("Today"), detail: this.state.page.slots?.detail ? "6 - 8 PM" : "",
             dayOffset: "0", fromHour: "18", toHour: "20", orderBefore: "24",
             fee: "0", capacity: "0", active: true,
@@ -170,12 +171,20 @@ export class DeliverySettings extends Component {
         return s.id || s.key;
     }
 
+    /** The button under the Quick and Express switch: to the part of this
+     *  page that sets it up - branches when on, the one fee when off. */
+    goSetUp() {
+        const id = this.state.draft.quickOn ? "dz-branches" : "dz-fees";
+        document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
     // -------------------------------------------------------------- actions
 
     async save() {
         const d = this.state.draft;
         const body = {
             mode: d.mode,
+            quickOn: d.quickOn,
             branches: d.branches.map((b) => ({
                 id: b.id, pin: b.pin, quick: b.quick, quickKm: b.quickKm, maybeKm: b.maybeKm,
                 ownFees: b.ownFees, quickFee: b.quickFee, expressFee: b.expressFee, freeAbove: b.freeAbove,

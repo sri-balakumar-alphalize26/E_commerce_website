@@ -79,3 +79,14 @@ class TestDeliverySettingsWhatsapp(TransactionCase):
         made = Slot.search([('name', '=', 'Zz In 3 days')])
         self.assertEqual((made.mode, made.kind, made.day_offset, made.fee),
                          (THEIRS['all'], 'days', 3, 5.0))
+
+    def test_quick_and_express_off_reaches_whatsapp(self):
+        """4 Dec 2026: the website switch also sets "Offer Quick Delivery"."""
+        s = self.env['sa.delivery.settings'].get_settings()
+        if 'quick_enabled' not in s._fields:
+            self.skipTest('no Offer Quick Delivery field here')
+        self.assertTrue(self.Page.mart369_settings_save({'quickOn': False})['ok'])
+        self.assertFalse(s.quick_enabled)
+        self.assertFalse(self.env.company.mart369_quick_on)
+        self.assertTrue(self.Page.mart369_settings_save({'quickOn': True})['ok'])
+        self.assertTrue(s.quick_enabled)

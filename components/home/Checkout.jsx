@@ -174,19 +174,21 @@ function AddressStep({ addresses, onSaveAddress, formMeta, me, selected, onSelec
 }
 
 /* ---------------- 2 slot ---------------- */
-function SlotStep({ bill, slots, slot, setSlot, onContinue, busy = false }) {
+function SlotStep({ bill, slots, slot, setSlot, onContinue, busy = false, one = false }) {
+  /* Quick and Express off: one delivery, called just that. */
+  const name = (g) => (one ? "Delivery" : g === "quick" ? "Quick" : "Express");
   return (
     <>
       {["quick", "all"].map((g) => bill.groups[g].length > 0 && (
         <div key={g} className={"co-slotgroup co-slot-" + g}>
           <div className="co-slot-head">
-            <b><Icon n={g === "quick" ? "bolt" : "truck"} size={15} className={g === "quick" ? "hm-fill" : ""} />{g === "quick" ? "Quick" : "Express"} · {bill.groups[g].reduce((s, l) => s + l.qty, 0)} items</b>
+            <b><Icon n={g === "quick" ? "bolt" : "truck"} size={15} className={g === "quick" ? "hm-fill" : ""} />{name(g)} · {bill.groups[g].reduce((s, l) => s + l.qty, 0)} items</b>
             <span className="co-thumbs">
               {bill.groups[g].slice(0, 5).map((l, k) => <span key={l.p.id} style={{ "--k": k }}><Thumb p={l.p} /></span>)}
               {bill.groups[g].length > 5 && <em>+{bill.groups[g].length - 5}</em>}
             </span>
           </div>
-          {g === "all" && bill.movedToExpress > 0 && (
+          {g === "all" && !one && bill.movedToExpress > 0 && (
             <p className="co-moved">
               <Icon n="info" size={13} />
               {bill.movedToExpress} item{bill.movedToExpress === 1 ? "" : "s"} ship{bill.movedToExpress === 1 ? "s" : ""} Express
@@ -199,7 +201,7 @@ function SlotStep({ bill, slots, slot, setSlot, onContinue, busy = false }) {
           {slots[g].length === 0 && (
             <p className="co-moved"><Icon n="clock" size={13} />{g === "quick" ? "We deliver as soon as we can." : "We deliver on the next available day."}</p>
           )}
-          <div className="co-slots" role="radiogroup" aria-label={`${g === "quick" ? "Quick" : "Express"} delivery slot`}>
+          <div className="co-slots" role="radiogroup" aria-label={`${name(g)} delivery slot`}>
             {slots[g].map((s, k) => {
               const on = slot[g] === s.key;
               return (
@@ -543,13 +545,17 @@ function PaySheet({ job, amount, onDone, onFail, onCancel, onRetry, onChangeMeth
 }
 
 /* ---------------- page ---------------- */
+/* Set before the reload that follows joining two accounts. */
+const PICK_ADDRESS = "369mart.checkout.pickAddress";
+
 export default function CheckoutPage({
   cart, byId, draft = {}, addresses, onSaveAddress, addressForm, me, address, onSelectAddress, addrBusy = false,
-  walletBalance = 0, walletOn = true, onBack, onPlaced, ready = true,
+  walletBalance = 0, walletOn = true, onBack, onPlaced, ready = true, onContactAdded,
 }) {
   /* The cart's pick, or a code typed here in "Enter coupon code". */
   const [coupon, setCoupon] = useState(draft.coupon || null);
-  const { rules, coupons } = useRules();
+  const { rules, coupons, quickOn } = useRules();
+  const one = !quickOn;
   const slots = useSlots();
   const [step, setStep] = useState(address ? 2 : 1);
   const [slot, setSlot] = useState({ quick: "now", all: "std" });
@@ -562,7 +568,7 @@ export default function CheckoutPage({
      into the next bill, so it reads the last answer rather than waiting on
      the one it is about to ask for. */
   const modesSeen = useRef(null);
-  const shape = useMemo(() => computeBill({ cart, byId, modes: modesSeen.current }), [cart, byId, modesSeen.current]); // eslint-disable-line
+  const shape = useMemo(() => computeBill({ cart, byId, modes: modesSeen.current, one }), [cart, byId, modesSeen.current, one]); // eslint-disable-line
   const chosen = slots.all.find((s) => s.key === slot.all);
   const priority = shape.groups.all.length ? Number(chosen?.fee) || 0 : 0;
   const [usePoints, setUsePoints] = useState(false);
@@ -606,6 +612,21 @@ export default function CheckoutPage({
     if (place.error?.data?.needPhone) { place.clearError(); setPhoneAdded(false); setAskPhone(true); }
   }, [place.error]); // eslint-disable-line
   useEffect(() => { if (!address && addresses.length === 0) setStep(1); }, [address, addresses.length]);
+  /* Just joined to the account the number was on: both accounts' addresses
+     are here now, so the customer picks which one this order goes to. */
+  useEffect(() => {
+    let pick = false;
+    try { pick = sessionStorage.getItem(PICK_ADDRESS) === "1"; } catch (e) {}
+    if (!pick || addresses.length === 0) return;
+    try { sessionStorage.removeItem(PICK_ADDRESS); } catch (e) {}
+    if (addresses.length > 1) setStep(1);
+  }, [addresses.length]);
+  /* A number or e-mail added here: Home reads the account again (so it is
+     never asked twice), or reloads the page after joining two accounts. */
+  const contactDone = (r) => {
+    if (r?.merged) { try { sessionStorage.setItem(PICK_ADDRESS, "1"); } catch (e) {} }
+    if (onContactAdded) onContactAdded(r); else if (r?.merged) window.location.reload();
+  };
 
   const gross = bill.total;
   const walletUsed = walletUse && walletOn ? Math.min(walletBalance, gross) : 0;
@@ -808,7 +829,7 @@ export default function CheckoutPage({
       <Progress step={step} />
 
       {bill.blocked && (
-        <div className="co-card co-warn"><Icon n="info" size={18} /><p>Your Quick items are below the {money(rules.quick.minOrder)} minimum.</p><button className="co-link" onClick={onBack}>Edit cart</button></div>
+        <div className="co-card co-warn"><Icon n="info" size={18} /><p>{one ? "Your order is" : "Your Quick items are"} below the {money((one ? rules?.all : rules?.quick)?.minOrder || 0)} minimum.</p><button className="co-link" onClick={onBack}>Edit cart</button></div>
       )}
 
       <div className="co-grid">
@@ -819,7 +840,7 @@ export default function CheckoutPage({
               selected={address} onSelect={onSelectAddress} onContinue={() => setStep(2)} busy={addrBusy} />
           </Step>
           <Step n={2} icon="clock" title={slots.off ? "Delivery" : "Delivery slot"} open={step === 2} done={step > 2} summary={step > 2 ? slotLabel : ""} onEdit={() => setStep(2)}>
-            <SlotStep bill={bill} slots={slots} slot={slot} setSlot={setSlot} busy={place.busy} onContinue={toPayment} />
+            <SlotStep bill={bill} slots={slots} slot={slot} setSlot={setSlot} busy={place.busy} onContinue={toPayment} one={one} />
           </Step>
           <Step n={3} icon="card" title="Payment" open={step === 3} done={false}>
             <div key={nudge} className={nudge ? "co-nudge" : ""}>
@@ -829,7 +850,7 @@ export default function CheckoutPage({
                     ? <p className="co-muted co-small"><button type="button" className="co-link" onClick={() => setInvoiceOpen(true)}>E-mail for your invoice (optional)</button></p>
                     : <AddEmailBox title="E-mail for your invoice (optional)" text="We'll send a 6-digit code to check it. You can place the order without it."
                         onSkip={() => setInvoiceOpen(false)} skipLabel="Not now"
-                        onDone={(r) => { setInvoiceEmail(r?.email || "added"); setInvoiceOpen(false); if (r?.merged) window.location.reload(); }} />}
+                        onDone={(r) => { setInvoiceEmail(r?.email || "added"); setInvoiceOpen(false); contactDone(r); }} />}
                 </div>
               )}
               {invoiceEmail && <p className="co-muted co-small"><Icon n="check" size={13} /> Your invoice will come by e-mail.</p>}
@@ -897,8 +918,10 @@ export default function CheckoutPage({
         <ContactModal label="Add your mobile number" onClose={() => setAskPhone(false)}>
           <AddPhoneBox title="Add your mobile number to order"
             text="Order updates and your delivery code come on WhatsApp. We'll send a 6-digit code to this number."
-            onDone={async () => {
+            onDone={async (r) => {
               setPhoneAdded(true); setAskPhone(false); place.clearError();
+              contactDone(r);
+              if (r?.merged) return; /* the page reloads into the joined account */
               /* carry on where the customer was */
               if (step === 2 && await draftOrder()) setStep(3);
             }} />

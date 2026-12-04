@@ -9,10 +9,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./shared";
 import { addressText } from "@/lib/address";
+import { useQuickOn } from "@/lib/delivery";
 
 
 
 export default function LocationPicker({ open, onClose, anchorSelector = ".hm-loc", addresses = [], selected, onSelect, onCheckPincode, onLocate, onAddAddress }) {
+  const one = !useQuickOn();
   const [phase, setPhase] = useState("closed");
   const [pos, setPos] = useState(null);
   const [pin, setPin] = useState("");
@@ -124,6 +126,7 @@ export default function LocationPicker({ open, onClose, anchorSelector = ".hm-lo
                 {check.ok
                   ? (check.quick ? `Quick delivery available · in ${check.eta}`
                     /* Quick is measured from the store now: a pincode alone can't say. */
+                    : one || check.quickOn === false ? `We deliver here${check.eta ? ` · ${check.eta}` : ""}`
                     : check.needPin ? "We deliver here · Use your location above to see if Quick reaches you"
                     : "Express delivery available · 2–5 days")
                   : check.error}

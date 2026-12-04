@@ -167,6 +167,15 @@ class DeliverySettingsPageWhatsapp(models.AbstractModel):
         return out
 
     @api.model
+    def _page_quick_write(self, on):
+        """Quick and Express off on the website means none on WhatsApp either:
+        his "Offer Quick Delivery" follows the switch."""
+        super()._page_quick_write(on)
+        s = self.env['sa.delivery.settings'].sudo().get_settings()
+        if 'quick_enabled' in s._fields and bool(s.quick_enabled) != bool(on):
+            s.write({'quick_enabled': bool(on)})
+
+    @api.model
     def _page_whatsapp_write(self, vals):
         s = self.env['sa.delivery.settings'].sudo().get_settings()
         s.write({k: v for k, v in vals.items() if k in s._fields})

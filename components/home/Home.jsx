@@ -38,7 +38,7 @@ import { DeliveryContext } from "@/lib/delivery";
 
 /* One checkout, several orders: a basket from more than one hub comes as one
    order per hub, each with its own delivery, code and tracking. */
-function OrderParts({ group, parts, onOpen, onShop }) {
+function OrderParts({ group, parts, onOpen, onShop, one = false }) {
   const total = parts.reduce((s, p) => s + (Number(p.total) || 0), 0);
   return (
     <section className="hm-parts">
@@ -53,7 +53,7 @@ function OrderParts({ group, parts, onOpen, onShop }) {
             <div>
               <b>Part {p.part} of {p.parts}{p.seller?.name ? ` · ${p.seller.name}` : ""}</b>
               <small>
-                {p.mode === "quick" ? "Quick" : "Express"} · {(p.items || []).length} {(p.items || []).length === 1 ? "item" : "items"} · {money(p.total)}
+                {p.mode === "quick" ? "Quick" : one ? "Delivery" : "Express"} · {(p.items || []).length} {(p.items || []).length === 1 ? "item" : "items"} · {money(p.total)}
               </small>
               {p.eta ? <small>{p.eta}</small> : null}
             </div>
@@ -102,7 +102,7 @@ function ModeToggle({ mode, onMode, copy }) {
   );
 }
 
-function StoreHeader({ unread = 0, notes, onNav, count, mode, onMode, modeText, onCart, onAccount, address, onLoc, locOpen, onSearch, onHome, onOffers, onBuyAgain, route, query }) {
+function StoreHeader({ one = false, unread = 0, notes, onNav, count, mode, onMode, modeText, onCart, onAccount, address, onLoc, locOpen, onSearch, onHome, onOffers, onBuyAgain, route, query }) {
   const [scrolled, setScrolled] = useState(false);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -118,7 +118,8 @@ function StoreHeader({ unread = 0, notes, onNav, count, mode, onMode, modeText, 
         <a className="hm-logo" href="/" aria-label="369 Mart home" onClick={(e) => { if (onHome) { e.preventDefault(); onHome(); } }}>
           <Logo />
         </a>
-        <ModeToggle mode={mode} onMode={onMode} copy={modeText} />
+        {/* Quick and Express off (Delivery > Settings): one shop, no tabs. */}
+        {!one && <ModeToggle mode={mode} onMode={onMode} copy={modeText} />}
         <button className={"hm-loc" + (locOpen ? " hm-loc-open" : "")} onClick={onLoc} aria-haspopup="dialog" aria-expanded={!!locOpen}>
           <span className="hm-loc-ic" key={mode + (address?.id || "")}><Icon n={mode === "quick" ? "bolt" : "truck"} size={18} className={mode === "quick" ? "hm-fill" : ""} /></span>
           <span className="hm-loc-txt" key={address?.id || "none"}>
@@ -545,10 +546,14 @@ export default function Home({
   useCurrency(); /* redraw the tree the moment it arrives */
   const liveModes = useMemo(() => {
     if (!feed) return modes;
-    const { currency, ...byMode } = feed;
+    const { currency, quickOn, ...byMode } = feed; // eslint-disable-line no-unused-vars
     return { ...modes, ...byMode };
   }, [feed, modes]);
 
+  /* Quick and Express switched off: one delivery, so the shop is the Express
+     side only and the Quick tab is never shown. */
+  const one = feed?.quickOn === false;
+  useEffect(() => { if (one && mode === "quick") setMode("all"); }, [one, mode]);
   const { tabs, banners, categories, sections, freeDeliveryAt } = liveModes[mode];
   /* What the shop calls its two tabs and what it promises for each. From the
      feed, so a delivery promise can be corrected without a deploy. */
@@ -924,7 +929,8 @@ export default function Home({
       <main className="hm-wrap hm-view-checkout" key="checkout">
         <CheckoutPage cart={cart} byId={byId} draft={draft} ready={ready}
           addresses={addresses} onSaveAddress={saveAddress} addressForm={addressForm} me={me} address={address} onSelectAddress={pickAddress} addrBusy={addrAct.busy}
-          walletBalance={wallet} walletOn={walletOn} onBack={() => nav("cart")} onPlaced={orderPlaced} />
+          walletBalance={wallet} walletOn={walletOn} onBack={() => nav("cart")} onPlaced={orderPlaced}
+          onContactAdded={contactAdded} />
       </main>
     );
   } else if ((view === "track" || view === "order") && !orders.some((x) => x.id === route.param)
@@ -934,7 +940,7 @@ export default function Home({
     const parts = orders.filter((x) => x.group === route.param).sort((a, b) => (a.part || 0) - (b.part || 0));
     body = (
       <main className="hm-wrap hm-view-order" key={"parts-" + route.param}>
-        <OrderParts group={route.param} parts={parts} onOpen={(id) => nav("track", id)} onShop={() => nav("home")} />
+        <OrderParts one={one} group={route.param} parts={parts} onOpen={(id) => nav("track", id)} onShop={() => nav("home")} />
       </main>
     );
   } else if (view === "track") {
@@ -1024,7 +1030,7 @@ export default function Home({
     <WishContext.Provider value={wish}>
     <OpenContext.Provider value={openProduct}>
     <div className={"hm-page" + (count > 0 && browsing ? " hm-has-cart" : "") + (view !== "home" ? " hm-in-cart" : "") + " hm-at-" + view} data-mode={mode}>
-      <StoreHeader unread={unread} notes={me ? notes : null} onNav={nav} count={count} mode={mode} onMode={switchMode} modeText={modeText} onCart={() => nav("cart")} onAccount={onAccount || (() => nav("account"))}
+      <StoreHeader one={one} unread={unread} notes={me ? notes : null} onNav={nav} count={count} mode={mode} onMode={switchMode} modeText={modeText} onCart={() => nav("cart")} onAccount={onAccount || (() => nav("account"))}
         onHome={() => nav("home")} onOffers={() => nav("offers")} onBuyAgain={() => nav("buyagain")} route={view} query={view === "search" ? route.param || "" : ""}
         onSearch={() => { onSearch?.(); setSearchOpen(true); }} address={address} locOpen={locOpen} onLoc={() => setLocOpen(true)} />
       {withTabs && <Tabs key={"t" + mode} tabs={tabs} active={activeTab} onChange={pickTab} />}

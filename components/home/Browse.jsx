@@ -19,6 +19,7 @@ import { useRules } from "./Cart";
 import { fmtPlaced } from "./orderState";
 import { NavContext, routeToPath } from "./nav";
 import { useResource } from "@/lib/useFetch";
+import { useQuickOn } from "@/lib/delivery";
 import { absorb, cards } from "@/lib/products";
 import Logo from "@/components/Logo";
 import Dropdown from "./Dropdown";
@@ -66,6 +67,7 @@ function FilterGroup({ title, open, onToggle, children }) {
 }
 
 function Filters({ facets, f, setF, onClear }) {
+  const one = !useQuickOn();
   const [brandQ, setBrandQ] = useState("");
   const [open, setOpen] = useState({ brand: true, price: true, discount: true, rating: true, more: true });
   const brands = facets.brands.filter(([b]) => b.toLowerCase().includes(brandQ.toLowerCase()));
@@ -118,7 +120,7 @@ function Filters({ facets, f, setF, onClear }) {
 
       <FilterGroup title="More filters" {...g("more")}>
         <label className="ls-toggle"><span>In stock only</span><input type="checkbox" checked={f.inStock} onChange={(e) => setF({ inStock: e.target.checked })} /><em /></label>
-        {facets.hasQuick && facets.hasExpress && (
+        {!one && facets.hasQuick && facets.hasExpress && (
           <div className="ls-pills ls-mt">
             {[["any", "Any delivery"], ["quick", "Quick"], ["express", "Express"]].map(([k, l]) => (
               <button key={k} className={f.delivery === k ? "ls-on" : ""} onClick={() => setF({ delivery: k })}>
@@ -498,7 +500,7 @@ const singular = (w) => (w.length > 4 && /(sh|ch|x|ss)es$/.test(w) ? w.slice(0, 
    subcategories — e.g. "neem" → neem soaps, then the other bath soaps.
    A block with nothing matched falls back to the same categories, so Express
    still offers combos when only Quick had a direct hit. */
-export function searchCatalog(all, term) {
+export function searchCatalog(all, term, one = false) {
   const words = term.toLowerCase().split(/\s+/).filter(Boolean).map(singular);
   if (!words.length) return { quick: [], express: [], matches: 0 };
   const pop = (a, b) => b.popularity - a.popularity;
@@ -517,6 +519,13 @@ export function searchCatalog(all, term) {
   const cats = new Set(hits.filter((p) => p.cat).map((p) => p.cat));
   const related = all.filter((p) => !matched.has(p.id) && p.sub && subs.has(p.cat + "/" + p.sub)).sort(pop);
   const out = { matches: hits.length };
+  if (one) {
+    /* Quick and Express off: one list, everything under "express". */
+    out.quick = [];
+    out.express = [...hits, ...related];
+    if (!out.express.length && hits.length) out.express = all.filter((p) => p.cat && cats.has(p.cat)).sort(pop).slice(0, 10);
+    return out;
+  }
   ["quick", "express"].forEach((sc) => {
     let list = [...hits.filter((p) => scopeOf(p) === sc), ...related.filter((p) => scopeOf(p) === sc)];
     if (!list.length && hits.length) list = all.filter((p) => scopeOf(p) === sc && p.cat && cats.has(p.cat)).sort(pop).slice(0, 10);
@@ -692,11 +701,12 @@ export function SearchResults({ q, cart, setQty, mode = "quick" }) {
   const { data: catalog } = useResource("/catalog");
   const all = useMemo(() => cards(data?.items), [data]);
   useEffect(() => { if (all.length) absorb(all); }, [all]);
-  const found = useMemo(() => searchCatalog(all, term), [all, term]);
+  const one = !useQuickOn();
+  const found = useMemo(() => searchCatalog(all, term, one), [all, term, one]);
   const pref = mode === "all" ? "express" : "quick";
   const firstScope = found[pref].length || !found[otherScope(pref)].length ? pref : otherScope(pref);
   const [scope, setScope] = useState(firstScope);
-  useEffect(() => { setScope(firstScope); }, [term]); // eslint-disable-line
+  useEffect(() => { setScope(firstScope); }, [term, one]); // eslint-disable-line
   const other = otherScope(scope);
   const items = found[scope];
   const F = useProductFilters(items);
@@ -767,21 +777,21 @@ export function SearchResults({ q, cart, setQty, mode = "quick" }) {
   return (
     <div className="sp-page">
       <div className="sp-tools">
-        <div className="sp-scope" role="tablist" aria-label="Delivery type" ref={seg}>
+        {!one && <div className="sp-scope" role="tablist" aria-label="Delivery type" ref={seg}>
           {thumb && <span className={"sp-scope-thumb sp-thumb-" + scope} style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} aria-hidden="true" />}
           {["quick", "express"].map((sc) => (
             <button key={sc} role="tab" aria-selected={scope === sc} className={"sp-scope-btn sp-sc-" + sc} onClick={() => switchScope(sc)}>
               <Icon n={SCOPES[sc].icon} size={13} className={sc === "quick" ? "hm-fill" : ""} />{SCOPES[sc].label}<small>{found[sc].length}</small>
             </button>
           ))}
-        </div>
+        </div>}
         {items.length > 0 && <FilterBar key={scope + term} F={F} onAll={() => setDrawer(true)} />}
       </div>
 
       <section className={"sp-sec sp-sec-" + scope} key={"main-" + scope + term}>
         <div className="sp-sec-head">
-          <h2>Showing results for <q>{q}</q> in <ScopeWord scope={scope} /></h2>
-          <p>{SCOPES[scope].note}{items.length ? <> · <span key={F.results.length + "-" + F.pulse} className="ls-count-n">{F.results.length} products</span></> : null}</p>
+          <h2>Showing results for <q>{q}</q>{one ? null : <> in <ScopeWord scope={scope} /></>}</h2>
+          <p>{one ? null : SCOPES[scope].note}{items.length ? <> · <span key={F.results.length + "-" + F.pulse} className="ls-count-n">{F.results.length} products</span></> : null}</p>
         </div>
         {cats.length > 0 && (
           <div className="sp-related">

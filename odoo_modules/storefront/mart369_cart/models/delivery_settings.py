@@ -58,6 +58,8 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
         page = {
             'currency': self.env['mart369.serializable']._mart369_currency(),
             'mode': 'many' if rows.filtered('active') else 'one',
+            # Quick and Express on, or one delivery for everything (4 Dec 2026).
+            'quickOn': bool(self.env['mart369.cart']._mart369_quick_on()),
             'branches': [self._page_branch(b) for b in branches],
             'routes': {
                 'hubs': [{'id': b.id, 'name': b.name or ''} for b in hubs],
@@ -193,6 +195,8 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
     def _page_explain(self, page):
         """How delivery decides, with these settings, in sentences."""
         _ = self.env._
+        if not page.get('quickOn', True):
+            return self._page_explain_one(page)
         quick = [b for b in page['branches'] if b['quick'] and b['quickKm'] and b['pin']]
         lines = [_("The customer's map pin is measured to every branch that has the item in stock.")]
         if quick:
@@ -241,6 +245,20 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
             lines.append(_('WhatsApp orders in stock are promised within %(h)s hours, the next day '
                            'after %(c)s:00; others within %(d)s days.',
                            h=wa['quickHours'], c=wa['cutoffHour'], d=wa['expressDays']))
+        return lines
+
+    @api.model
+    def _page_explain_one(self, page):
+        """The sentences when Quick and Express are off: one delivery."""
+        _ = self.env._
+        lines = [_('Quick and Express are off: every order is one delivery, the Express way.')]
+        fee = page['fees'].get('all')
+        if fee and fee['active']:
+            lines.append(_('Fee %(f)s, free above %(x)s.', f='%g' % fee['fee'], x='%g' % fee['freeAbove'])
+                         if fee['freeAbove'] else _('Fee %s.', '%g' % fee['fee']))
+        lines.append(_('Customers pick a delivery slot if they want to (%s slots).', page['slots']['count'])
+                     if page['slots']['on'] else
+                     _('Delivery slots are off: everyone gets the soonest delivery.'))
         return lines
 
     # ---------------------------------------------------------------- save
@@ -387,6 +405,8 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
             if vals:
                 plan['fees'][mode] = vals
 
+        if 'quickOn' in payload:
+            plan['quick_on'] = bool(payload['quickOn'])
         if 'slotsOn' in payload:
             plan['slots_on'] = bool(payload['slotsOn'])
         if isinstance(payload.get('slots'), list):
@@ -394,6 +414,12 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
         if isinstance(payload.get('whatsapp'), dict):
             plan['whatsapp'] = self._page_whatsapp_check(payload['whatsapp'], errors)
         return plan
+
+    @api.model
+    def _page_quick_write(self, on):
+        """Quick and Express on or off for the company the page works in.
+        The WhatsApp bridge also tells the WhatsApp delivery settings."""
+        self.env.company.sudo().write({'mart369_quick_on': bool(on)})
 
     @api.model
     def _page_slots_check(self, rows, errors):
@@ -500,6 +526,8 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
         for mode, vals in plan.get('fees', {}).items():
             self._page_fee_write(mode, vals)
 
+        if 'quick_on' in plan:
+            self._page_quick_write(plan['quick_on'])
         if 'slots_on' in plan:
             self.env.company.sudo().write({'mart369_slots_on': plan['slots_on']})
         for record, vals in plan.get('slots', []):

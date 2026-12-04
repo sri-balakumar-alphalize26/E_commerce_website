@@ -10,6 +10,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import ProductArt from "./art";
 import { Icon, OpenContext, QtyControl, SEARCH_WORDS, Thumb, money } from "./shared";
 import { useResource } from "@/lib/useFetch";
+import { useQuickOn } from "@/lib/delivery";
 import { api } from "@/lib/api";
 import { absorb, cards } from "@/lib/products";
 
@@ -36,6 +37,7 @@ function Highlight({ text, q }) {
 }
 
 export default function SearchOverlay({ open, onClose, products, picks, cart, setQty, onSubmit, initialQuery = "", triggerSelector = ".hm-search" }) {
+  const one = !useQuickOn();
   const [phase, setPhase] = useState("closed"); // closed | open | closing
   const [q, setQ] = useState("");
   const [past, setPast] = useState([]);
@@ -278,7 +280,7 @@ export default function SearchOverlay({ open, onClose, products, picks, cart, se
                     <span className="sr-row-img"><Thumb p={p} /></span>
                     <span className="sr-row-txt">
                       <b><Highlight text={p.name} q={term} /></b>
-                      <small>{p.unit}{p.delivery ? ` · ${p.delivery}` : p.stock === 0 ? "" : " · Quick"}{p.stock === 0 ? " · out of stock" : ""}</small>
+                      <small>{p.unit}{p.delivery ? ` · ${p.delivery}` : p.stock === 0 || one ? "" : " · Quick"}{p.stock === 0 ? " · out of stock" : ""}</small>
                     </span>
                     <span className="sr-row-price">{money(p.price)}</span>
                     {p.stock === 0 ? <span className="sr-sold">Sold out</span> : <QtyControl qty={cart[p.id] || 0} id={p.id} name={p.name} onChange={(n) => { remember(term); setQty(p.id, n); }} />}

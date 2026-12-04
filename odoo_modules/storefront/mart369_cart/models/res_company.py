@@ -17,3 +17,12 @@ class ResCompany(models.Model):
              "Delivery > Slots, at the storefront checkout and on the "
              "WhatsApp order page (optional for them). Off: no slot choice "
              "for this company's orders.")
+
+    # 4 Dec 2026, owner: Quick and Express can be switched off. Off means one
+    # delivery for everything: every item goes the Express way (its fee rule,
+    # its slots, its order steps) and the shop never says Quick or Express.
+    mart369_quick_on = fields.Boolean(
+        string='Quick and Express', default=True,
+        help="On: each item is Quick or Express, as set up under Delivery. "
+             "Off: one delivery for everything, using the Express fee and "
+             "slots; customers just read \"Delivery\".")
