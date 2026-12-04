@@ -11,6 +11,7 @@
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { useSetupAction } from "@web/search/action_hook";
 import { _t } from "@web/core/l10n/translation";
 import { Layout } from "@web/search/layout";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
@@ -123,11 +124,14 @@ export class LeaveTabDialog extends Component {
         close: { type: Function },
         onSave: { type: Function },
         onDiscard: { type: Function },
+        onStay: { type: Function, optional: true },
+        leaving: { type: Boolean, optional: true },
     };
 
     pick(fn) {
-        this.props.close();
+        // The choice first, then close: closing alone means "Stay".
         fn?.();
+        this.props.close();
     }
 }
 
@@ -182,6 +186,18 @@ export class SettingsDesk extends Component {
         this.action = useService("action");
         this.notification = useService("notification");
         this.dialog = useService("dialog");
+        /* Leaving Settings with changes not saved - back, the breadcrumb,
+           another menu: ask Save / Leave without saving / Stay. Closing or
+           reloading the browser tab gets the browser's own "Leave site?". */
+        useSetupAction({
+            beforeLeave: () => this.confirmLeave(),
+            beforeUnload: (ev) => {
+                if (this.dirty) {
+                    ev.preventDefault();
+                    ev.returnValue = "";
+                }
+            },
+        });
 
         this.STORE_FIELDS = STORE_FIELDS;
         this.ALERTS = ALERTS;
@@ -280,6 +296,38 @@ export class SettingsDesk extends Component {
         const { saved, draft } = this.state;
         return !!draft?.pay?.wallet
             && JSON.stringify(saved?.pay?.wallet) !== JSON.stringify(draft.pay.wallet);
+    }
+
+    /** true: go on leaving. false: stay here. */
+    confirmLeave() {
+        if (!this.dirty) {
+            return true;
+        }
+        return new Promise((resolve) => {
+            let answered = false;
+            let chosen = false;
+            const answer = (go) => {
+                if (!answered) {
+                    answered = true;
+                    resolve(go);
+                }
+            };
+            this.dialog.add(LeaveTabDialog, {
+                leaving: true,
+                onSave: async () => {
+                    chosen = true;
+                    await this.save();
+                    // A failed save stays, with the error shown.
+                    answer(!this.dirty);
+                },
+                onDiscard: () => {
+                    chosen = true;
+                    this.reset();
+                    answer(true);
+                },
+                onStay: () => answer(false),
+            }, { onClose: () => { if (!chosen) { answer(false); } } });
+        });
     }
 
     pickTab(tab) {

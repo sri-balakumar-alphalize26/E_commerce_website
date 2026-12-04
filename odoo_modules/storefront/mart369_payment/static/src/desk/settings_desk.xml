@@ -352,11 +352,12 @@
 
     <t t-name="mart369_payment.LeaveTabDialog">
         <Dialog size="'sm'" title="'Unsaved changes'">
-            <p class="mb-0">You changed something on this tab and haven't saved it yet. Save it before moving on?</p>
+            <p class="mb-0" t-if="props.leaving">You changed something in Settings and haven't saved it yet. Save it before you leave?</p>
+            <p class="mb-0" t-else="">You changed something on this tab and haven't saved it yet. Save it before moving on?</p>
             <t t-set-slot="footer">
                 <button class="mart-btn mart-btn-primary" t-on-click="() => this.pick(this.props.onSave)">Save</button>
-                <button class="mart-btn" t-on-click="() => this.pick(this.props.onDiscard)">Discard</button>
-                <button class="mart-btn" t-on-click="() => this.pick()">Stay</button>
+                <button class="mart-btn" t-on-click="() => this.pick(this.props.onDiscard)"><t t-if="props.leaving">Leave without saving</t><t t-else="">Discard</t></button>
+                <button class="mart-btn" t-on-click="() => this.pick(this.props.onStay)">Stay here</button>
             </t>
         </Dialog>
     </t>
