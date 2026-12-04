@@ -15,6 +15,7 @@ export const MESSAGE_WORDS = [
     ["eta", _t("delivery time"), _t("Delivery time")],
     ["link", _t("tracking link"), _t("Tracking link")],
     ["items", _t("items"), _t("Items")],
+    ["shop", _t("shop name"), _t("Shop name")],
 ];
 
 /** The six order steps, with a line saying when each is sent. */
@@ -53,6 +54,7 @@ export const SAMPLE = {
     eta: _t("Arriving in about 30 minutes."),
     link: "https://shop.example/track/1042",
     items: _t("2 x Milk 1L, 1 x Bread"),
+    shop: "369 Mart",
 };
 
 /** "Order #%(ref)s" -> "Order #1042", for the preview. */

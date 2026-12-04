@@ -12,6 +12,7 @@
    here reaches Odoo's "/369mart/admin/review/..." through the /api/mart proxy. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import { since, clock, dateShort } from "../format";
@@ -160,6 +161,7 @@ const TABS = [
 ];
 
 export function ReviewSection({ flash }) {
+  const { name: shopName } = useBrand();
   const me = useReviewMe(60000);
   const [tab, setTabRaw] = useState("dashboard");
   const [room, setRoom] = useState({});
@@ -197,9 +199,9 @@ export function ReviewSection({ flash }) {
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
     const old = document.title;
-    document.title = (unread ? `(${unread}) ` : "") + "Review · 369 Mart";
+    document.title = (unread ? `(${unread}) ` : "") + `Review · ${shopName}`;
     return () => { document.title = old; };
-  }, [unread]);
+  }, [unread, shopName]);
 
   /* Welcome card on entering, and again after idle minutes. */
   const idleMin = me?.idleMinutes || 5;

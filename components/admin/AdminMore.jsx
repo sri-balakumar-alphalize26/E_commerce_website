@@ -1105,9 +1105,68 @@ function ShopLogoField({ value, onChange, onError }) {
             Upload logo
             <input type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} hidden />
           </label>
-          {value && <button type="button" className="ad-btn" onClick={() => onChange("")}>Use the original logo</button>}
+          {value && <button type="button" className="ad-btn" onClick={() => onChange("")}>Use the default</button>}
           <small className="ad-dim">Shown on the website and on every page sent by link (WhatsApp product page, sign and pay page). PNG with a clear background works best.</small>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* Shop name and logo (4 Dec 2026): the name customers see - separate from
+   the company name on invoices - and the logo, each with live previews of
+   where it shows. The previews use what is typed or uploaded before saving. */
+const DEFAULT_LOGO = "/brand/369mart-logo-clear.png";
+const WHITE_EDGE = "drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff)";
+
+function ShopBrandBlock({ name, logo, onName, onLogo, onError }) {
+  const n = (name || "").trim() || "369 Mart";
+  const img = logo || DEFAULT_LOGO;
+  /* Saved logos have a copy made for dark backgrounds; a new upload shows
+     itself with the white edge until it is saved. */
+  const dark = logo && logo.startsWith("/369mart/logo?") ? logo.replace("/369mart/logo?", "/369mart/logo-dark?") : img;
+  const nameRows = [
+    ["Browser tab", <span className="ad-bp-tab"><img src={img} alt="" />{n}</span>],
+    ["Footer", <span>&copy; 2026 {n}</span>],
+    ["Sign-in page", <span>Sign in to {n} with your mobile number</span>],
+    ["Order e-mail", <span><b>Your {n} order #1042 is confirmed</b><br /><small>Thank you for shopping with {n}.</small></span>],
+    ["WhatsApp update", <span>Your order is on its way. Thank you for shopping with {n}.</span>],
+    ["Sign-in code", <span>{n}: your sign-in code is 482193</span>],
+    ["Receipt and invoice title", <span><b>{n}</b> &middot; Receipt</span>],
+    ["Help chat", <span>{n} help</span>],
+    ["Payment and review pages", <span>Pay {n} &middot; Review your order from {n}</span>],
+  ];
+  const logoRows = [
+    ["Shop header", "#fff", img, false],
+    ["Sign-in panel", "#0b6e9a", dark, true],
+    ["Footer", "#0d2433", dark, true],
+    ["Admin side menu", "#14233a", dark, true],
+    ["Browser tab icon", "#eef2f5", img, false, true],
+    ["Order e-mail top", "#fff", img, false],
+    ["Receipt and invoice", "#fff", img, false],
+    ["Payment and tracking pages", "#f6f8fa", img, false],
+  ];
+  return (
+    <div className="ad-span2 ad-brand">
+      <div className="ad-brand-col">
+        <label className="ad-field">
+          <span>Shop name</span>
+          <input value={name || ""} maxLength={40} onChange={(e) => onName(e.target.value)} placeholder="369 Mart" />
+        </label>
+        <small className="ad-dim">The name customers see. Your company name on invoices stays separate.</small>
+        <h4 className="ad-brand-h">Where the name shows</h4>
+        {nameRows.map(([label, view]) => (
+          <div key={label} className="ad-bp-row"><span className="ad-bp-label">{label}</span><span className="ad-bp-view">{view}</span></div>
+        ))}
+      </div>
+      <div className="ad-brand-col">
+        <ShopLogoField value={logo || ""} onChange={onLogo} onError={onError} />
+        <h4 className="ad-brand-h">Where the logo shows</h4>
+        {logoRows.map(([label, bg, src, edge, small]) => (
+          <div key={label} className="ad-bp-row"><span className="ad-bp-label">{label}</span>
+            <span className={`ad-bp-logo${small ? " ad-bp-icon" : ""}`} style={{ background: bg }}>
+              <img src={src} alt="" style={edge ? { filter: WHITE_EDGE } : undefined} /></span></div>
+        ))}
       </div>
     </div>
   );
@@ -1277,8 +1336,9 @@ export function SettingsSection({ flash }) {
 
         {tab === "store" && (
           <div className="ad-form ad-form-pad">
-            <ShopLogoField value={draft.store.logo || ""} onChange={set("store", "logo")} onError={setErr} />
-            <Field label="Store name" value={draft.store.name} onChange={set("store", "name")} wide />
+            <ShopBrandBlock name={draft.store.shopName} logo={draft.store.logo || ""} onName={set("store", "shopName")}
+              onLogo={set("store", "logo")} onError={setErr} />
+            <Field label="Company name (on invoices)" value={draft.store.name} onChange={set("store", "name")} wide />
             <Field label="Phone" value={draft.store.phone} onChange={set("store", "phone")} />
             <Field label="Email" value={draft.store.email} onChange={set("store", "email")} type="email" />
             <Field label="Address" value={draft.store.street} onChange={set("store", "street")} wide placeholder="Door number and street" />
@@ -1286,7 +1346,7 @@ export function SettingsSection({ flash }) {
             <Field label="City" value={draft.store.city} onChange={set("store", "city")} />
             <Field label="PIN code" value={draft.store.zip} onChange={set("store", "zip")} />
             <Field label="GSTIN" value={draft.store.gstin} onChange={set("store", "gstin")} />
-            <p className="ad-hint ad-span2"><Icon n="info" size={14} />This is the company in Odoo — the same name and GSTIN print on invoices. When orders can be placed is set by the delivery slots, under Store › Delivery.</p>
+            <p className="ad-hint ad-span2"><Icon n="info" size={14} />This is your company — its name and GSTIN print on invoices. When orders can be placed is set by the delivery slots, under Store › Delivery.</p>
           </div>
         )}
 

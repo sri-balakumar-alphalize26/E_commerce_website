@@ -33,6 +33,45 @@
 
                         <!-- Store: the company in 369ai. -->
                         <div t-if="state.tab === 'store'" class="st-form">
+                            <!-- Shop name and logo, with where each shows. -->
+                            <div class="st-span2 st-brand">
+                                <div class="st-brand-col">
+                                    <label class="st-field">
+                                        <span>Shop name</span>
+                                        <input type="text" maxlength="40" placeholder="369 Mart"
+                                               t-att-value="state.draft.store.shopName"
+                                               t-on-input="(ev) => this.setField('store', 'shopName', ev.target.value)"/>
+                                    </label>
+                                    <small class="st-brand-hint">The name customers see. Your company name on invoices stays separate.</small>
+                                    <h4 class="st-brand-h">Where the name shows</h4>
+                                    <div t-foreach="nameRows" t-as="r" t-key="r[0]" class="st-bp-row">
+                                        <span class="st-bp-label" t-esc="r[0]"/>
+                                        <span class="st-bp-view"><t t-esc="r[1]"/><small t-if="r[2]" t-esc="r[2]"/></span>
+                                    </div>
+                                </div>
+                                <div class="st-brand-col">
+                                    <span class="st-brand-h">Shop logo</span>
+                                    <div class="st-logo-row">
+                                        <span class="st-logo-preview"><img t-att-src="state.draft.store.logo or '/mart369/static/description/icon.png'" alt=""/></span>
+                                        <div class="st-logo-actions">
+                                            <label class="mart-btn">
+                                                Upload logo
+                                                <input type="file" accept="image/png,image/jpeg,image/webp" hidden="" t-on-change="pickLogo"/>
+                                            </label>
+                                            <button t-if="state.draft.store.logo" type="button" class="mart-btn"
+                                                    t-on-click="() => this.setField('store', 'logo', '')">Use the default</button>
+                                            <small class="st-brand-hint">Shown on the website and on every page sent by link. PNG with a clear background works best.</small>
+                                        </div>
+                                    </div>
+                                    <h4 class="st-brand-h">Where the logo shows</h4>
+                                    <div t-foreach="logoRows" t-as="r" t-key="r.label" class="st-bp-row">
+                                        <span class="st-bp-label" t-esc="r.label"/>
+                                        <span t-attf-class="st-bp-logo {{ r.small ? 'st-bp-icon' : '' }}" t-att-style="r.bg">
+                                            <img t-att-src="r.src" t-att-style="r.style" alt=""/>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
                             <label t-foreach="STORE_FIELDS" t-as="f" t-key="f.key"
                                    t-attf-class="st-field {{ f.wide ? 'st-span2' : '' }}">
                                 <span t-esc="f.label"/>

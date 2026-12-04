@@ -10,7 +10,7 @@
  */
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
-import { useService } from "@web/core/utils/hooks";
+import { useBus, useService } from "@web/core/utils/hooks";
 import { useSetupAction } from "@web/search/action_hook";
 import { _t } from "@web/core/l10n/translation";
 import { Layout } from "@web/search/layout";
@@ -25,7 +25,7 @@ import { MAIL_BANNERS, MAIL_LINE, MESSAGE_STEPS, MESSAGE_WORDS, toCodes, toPrevi
 const MODEL = "mart369.config";
 
 const STORE_FIELDS = [
-    { key: "name", label: _t("Store name"), wide: true },
+    { key: "name", label: _t("Company name (on invoices)"), wide: true },
     { key: "phone", label: _t("Phone") },
     { key: "email", label: _t("Email"), type: "email" },
     { key: "street", label: _t("Address"), wide: true, placeholder: _t("Door number and street") },
@@ -33,6 +33,21 @@ const STORE_FIELDS = [
     { key: "city", label: _t("City") },
     { key: "zip", label: _t("PIN code") },
     { key: "gstin", label: _t("GSTIN") },
+];
+
+// Shop name and logo (4 Dec 2026): the previews of where each shows.
+const DEFAULT_LOGO = "/mart369/static/description/icon.png";
+const WHITE_EDGE = "filter: drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff)";
+const LOGO_SPOTS = [
+    // label, background, dark copy with white edge, small icon
+    [_t("Shop header"), "#fff", false, false],
+    [_t("Sign-in panel"), "#0b6e9a", true, false],
+    [_t("Footer"), "#0d2433", true, false],
+    [_t("Admin side menu"), "#14233a", true, false],
+    [_t("Browser tab icon"), "#eef2f5", false, true],
+    [_t("Order e-mail top"), "#fff", false, false],
+    [_t("Receipt and invoice"), "#fff", false, false],
+    [_t("Payment and tracking pages"), "#f6f8fa", false, false],
 ];
 
 const ALERTS = [
@@ -189,6 +204,15 @@ export class SettingsDesk extends Component {
         /* Leaving Settings with changes not saved - back, the breadcrumb,
            another menu: ask Save / Leave without saving / Stay. Closing or
            reloading the browser tab gets the browser's own "Leave site?". */
+        /* Asked straight on the web client's own "anything not saved?" call
+           too (back, breadcrumb, menu all send it), so the question never
+           depends on the action hook alone. confirmLeave opens one pop-up
+           however many times it is asked. */
+        useBus(this.env.bus, "CLEAR-UNCOMMITTED-CHANGES", (ev) => {
+            if (Array.isArray(ev.detail)) {
+                ev.detail.push(() => this.confirmLeave());
+            }
+        });
         useSetupAction({
             beforeLeave: () => this.confirmLeave(),
             beforeUnload: (ev) => {
@@ -245,6 +269,62 @@ export class SettingsDesk extends Component {
     }
 
     // ---------------------------------------------------------------- state
+
+    // ------------------------------------------------- shop name and logo
+
+    get shopName() {
+        return ((this.state.draft.store || {}).shopName || "").trim() || "369 Mart";
+    }
+
+    get nameRows() {
+        const n = this.shopName;
+        return [
+            [_t("Browser tab"), n, ""],
+            [_t("Footer"), `© 2026 ${n}`, ""],
+            [_t("Sign-in page"), _t("Sign in to %s with your mobile number", n), ""],
+            [_t("Order e-mail"), _t("Your %s order #1042 is confirmed", n), _t("Thank you for shopping with %s.", n)],
+            [_t("WhatsApp update"), _t("Your order is on its way. Thank you for shopping with %s.", n), ""],
+            [_t("Sign-in code"), _t("%s: your sign-in code is 482193", n), ""],
+            [_t("Receipt and invoice title"), `${n} · ${_t("Receipt")}`, ""],
+            [_t("Help chat"), _t("%s help", n), ""],
+            [_t("Payment and review pages"), _t("Pay %s · Review your order from %s", n, n), ""],
+        ];
+    }
+
+    get logoRows() {
+        const logo = (this.state.draft.store || {}).logo || "";
+        const img = logo || DEFAULT_LOGO;
+        // A saved logo has its dark copy; a new upload shows itself until saved.
+        const dark = logo.startsWith("/369mart/logo?") ? logo.replace("/369mart/logo?", "/369mart/logo-dark?") : img;
+        return LOGO_SPOTS.map(([label, bg, onDark, small]) => ({
+            label, small,
+            bg: `background: ${bg}`,
+            src: onDark ? dark : img,
+            style: onDark ? WHITE_EDGE : "",
+        }));
+    }
+
+    pickLogo(ev) {
+        const file = ev.target.files && ev.target.files[0];
+        ev.target.value = "";
+        if (!file) {
+            return;
+        }
+        if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+            this.state.error = _t("The logo must be a PNG, JPG or WebP picture.");
+            return;
+        }
+        if (file.size > 3 * 1024 * 1024) {
+            this.state.error = _t("The logo is too big - please use one under 3 MB.");
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            this.state.error = "";
+            this.setField("store", "logo", String(reader.result));
+        };
+        reader.readAsDataURL(file);
+    }
 
     get group() {
         return { payments: "pay", products: "visibility" }[this.state.tab] || this.state.tab;
@@ -303,7 +383,11 @@ export class SettingsDesk extends Component {
         if (!this.dirty) {
             return true;
         }
-        return new Promise((resolve) => {
+        // Asked twice for one leave (hook + bus): the same open pop-up answers both.
+        if (this._leaving) {
+            return this._leaving;
+        }
+        this._leaving = new Promise((resolve) => {
             let answered = false;
             let chosen = false;
             const answer = (go) => {
@@ -328,6 +412,9 @@ export class SettingsDesk extends Component {
                 onStay: () => answer(false),
             }, { onClose: () => { if (!chosen) { answer(false); } } });
         });
+        const leaving = this._leaving;
+        leaving.finally(() => { if (this._leaving === leaving) { this._leaving = null; } });
+        return leaving;
     }
 
     pickTab(tab) {
