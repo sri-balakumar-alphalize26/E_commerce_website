@@ -8,6 +8,7 @@
    Same look as the sign-in card (si-* classes).
    ========================================================================== */
 import { useEffect, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { createPortal } from "react-dom";
 import { useDialog } from "@/lib/useDialog";
 import { CodeInput, PasswordInput, PhoneInput, Spinner } from "./SignIn";
@@ -201,9 +202,10 @@ function SignInOther({ flow }) {
 }
 
 function MergeStep({ flow, what }) {
+  const { name: shopName } = useBrand();
   return (
     <div className="si-form">
-      <p className="si-sub">{flow.mergeText || `This ${what} already belongs to a 369 Mart account. Use that account from now on?`}</p>
+      <p className="si-sub">{flow.mergeText || `This ${what} already belongs to a ${shopName} account. Use that account from now on?`}</p>
       {flow.error && <p className="si-err" role="alert">{flow.error}</p>}
       <button className="si-btn" type="button" disabled={flow.busy} onClick={() => flow.verify(flow.otp, true)}>
         {flow.busy ? <><Spinner />Joining…</> : "Yes, use my existing account"}

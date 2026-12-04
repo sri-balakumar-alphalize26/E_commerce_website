@@ -16,6 +16,7 @@
    123456).
    ========================================================================== */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { clearReferral, takeReferral } from "@/lib/referral";
 import { money, setCurrency, useCurrency } from "@/lib/money";
 import { useResource } from "@/lib/useFetch";
@@ -23,6 +24,7 @@ import { Thumb, firstImage } from "@/components/home/shared";
 import CountryPicker from "./CountryPicker";
 import { JoinPasswordStep, SetPasswordForm } from "./AddContact";
 import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
+import Logo from "@/components/Logo";
 import "@/components/admin/staff-signin.css";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -223,6 +225,7 @@ export function SignInCard({
   onModeChange,
   initialMode = "signin",
 }) {
+  const { name: shopName } = useBrand();
   /* phone | code | password | email | create | createemail | addphone | merge | setpw | joinpw | forgot | sent | done */
   const [mode, setMode] = useState(initialMode === "signin" ? "phone" : initialMode);
   const [dir, setDir] = useState(1);
@@ -637,13 +640,13 @@ export function SignInCard({
                 <button type="button" className="si-ghost" onClick={() => go("create")}>Create an account with this number</button>
               )}
               <p className="si-terms">
-                By continuing, you agree to 369 Mart's <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a>.
+                By continuing, you agree to {shopName}'s <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a>.
               </p>
               <button className="si-btn" type="submit" disabled={busy || !phoneOk || (usePw && !password)}>
                 {busy ? <><Spinner />{usePw ? "Signing in…" : "Sending code…"}</> : usePw ? "Sign in" : "Continue"}
               </button>
             </form>
-            <div className="si-or"><span>New to 369 Mart?</span></div>
+            <div className="si-or"><span>New to {shopName}?</span></div>
             <button type="button" className="si-ghost" onClick={() => go("create")}>Create an account</button>
             {onGuest && (
               <button type="button" className="si-guest" onClick={onGuest}>
@@ -741,7 +744,7 @@ export function SignInCard({
           <>
             <header className="si-head">
               <h1 id="si-title">Add your mobile number</h1>
-              <p>Your number is how 369 Mart knows you - on the website, the app and WhatsApp. Any orders you placed on WhatsApp join your account.</p>
+              <p>Your number is how {shopName} knows you - on the website, the app and WhatsApp. Any orders you placed on WhatsApp join your account.</p>
             </header>
             <form onSubmit={submitAddPhone} noValidate className="si-form">
               {phoneField(true)}
@@ -758,7 +761,7 @@ export function SignInCard({
           <>
             <header className="si-head">
               <h1 id="si-title">This number already has an account</h1>
-              <p>{mergeText || "This mobile number already belongs to a 369 Mart account. Use that account from now on?"}</p>
+              <p>{mergeText || `This mobile number already belongs to a ${shopName} account. Use that account from now on?`}</p>
             </header>
             <div className="si-form">
               {errFor("code") && <p className="si-err" role="alert">{errFor("code")}</p>}
@@ -917,7 +920,7 @@ export function SignInCard({
 
       {(mode === "create" || mode === "createemail") && (
         <p className="si-legal">
-          By continuing you agree to 369 Mart's <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a>.
+          By continuing you agree to {shopName}'s <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a>.
         </p>
       )}
     </section>
@@ -943,11 +946,12 @@ function useShowcase() {
 }
 
 export function SignInAside() {
+  const { name: shopName } = useBrand();
   const tiles = useShowcase();
   return (
     <aside className="si-aside" aria-label="Why sign in">
       <div className="si-aside-copy">
-        <p className="si-eyebrow">369 Mart account</p>
+        <p className="si-eyebrow">{shopName} account</p>
         <h2>One number for the website and WhatsApp.</h2>
         <ul className="si-perks">
           <li><span><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg></span>Track every order live, from packing to your door</li>
@@ -975,15 +979,15 @@ export function SignInAside() {
 }
 
 /* What the coloured panel says on each step. */
-function panelText(mode, purpose) {
+function panelText(mode, purpose, shopName = "369 Mart") {
   switch (mode) {
     case "code": return purpose === "email" || purpose === "signupemail"
       ? ["Check your e-mail", "We've sent you a 6-digit code. Type it in to continue."]
       : ["Check your WhatsApp", "We've sent you a 6-digit code. Type it in to continue."];
     case "password": return ["Almost there", "One quick check that this account is yours."];
     case "merge": return ["One account", "Keep your orders, addresses and wallet together."];
-    case "createemail": return ["Join 369 Mart", "Sign up with your e-mail. Add your mobile number next for WhatsApp updates."];
-    case "create": return ["Join 369 Mart", "One account for the website, the app and your WhatsApp orders."];
+    case "createemail": return [`Join ${shopName}`, "Sign up with your e-mail. Add your mobile number next for WhatsApp updates."];
+    case "create": return [`Join ${shopName}`, "One account for the website, the app and your WhatsApp orders."];
     case "addphone": return ["One last step", "Add your mobile number so your orders and updates reach you. You can skip it for now."];
     case "forgot": case "sent": return ["Forgot your password?", "No problem - we'll help you back in."];
     case "done": return ["Welcome", "Happy shopping!"];
@@ -998,13 +1002,14 @@ const PANEL_PICS = ["a-audio", "a-baskets", "a-chargers", "a-lighting"];
    phone the panel becomes a slim strip above the form. */
 export default function SignInPage({ banner, ...props }) {
   const [step, setStep] = useState(["phone", "signin"]);
-  const [title, line] = panelText(step[0], step[1]);
+  const { name: shopName } = useBrand();
+  const [title, line] = panelText(step[0], step[1], shopName);
   return (
     <div className="sp-page">
       <div className="sp-card">
-        <aside className="sp-panel" aria-label="369 Mart account">
-          <a className="sp-logo" href="/" aria-label="369 Mart home">
-            <img src="/brand/369mart-logo-clear.png" alt="369 Mart" width="166" height="88" />
+        <aside className="sp-panel" aria-label={`${shopName} account`}>
+          <a className="sp-logo" href="/" aria-label={`${shopName} home`}>
+            <Logo onDark />
           </a>
           <div className="sp-copy" aria-live="polite">
             <h2>{title}</h2>

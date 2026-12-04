@@ -10,6 +10,6 @@ export async function POST(req) {
     forwardFor: clientIp(req), device: req.headers.get("user-agent"),
   });
   const res = NextResponse.json(data, { status: status >= 500 ? 502 : status });
-  if (data?.ok && session) res.cookies.set(sessionCookie(session, { remember: !!remember }));
+  if (data?.ok && session) res.cookies.set(sessionCookie(session, { remember: remember !== false }));
   return res;
 }

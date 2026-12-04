@@ -442,9 +442,12 @@ p .si-link { display: inline; min-height: 0; padding: 2px 4px; margin: -2px -4px
   display: flex; flex-direction: column; gap: 18px; padding: 32px 28px 28px; color: #fff;
   background: linear-gradient(180deg, #0a6f9f, #08658f);
 }
-.sp-logo { align-self: flex-start; display: inline-flex; padding: 6px 10px; border-radius: 12px; background: #fff; }
-.sp-logo img { display: block; width: 110px; height: auto; }
-.sp-logo:focus-visible { outline: 2px solid #f7931e; outline-offset: 3px; }
+/* The logo straight on the blue panel in its real colours, no box: a thin
+   white outline that follows its shape (like a sticker) keeps the blue "369"
+   and navy "MART" clear on this blue. */
+.sp-logo { align-self: flex-start; display: inline-flex; padding: 4px; margin: -4px; border-radius: 10px; background: none; }
+.sp-logo img, .sp-logo .brand-logo { display: block; height: 60px; width: auto; max-width: 200px; }
+.sp-logo:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .sp-copy h2 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
 .sp-copy p { margin: 12px 0 0; font-size: 16px; line-height: 1.45; color: rgba(255, 255, 255, 0.88); max-width: 26ch; }
 .sp-pics { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 240px; }
@@ -485,8 +488,7 @@ p .si-link { display: inline; min-height: 0; padding: 2px 4px; margin: -2px -4px
   .sp-page { padding: 0; place-items: start stretch; background: #fff; }
   .sp-card { grid-template-columns: 1fr; border-radius: 0; box-shadow: none; max-width: none; }
   .sp-panel { flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px; }
-  .sp-logo { padding: 4px 8px; }
-  .sp-logo img { width: 72px; }
+  .sp-logo img, .sp-logo .brand-logo { height: 44px; max-width: 150px; }
   .sp-copy h2 { font-size: 18px; }
   .sp-copy p { margin-top: 2px; font-size: 12.5px; max-width: none; }
   .sp-pics { display: none; }

@@ -63,15 +63,26 @@ HAS_ACCOUNT = "You already have an account with this number. Sign in instead."
 TAKEN = "This number is already on another account. Sign in with it instead."
 TAKEN_EMAIL = ("This number is already on another account. "
                "Sign in with it to add this e-mail there.")
-MERGE_OFFER = ("This number already has a 369 Mart account with your orders and "
+MERGE_OFFER = ("This number already has a {shop} account with your orders and "
                "addresses. Add %s to it?")
 EMAIL_TAKEN = "This e-mail already has an account. Sign in instead."
 EMAIL_ON_OTHER = "This e-mail is already on another account. Sign in with it instead."
-EMAIL_MERGE_OFFER = ("This e-mail already has a 369 Mart account with your orders "
+EMAIL_MERGE_OFFER = ("This e-mail already has a {shop} account with your orders "
                      "and addresses. Add your number to it?")
 # How long after joining two accounts the closed account's password can
 # still be carried over (/369mart/auth/password/carry).
 CARRY_SECONDS = 10 * 60
+
+
+def _shop_name(env):
+    """The shop's name from Settings (mart369.config), '369 Mart' until set."""
+    try:
+        cfg = env.get('mart369.config')
+        return ((cfg.sudo()._mart369_brand() or {}).get('name') or '369 Mart') if cfg is not None else '369 Mart'
+    except Exception:
+        return '369 Mart'
+
+
 EMAIL_NOT_SENT = "We couldn't send the code. Try again in a few minutes."
 
 
@@ -384,7 +395,8 @@ class Mart369PhoneApi(http.Controller):
         if taken and not merge:
             email = me.email or ''
             return self._json({'ok': False, 'mergeOffer': True, 'email': email,
-                               'text': MERGE_OFFER % (email or 'this account')})
+                               'text': MERGE_OFFER.replace('{shop}', _shop_name(request.env))
+                                       % (email or 'this account')})
         if merge:
             email = (me.email or '').strip().lower()
             if email:
@@ -657,7 +669,7 @@ class Mart369PhoneApi(http.Controller):
             return self._code_failure(why)
         if owner and not merge:
             return self._json({'ok': False, 'mergeOffer': True, 'email': email,
-                               'text': EMAIL_MERGE_OFFER})
+                               'text': EMAIL_MERGE_OFFER.replace('{shop}', _shop_name(request.env))})
         if merge:
             phone = me.partner_id.phone if me.partner_id.mart369_phone_verified else ''
             me.partner_id.sudo().with_context(mart369_phone_proven=True).write({

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Stay signed in like Amazon or Flipkart (4 Dec 2026): a session is
+         kept for 400 days without a visit (Odoo's default is 7), and the
+         storefront's cookie lasts as long (lib/odoo.js). One setting for the
+         whole database, so back-office staff stay signed in as long too;
+         anybody can still sign out by hand. -->
+    <function model="ir.config_parameter" name="set_param"
+              eval="['sessions.max_inactivity_seconds', str(60 * 60 * 24 * 400)]"/>
+</odoo>
