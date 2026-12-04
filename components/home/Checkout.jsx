@@ -13,6 +13,7 @@
    Failure: red cross draws, card shakes, retry or change method.
    ========================================================================== */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { createPortal } from "react-dom";
 import { Icon, Thumb, money } from "./shared";
 import AddressForm from "./AddressForm";
@@ -468,6 +469,7 @@ function CountdownRing({ secs, total }) {
 }
 
 function PaySheet({ job, amount, onDone, onFail, onCancel, onRetry, onChangeMethod }) {
+  const { name: shopName } = useBrand();
   const [state, setState] = useState("working"); // working | success | failed
   const [secs, setSecs] = useState(300);
   const [error, setError] = useState("");
@@ -560,7 +562,7 @@ function PaySheet({ job, amount, onDone, onFail, onCancel, onRetry, onChangeMeth
             <div className="co-phone" aria-hidden="true">
               <span className="co-phone-notch" />
               <span className="co-notif" style={{ "--tone": app?.tone || "#0a78ab" }}>
-                <b>{app?.short || "UPI"}</b><span><strong>Payment request</strong>369 Mart · {money(amount)}</span>
+                <b>{app?.short || "UPI"}</b><span><strong>Payment request</strong>{shopName} · {money(amount)}</span>
               </span>
               <span className="co-phone-pulse" />
             </div>
@@ -689,6 +691,15 @@ export default function CheckoutPage({
     if (place.error?.data?.needPhone) { place.clearError(); setPhoneAdded(false); setAskPhone(true); }
   }, [place.error]); // eslint-disable-line
   useEffect(() => { if (!address && addresses.length === 0) setStep(1); }, [address, addresses.length]);
+  /* The saved address often arrives a moment after the page (after signing
+     in, it is still loading): the first time one does, move on from the
+     address step to the slot - once only, so tapping Address later stays. */
+  const hadAddress = useRef(!!address);
+  useEffect(() => {
+    if (hadAddress.current || !address) return;
+    hadAddress.current = true;
+    setStep((s) => (s === 1 ? 2 : s));
+  }, [address]);
   /* Just joined to the account the number was on: both accounts' addresses
      are here now, so the customer picks which one this order goes to. */
   useEffect(() => {

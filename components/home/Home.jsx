@@ -13,6 +13,7 @@
    `image` URL show the photo; items without one get a drawn placeholder.
    ========================================================================== */
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import ProductArt from "./art";
 import { Icon, OpenContext, Rail, SEARCH_WORDS, Thumb, WishContext, flyTo, money, useInView, useRailScroll } from "./shared";
 import AccountPage from "./Account";
@@ -125,6 +126,7 @@ export function SearchHint() {
 }
 
 function StoreHeader({ one = false, unread = 0, notes, onNav, count, mode, onMode, modeText, onCart, onAccount, address, onLoc, locOpen, onSearch, onHome, onOffers, onBuyAgain, route, query }) {
+  const { name: shopName } = useBrand();
   const [scrolled, setScrolled] = useState(false);
   /* Phones: once the page is scrolled, only the logo row stays stuck at the
      top; the mode switch and search row fold away (a search button stands in). */
@@ -157,7 +159,7 @@ function StoreHeader({ one = false, unread = 0, notes, onNav, count, mode, onMod
   return (
     <header ref={hdr} className={"hm-hdr" + (scrolled ? " hm-scrolled" : "") + (compact ? " hm-compact" : "")}>
       <div className="hm-wrap hm-hdr-row">
-        <a className="hm-logo" href="/" aria-label="369 Mart home" onClick={(e) => { if (onHome) { e.preventDefault(); onHome(); } }}>
+        <a className="hm-logo" href="/" aria-label={`${shopName} home`} onClick={(e) => { if (onHome) { e.preventDefault(); onHome(); } }}>
           <Logo />
         </a>
         {/* Quick and Express off (Delivery > Settings): one shop, no tabs. */}
@@ -482,7 +484,11 @@ export default function Home({
      account page asks, and checkout asks before the order is placed. */
   const [contact, setContact] = useState(null); /* "phone" | "email": the add dialog */
   const loadMe = useCallback(() => fetch("/api/auth/me").then((r) => {
-    if (r.status === 401) { setMe(null); setSignedOut(true); return null; }
+    if (r.status === 401) {
+      /* "guest": never signed in on this browser - sent to sign in plainly.
+         "expired": a sign-in the shop no longer accepts - "You were signed out". */
+      return r.json().catch(() => ({})).then((d) => { setMe(null); setSignedOut(d?.guest ? "guest" : "expired"); return null; });
+    }
     return r.ok ? r.json() : null; /* 503: the store is unreachable, not a sign-out */
   }).then((d) => {
     if (!d?.ok) return;
@@ -490,7 +496,7 @@ export default function Home({
       needPhone: !!d.needPhone && !d.staff, emailVerified: !!d.emailVerified });
   }).catch(() => {}), []);
   useEffect(() => {
-    const out = () => { setMe(null); setSignedOut(true); };
+    const out = () => { setMe(null); setSignedOut("expired"); };
     window.addEventListener("369mart:signedout", out);
     loadMe();
     return () => window.removeEventListener("369mart:signedout", out);
@@ -505,7 +511,7 @@ export default function Home({
   useEffect(() => {
     if (!signedOut || !["account", "checkout", "track", "order"].includes(view)) return;
     const here = window.location.pathname + window.location.search;
-    window.location.replace(`/login?again=1&next=${encodeURIComponent(here)}`);
+    window.location.replace(`/login?${signedOut === "expired" ? "again=1&" : ""}next=${encodeURIComponent(here)}`);
   }, [signedOut, view]);
   const [ready, setReady] = useState(!persistCart); /* true once saved cart / orders are loaded */
   const load = (k, fallback) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v ?? fallback; } catch (e) { return fallback; } };
@@ -747,6 +753,35 @@ export default function Home({
   const { unread } = notes;
   /* The order is the shop's now; there is nothing to keep here but the
      knowledge that the basket it came from is spent. */
+  /* Back after an order is done (4 Dec 2026): the receipt prints once. Coming
+     back to it with Back opens the order's tracking instead, unless the
+     customer asked for the receipt ("Receipt" on the order page). And the
+     checkout never opens again with an empty basket - the order is placed,
+     so Back lands on the shop instead of the address/slot/payment steps. */
+  const askedReceipt = useRef(null);
+  const printedRef = useRef(null);
+  if (printedRef.current === null) {
+    let ids = [];
+    try { ids = JSON.parse(sessionStorage.getItem("369mart.printed") || "[]"); } catch (e) {}
+    printedRef.current = new Set(Array.isArray(ids) ? ids : []);
+  }
+  useEffect(() => {
+    if (view !== "order" || !route.param) return;
+    const id = String(route.param);
+    if (printedRef.current.has(id) && askedReceipt.current !== id) {
+      nav("track", id, { replace: true });
+      return;
+    }
+    askedReceipt.current = null;
+    printedRef.current.add(id);
+    try { sessionStorage.setItem("369mart.printed", JSON.stringify([...printedRef.current].slice(-20))); } catch (e) {}
+  }, [view, route.param]); // eslint-disable-line
+  useEffect(() => {
+    if (ready && view === "checkout" && Object.keys(cart).length === 0 && printedRef.current.size > 0) {
+      nav("home", null, { replace: true });
+    }
+  }, [ready, view, cart]); // eslint-disable-line
+
   const orderPlaced = (o) => {
     reloadOrders();
     order.current = []; setCart({});
@@ -1009,7 +1044,7 @@ export default function Home({
       <main className="hm-wrap hm-view-track" key={"track-" + route.param}>
         {o ? (
           <OrderTrack order={o} byId={byId} onChanged={reloadOrders}
-            onBack={() => nav("account", "orders")} onReceipt={() => nav("order", o.id)} onShop={() => nav("home")}
+            onBack={() => nav("account", "orders")} onReceipt={() => { askedReceipt.current = o.id; nav("order", o.id); }} onShop={() => nav("home")}
             onReorder={reorder}
             onRefundWallet={(amt) => walletMove(amt, { kind: "refund", title: "Refund for cancelled order", sub: `Order #${o.id}` })} />
         ) : ready ? (
@@ -1026,7 +1061,7 @@ export default function Home({
             onAdd={() => setContact("email")} notNow="Not now" />
         )}
         {o && o.bill ? (
-          <ReceiptPrinter order={o} byId={byId} onTrack={() => nav("track", o.id)} onShop={() => nav("home")} />
+          <ReceiptPrinter order={o} byId={byId} onTrack={() => nav("track", o.id, { replace: true })} onShop={() => nav("home", null, { replace: true })} />
         ) : ready ? (
           <NotFoundView title="Order not found" text="This receipt isn't on this device. Your orders are listed in your account." />
         ) : <div className="co-skel"><span /><span /></div>}

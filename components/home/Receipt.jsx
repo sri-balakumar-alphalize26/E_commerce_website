@@ -248,6 +248,13 @@ export default function ReceiptPrinter({ order, byId, onTrack, onShop }) {
   };
 
   const busy = phase === "printing" || phase === "rewinding" || phase === "tearing";
+  /* Printed: it tears itself off a moment later (4 Dec 2026) - no Re-print
+     or Tear buttons to press, straight to Download / Track / Continue. */
+  useEffect(() => {
+    if (phase !== "printed") return undefined;
+    const t = setTimeout(() => { tear(); }, 900);
+    return () => clearTimeout(t);
+  }, [phase]); // eslint-disable-line
   const cod = order.method === "cod";
   const cur = order.currency; /* what this order was charged in, not what the shop quotes today */
 
@@ -268,7 +275,7 @@ export default function ReceiptPrinter({ order, byId, onTrack, onShop }) {
 
       <div className="rc-copy">
         <h1 key={phase === "torn" ? "t" : "p"}>{phase === "torn" ? "Receipt saved to your orders" : cod ? "Order placed" : "Payment successful"}</h1>
-        <p>{phase === "torn" ? `Order ${order.id}${order.slot ? ` · ${order.slot}` : ""}` : phase === "printed" ? "You're all set — keep a copy or tear it off." : "You're all set — now let the receipt roll!"}</p>
+        <p>{phase === "torn" ? `Order ${order.id}${order.slot ? ` · ${order.slot}` : ""}` : phase === "printed" ? "You're all set — tearing off your receipt…" : "You're all set — now let the receipt roll!"}</p>
       </div>
 
       <div className="rc-actions">
@@ -278,13 +285,8 @@ export default function ReceiptPrinter({ order, byId, onTrack, onShop }) {
             <button className="rc-btn rc-gold" onClick={onTrack}><Icon n="box" size={16} />Track order</button>
             <button className="rc-link" onClick={onShop}>Continue shopping</button>
           </>
-        ) : busy && phase !== "tearing" ? (
-          <button className="rc-btn rc-wait" disabled><Icon n="printer" size={16} className="rc-print-ic" />{phase === "rewinding" ? "Rewinding…" : "Printing…"}</button>
         ) : (
-          <>
-            <button className="rc-btn" onClick={reprint} disabled={busy}><Icon n="printer" size={16} />Re-print receipt</button>
-            <button className="rc-btn rc-gold" onClick={tear} disabled={busy}><Icon n="scissors" size={16} />Tear receipt</button>
-          </>
+          <button className="rc-btn rc-wait" disabled><Icon n={phase === "printing" || phase === "rewinding" ? "printer" : "scissors"} size={16} className="rc-print-ic" />{phase === "rewinding" ? "Rewinding…" : phase === "printing" ? "Printing…" : "Tearing off…"}</button>
         )}
       </div>
 
