@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Payments & Wallet',
-    'version': '19.0.1.0.9',
+    'version': '19.0.1.0.12',
     'category': 'Website',
     'summary': "Real payments, saved cards and UPI IDs, and the 369 Wallet.",
     'description': """
@@ -46,6 +46,7 @@ Staff see every payment and every wallet under **369 Mart -> Payments** and
         'views/desk_views.xml',
         'views/settings_desk_views.xml',
         'views/menus.xml',
+        'data/menu_cleanup.xml',
         # Seeds once and guards itself - see the file's own comment.
     ],
     'assets': {

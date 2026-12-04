@@ -85,6 +85,7 @@ class Mart369Whatsapp(models.AbstractModel):
                 'ref': order.mart369_ref or '',
                 'eta': order.mart369_eta or '',
                 'link': link % (order.mart369_ref or '') if '%s' in link else link,
+                'items': order._mart369_items_line(),
             }
         except (KeyError, TypeError):
             _logger.warning('mart369: bad WhatsApp wording for %s', state)

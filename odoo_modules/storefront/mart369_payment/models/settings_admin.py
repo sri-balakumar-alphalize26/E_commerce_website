@@ -147,3 +147,12 @@ class Mart369Config(models.Model):
             if wallet['refundsTo'] not in ('wallet', 'original'):
                 raise UserError(_('Choose where refunds go.'))
             Param.set_param('mart369.wallet.refunds_to', wallet['refundsTo'])
+
+    @api.model
+    def _mart369_hide_old_message_menus(self):
+        """Store > Order WhatsApp messages / Order e-mails: now in Settings."""
+        for xmlid in ('mart369_whatsapp_bridge.menu_mart369_order_wa',
+                      'mart369_email_notify.menu_mart369_order_mails'):
+            menu = self.env.ref(xmlid, raise_if_not_found=False)
+            if menu and menu.active:
+                menu.active = False

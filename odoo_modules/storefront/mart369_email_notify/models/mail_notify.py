@@ -80,6 +80,7 @@ class Mart369Mail(models.AbstractModel):
             'ref': order.mart369_ref,
             'eta': order.mart369_eta or '',
             'link': link % order.mart369_ref if '%s' in link else link,
+            'items': order._mart369_items_line(),
         }
         try:
             subject = config._mart369_mail_subject(state) % values

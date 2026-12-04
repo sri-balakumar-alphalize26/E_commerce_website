@@ -22,7 +22,7 @@ SUBJECTS = {
     'cancelled': "Order #%(ref)s was cancelled",
 }
 
-SAMPLE = {'ref': 'X', 'eta': '', 'link': ''}
+SAMPLE = {'ref': 'X', 'eta': '', 'link': '', 'items': ''}
 
 
 class Mart369Config(models.Model):
@@ -121,7 +121,7 @@ class Mart369Config(models.Model):
         except (KeyError, TypeError, ValueError):
             raise UserError(_(
                 'The %(state)s %(kind)s has a broken placeholder. Use '
-                '%%(ref)s, %%(eta)s and %%(link)s.', state=state, kind=kind))
+                '%%(ref)s, %%(eta)s, %%(link)s and %%(items)s.', state=state, kind=kind))
         return text
 
     @api.model

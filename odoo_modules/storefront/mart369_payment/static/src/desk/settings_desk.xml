@@ -88,54 +88,7 @@
                                     <button class="mart-link" t-on-click="() => this.openProviders()">Open payment providers</button>
                                 </span>
                             </p>
-                            <t t-if="state.draft.pay.wallet">
-                                <div class="st-section">
-                                    <b>369 Wallet</b>
-                                    <small>The customer's own balance: top-ups, refunds and rewards.</small>
-                                </div>
-                                <div class="st-row">
-                                    <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
-                                    <span class="st-txt">
-                                        <b>Wallet in the shop</b>
-                                        <small>The main switch. Off: no wallet anywhere - not in the profile, at checkout, for top-ups or refunds.</small>
-                                    </span>
-                                    <Switch on="walletOn" label="'369 Wallet'" disabled="state.busy"
-                                            onChange="(v) => this.setWallet('enabled', v)"/>
-                                </div>
-                                <p t-if="!walletOn" class="st-hint">
-                                    <Icon n="'info'" size="14"/>
-                                    <span>The 369 Wallet is switched off: customers don't see it, can't pay or top up with it, and refunds go to "Refund to pay back" on the order. Balances are kept and come back when it is switched on.</span>
-                                </p>
-                                <t t-foreach="[
-                                    ['limit', 'Most a wallet can hold', 'No wallet can go above this (refunds still always go in).'],
-                                    ['topupMin', 'Smallest top-up', 'The least a customer can add at a time.'],
-                                    ['topupMax', 'Largest top-up', 'The most a customer can add at a time. 0 means no limit.'],
-                                    ['capPayment', 'Most per payment', 'The most of the wallet one order can use. 0 means no limit.'],
-                                    ['capDay', 'Most per day', 'The most a customer can spend from the wallet in a day. 0 means no limit.'],
-                                    ['capMonth', 'Most per month', 'The most a customer can spend from the wallet in a month. 0 means no limit.'],
-                                ]" t-as="w" t-key="w[0]">
-                                    <div t-if="walletOn" class="st-row">
-                                        <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
-                                        <span class="st-txt"><b t-esc="w[1]"/><small t-esc="w[2]"/></span>
-                                        <span class="st-num">
-                                            <input inputmode="numeric" t-att-value="state.draft.pay.wallet[w[0]]"
-                                                   t-att-aria-label="w[1]"
-                                                   t-on-input="(ev) => this.setWallet(w[0], ev.target.value)"/>
-                                            <em t-esc="state.draft.pay.currency and state.draft.pay.currency.symbol or ''"/>
-                                        </span>
-                                    </div>
-                                </t>
-                                <div t-if="walletOn" class="st-row">
-                                    <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
-                                    <span class="st-txt">
-                                        <b>Refunds go to</b>
-                                        <small>The 369 Wallet (instant), or back the way the customer paid (staff pay it from "Refund to pay back" on the order).</small>
-                                    </span>
-                                    <Pick label="'Refunds go to'" value="state.draft.pay.wallet.refundsTo"
-                                          options="REFUNDS_TO"
-                                          onChange="(v) => this.setWallet('refundsTo', v)"/>
-                                </div>
-                            </t>
+                            <t t-call="mart369_payment.WalletRows"/>
                         </div>
 
                         <!-- Customers: how long New lasts, when Dormant starts. -->
@@ -314,6 +267,8 @@
                                 <Icon n="'info'" size="14"/>
                                 <span>The points rule is changed in one place: 369 Mart › Loyalty › Points Rules.</span>
                             </p>
+                            <!-- The same wallet rows as Payments; saved with this tab. -->
+                            <t t-call="mart369_payment.WalletRows"/>
                         </div>
 
                         <!-- Alerts: the shared settings record. -->
@@ -343,6 +298,58 @@
     </t>
 
     <!-- Leaving a tab with unsaved changes. -->
+    <!-- 369 Wallet: on Payments and on Loyalty, one set of rows. -->
+    <t t-name="mart369_payment.WalletRows">
+        <t t-if="state.draft.pay.wallet">
+                    <div class="st-section">
+                        <b>369 Wallet</b>
+                        <small>The customer's own balance: top-ups, refunds and rewards.</small>
+                    </div>
+                    <div class="st-row">
+                        <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
+                        <span class="st-txt">
+                            <b>Wallet in the shop</b>
+                            <small>The main switch. Off: no wallet anywhere - not in the profile, at checkout, for top-ups or refunds.</small>
+                        </span>
+                        <Switch on="walletOn" label="'369 Wallet'" disabled="state.busy"
+                                onChange="(v) => this.setWallet('enabled', v)"/>
+                    </div>
+                    <p t-if="!walletOn" class="st-hint">
+                        <Icon n="'info'" size="14"/>
+                        <span>The 369 Wallet is switched off: customers don't see it, can't pay or top up with it, and refunds go to "Refund to pay back" on the order. Balances are kept and come back when it is switched on.</span>
+                    </p>
+                    <t t-foreach="[
+                        ['limit', 'Most a wallet can hold', 'No wallet can go above this (refunds still always go in).'],
+                        ['topupMin', 'Smallest top-up', 'The least a customer can add at a time.'],
+                        ['topupMax', 'Largest top-up', 'The most a customer can add at a time. 0 means no limit.'],
+                        ['capPayment', 'Most per payment', 'The most of the wallet one order can use. 0 means no limit.'],
+                        ['capDay', 'Most per day', 'The most a customer can spend from the wallet in a day. 0 means no limit.'],
+                        ['capMonth', 'Most per month', 'The most a customer can spend from the wallet in a month. 0 means no limit.'],
+                    ]" t-as="w" t-key="w[0]">
+                        <div t-if="walletOn" class="st-row">
+                            <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
+                            <span class="st-txt"><b t-esc="w[1]"/><small t-esc="w[2]"/></span>
+                            <span class="st-num">
+                                <input inputmode="numeric" t-att-value="state.draft.pay.wallet[w[0]]"
+                                       t-att-aria-label="w[1]"
+                                       t-on-input="(ev) => this.setWallet(w[0], ev.target.value)"/>
+                                <em t-esc="state.draft.pay.currency and state.draft.pay.currency.symbol or ''"/>
+                            </span>
+                        </div>
+                    </t>
+                    <div t-if="walletOn" class="st-row">
+                        <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
+                        <span class="st-txt">
+                            <b>Refunds go to</b>
+                            <small>The 369 Wallet (instant), or back the way the customer paid (staff pay it from "Refund to pay back" on the order).</small>
+                        </span>
+                        <Pick label="'Refunds go to'" value="state.draft.pay.wallet.refundsTo"
+                              options="REFUNDS_TO"
+                              onChange="(v) => this.setWallet('refundsTo', v)"/>
+                    </div>
+                </t>
+    </t>
+
     <t t-name="mart369_payment.LeaveTabDialog">
         <Dialog size="'sm'" title="'Unsaved changes'">
             <p class="mb-0">You changed something on this tab and haven't saved it yet. Save it before moving on?</p>

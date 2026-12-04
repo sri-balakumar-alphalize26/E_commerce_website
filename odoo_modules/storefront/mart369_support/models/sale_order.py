@@ -17,7 +17,7 @@ other modules add their channel in `_mart369_notify_all`.
 
 import logging
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.modules import module as odoo_module
 from odoo.tools import config
 
@@ -66,6 +66,31 @@ class SaleOrder(models.Model):
                 # An update failing is not a reason for the order to stop moving.
                 _logger.exception(
                     'mart369: could not notify %s about %s', order.mart369_ref, state)
+
+    def _mart369_items_line(self, limit=4):
+        """What was ordered, in a few words for a message on a phone:
+        "2 x Milk 1L, 1 x Bread", and "+3 more" past `limit` things.
+
+        Delivery, the priority fee and a coupon are lines on the order but
+        not things the customer bought, so they stay out - as in the app's
+        basket (`_mart369_app_lines`) and the e-mail's item rows.
+        """
+        self.ensure_one()
+        names = []
+        for line in self.order_line:
+            if line.display_type or getattr(line, 'is_delivery', False) \
+                    or getattr(line, 'mart369_kind', False) or line.price_total < 0:
+                continue
+            qty = line.product_uom_qty
+            if qty <= 0:
+                continue
+            product = line.product_id.with_context(display_default_code=False)
+            name = (product.display_name or line.name or '').split('\n')[0].strip()
+            if name:
+                names.append('%g x %s' % (qty, name))
+        if len(names) > limit:
+            names = names[:limit] + [_('+%s more', len(names) - limit)]
+        return ', '.join(names)
 
 
 class Mart369NotifyJob(models.Model):

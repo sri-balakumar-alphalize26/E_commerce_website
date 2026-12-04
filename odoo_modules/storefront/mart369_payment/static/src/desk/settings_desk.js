@@ -271,7 +271,15 @@ export class SettingsDesk extends Component {
         if (!saved || !draft) {
             return false;
         }
-        return JSON.stringify(saved[this.group]) !== JSON.stringify(draft[this.group]);
+        return JSON.stringify(saved[this.group]) !== JSON.stringify(draft[this.group])
+            || (this.state.tab === "loyalty" && this.walletChanged);
+    }
+
+    /** The wallet rows also sit on the Loyalty tab, and save with it. */
+    get walletChanged() {
+        const { saved, draft } = this.state;
+        return !!draft?.pay?.wallet
+            && JSON.stringify(saved?.pay?.wallet) !== JSON.stringify(draft.pay.wallet);
     }
 
     pickTab(tab) {
@@ -493,6 +501,9 @@ export class SettingsDesk extends Component {
 
     reset() {
         this.state.draft[this.group] = copy(this.state.saved[this.group]);
+        if (this.state.tab === "loyalty" && this.state.draft.pay) {
+            this.state.draft.pay.wallet = copy(this.state.saved.pay.wallet);
+        }
         this.state.error = "";
     }
 
@@ -529,6 +540,10 @@ export class SettingsDesk extends Component {
         this.state.busy = true;
         this.state.error = "";
         try {
+            if (group === "loyalty" && this.walletChanged) {
+                // First: what comes back replaces every tab's draft.
+                await this.orm.call(MODEL, "mart369_admin_save", ["pay", { wallet: this.state.draft.pay.wallet }]);
+            }
             const settings = await this.orm.call(MODEL, "mart369_admin_save", [group, values]);
             this.take(settings);
             this.notification.add(_t("Settings saved"), { type: "success" });

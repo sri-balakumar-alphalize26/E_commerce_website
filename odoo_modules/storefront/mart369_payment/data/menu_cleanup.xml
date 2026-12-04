@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Order WhatsApp messages and Order e-mails are edited in Settings
+         (WhatsApp and Email tabs) since 4 Dec 2026: their Store menu entries
+         are hidden. The screens themselves stay. -->
+    <function model="mart369.config" name="_mart369_hide_old_message_menus"/>
+</odoo>

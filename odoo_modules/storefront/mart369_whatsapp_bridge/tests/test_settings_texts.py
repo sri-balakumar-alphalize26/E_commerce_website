@@ -21,6 +21,12 @@ class TestSettingsTexts(TransactionCase):
         self.assertIn("Customers can't sign in or get order updates until this number is connected.", xml)
         self.assertIn('waNotConnected', self._read('settings_bridge.js'))
 
+    def test_items_chip_on_the_message_screen(self):
+        with file_open('mart369_payment/static/src/desk/message_words.js') as f:
+            js = f.read()
+        self.assertIn('["items", _t("items"), _t("Items")]', js)
+        self.assertIn('items: _t("2 x Milk 1L, 1 x Bread")', js)
+
     def test_open_panel_button_and_action(self):
         self.assertIn('Open WhatsApp panel', self._read('settings_bridge.xml'))
         js = self._read('settings_bridge.js')

@@ -14,7 +14,8 @@
                     <div class="text-muted mb-3">
                         The WhatsApp message a website customer gets as their order moves, if they asked for
                         updates. Orders taken in a WhatsApp group hear everything in their own chat instead.
-                        %%(ref)s is the order number, %%(eta)s the delivery time and %%(link)s the tracking link.
+                        %%(ref)s is the order number, %%(eta)s the delivery time, %%(link)s the tracking link
+                        and %%(items)s what was ordered.
                         Empty keeps the shop's own words.
                     </div>
                     <group>

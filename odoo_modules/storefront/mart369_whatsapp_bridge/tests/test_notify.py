@@ -47,6 +47,21 @@ class TestNotify(Mart369BridgeCase):
         self.assertTrue([b for b in self._texts()
                          if b.startswith('Got it!') and order.mart369_ref in b])
 
+    def test_items_placeholder_names_the_basket(self):
+        config = self.env['mart369.config'].sudo()._get()
+        config.mart369_wa_text_placed = 'Got %(ref)s: %(items)s'
+        order = self._opted_in_order(ref='369M-TESTL')
+        self._pay(order)
+        body = [b for b in self._texts() if b.startswith('Got ')][-1]
+        items = order._mart369_items_line()
+        self.assertTrue(items)
+        self.assertIn(' x ', items)
+        self.assertIn(items, body)
+        bought = order.order_line.filtered(
+            lambda l: not l.display_type and not l.is_delivery and not l.mart369_kind)
+        for line in bought:
+            self.assertIn(line.product_id.with_context(display_default_code=False).display_name, items)
+
     def test_delivered_carries_the_invoice(self):
         order = self._opted_in_order(ref='369M-TESTI')
         self._pay(order)

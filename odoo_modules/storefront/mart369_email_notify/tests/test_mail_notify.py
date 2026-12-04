@@ -63,6 +63,16 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         self._pay(order)
         self.assertIn('We have %s' % order.mart369_ref, self._subjects())
 
+    def test_items_placeholder_names_the_basket(self):
+        self.config.mart369_mail_text_placed = 'Got it! You ordered %(items)s.'
+        order = self._place()
+        self._pay(order)
+        text = [s[2] for s in self.sent if s[2].startswith('Got it!')][-1]
+        self.assertIn(order._mart369_items_line(), text)
+        self.assertIn(' x ', text)
+        name = order.order_line[:1].product_id.with_context(display_default_code=False).display_name
+        self.assertIn(name, text)
+
     def test_order_without_website_reference_is_skipped(self):
         order = self._place()
         order.sudo().mart369_ref = False
