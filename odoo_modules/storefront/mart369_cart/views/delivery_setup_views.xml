@@ -98,5 +98,5 @@
               parent="mart369.menu_mart369_store"
               action="action_mart369_delivery_settings"
               groups="base.group_system,website.group_website_designer"
-              sequence="49"/>
+              sequence="20"/>
 </odoo>

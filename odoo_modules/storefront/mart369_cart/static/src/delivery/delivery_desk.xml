@@ -14,10 +14,6 @@
                     </p>
                 </div>
                 <div class="dv-head-act">
-                    <button t-if="state.tab === 'slots'" class="mart-btn mart-btn-primary"
-                            t-att-disabled="state.busy" t-on-click="() => this.openSlot(null)">
-                        <Icon n="'plus'" size="14"/> New slot
-                    </button>
                     <button t-if="state.tab === 'areas'" class="mart-btn mart-btn-primary"
                             t-att-disabled="state.busy" t-on-click="() => this.openArea(null)">
                         <Icon n="'plus'" size="14"/> New area
@@ -96,17 +92,18 @@
 
             <!-- =============================== fees =============================== -->
             <div t-if="state.tab === 'fees'" class="dv-rules">
+                <!-- Fees have one home (4 Dec 2026): Delivery settings. Shown here to read. -->
+                <p class="dv-onehome">
+                    <span>Delivery fees are changed in one place, Delivery settings.</span>
+                    <button type="button" class="mart-btn mart-btn-primary" t-on-click="() => this.openSettings()">Edit in Delivery settings</button>
+                </p>
                 <section t-foreach="state.rules" t-as="rule" t-key="rule.id" class="dv-rule">
                     <header>
                         <h2 t-esc="rule.modeLabel"/>
-                        <span class="mart-pill mart-t-grey" t-esc="rule.mode"/>
-                        <Switch on="draft(rule).active"
-                                label="rule.modeLabel + ' delivery on'"
-                                disabled="state.busy"
-                                onChange="(on) => this.setFee(rule, 'active', on)"/>
+                        <span t-attf-class="mart-pill {{ draft(rule).active ? 'mart-t-green' : 'mart-t-grey' }}" t-esc="draft(rule).active ? 'On' : 'Off'"/>
                     </header>
 
-                    <div class="dv-form">
+                    <fieldset disabled="disabled" class="dv-form dv-readonly">
                         <label class="dv-field"><span>Shown as</span>
                             <input type="text" placeholder="Quick"
                                    t-att-value="draft(rule).label"
@@ -127,21 +124,13 @@
                             <input type="text" inputmode="decimal" placeholder="0"
                                    t-att-value="draft(rule).fee"
                                    t-on-input="(ev) => this.setFee(rule, 'fee', ev.target.value)"/></label>
-                    </div>
+                    </fieldset>
 
                     <p class="mart-hint dv-says">
                         <t t-esc="sentence(rule)"/>
                         <t t-if="minimum(rule)"> <t t-esc="minimum(rule)"/></t>
                     </p>
 
-                    <footer>
-                        <span t-if="dirty(rule)" class="dv-unsaved">Unsaved changes</span>
-                        <button class="mart-btn mart-btn-primary"
-                                t-att-disabled="state.busy or !dirty(rule)"
-                                t-on-click="() => this.saveRule(rule)">
-                            Save <t t-esc="rule.modeLabel"/>
-                        </button>
-                    </footer>
                 </section>
 
                 <p t-if="!state.loading and !state.rules.length" class="mart-empty">
@@ -152,12 +141,17 @@
 
             <!-- ============================== slots =============================== -->
             <div t-if="state.tab === 'slots'" class="dv-table-wrap">
+                <!-- Delivery times have one home (4 Dec 2026): Delivery settings. -->
+                <p class="dv-onehome">
+                    <span>Delivery times are added and changed in one place, Delivery settings.</span>
+                    <button type="button" class="mart-btn mart-btn-primary" t-on-click="() => this.openSettings()">Edit in Delivery settings</button>
+                </p>
                 <table t-if="state.slots.length" class="dv-table">
                     <thead>
                         <tr>
                             <th>Chip</th><th>Storefront</th><th>Kind</th><th>When</th>
                             <th class="dv-num">Fee</th><th class="dv-num">Cap</th>
-                            <th>State</th><th/>
+                            <th>State</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -184,15 +178,6 @@
                             <td>
                                 <span t-if="slot.active" class="mart-pill mart-t-green">On</span>
                                 <span t-else="" class="mart-pill mart-t-grey">Off</span>
-                            </td>
-                            <td class="dv-act">
-                                <button class="mart-btn mart-btn-sm" t-att-disabled="state.busy"
-                                        t-on-click="() => this.openSlot(slot)">Edit</button>
-                                <button class="mart-btn mart-btn-sm" t-att-disabled="state.busy"
-                                        t-on-click="() => this.toggleSlot(slot)">
-                                    <t t-if="slot.active">Switch off</t>
-                                    <t t-else="">Put back</t>
-                                </button>
                             </td>
                         </tr>
                     </tbody>

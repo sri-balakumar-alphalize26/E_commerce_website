@@ -13,7 +13,7 @@
  * Save is all or nothing: a wrong value comes back under its field and
  * nothing is written.
  */
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, markup, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { useSetupAction } from "@web/search/action_hook";
@@ -57,7 +57,11 @@ export function draftOf(page) {
         slots: (page.slots?.rows || []).map((s) => ({
             ...s, key: `s${s.id}`, dayOffset: str(s.dayOffset), fromHour: str(s.fromHour), toHour: str(s.toHour),
             orderBefore: str(s.orderBefore), fee: str(s.fee), capacity: str(s.capacity),
+            confirm: s.confirm || "", sequence: str(s.sequence),
         })),
+        // "Answer a replacement within" (minutes per delivery): it was never
+        // copied here, so the boxes never showed and could not be saved.
+        replace: page.replace ? { ...page.replace } : null,
         whatsapp: page.whatsapp ? {
             ...page.whatsapp, quickHours: str(page.whatsapp.quickHours),
             cutoffHour: str(page.whatsapp.cutoffHour), expressDays: str(page.whatsapp.expressDays),
@@ -118,6 +122,7 @@ export class DeliverySettings extends Component {
         this.state = useState({
             page: null, draft: null, base: "", errs: {}, banner: "", done: null,
             loading: true, busy: false, error: "",
+            slotNow: Math.min(23.5, Math.max(6, new Date().getHours() + (new Date().getMinutes() >= 30 ? 0.5 : 0))),
         });
         onWillStart(() => this.load());
     }
@@ -240,12 +245,95 @@ export class DeliverySettings extends Component {
             id: null, key: `new-${this.newSlots}`, mode: this.state.draft.quickOn ? "quick" : "all", kind: "window",
             heading: _t("Today"), detail: this.state.page.slots?.detail ? "6 - 8 PM" : "",
             dayOffset: "0", fromHour: "18", toHour: "20", orderBefore: "24",
-            fee: "0", capacity: "0", active: true,
+            fee: "0", capacity: "0", active: true, confirm: "", sequence: "10",
         });
     }
 
     slotRowKey(s) {
         return s.id || s.key;
+    }
+
+    // ------------------------------------------- easy slots (4 Dec 2026)
+    /** 18.5 -> "6:30 PM". */
+    slotHourText(h) {
+        h = Number(h);
+        if (!(h >= 0)) { return ""; }
+        if (h >= 24) { return _t("midnight"); }
+        const H = Math.floor(h), M = Math.round((h - H) * 60);
+        return `${((H + 11) % 12) + 1}${M ? ":" + String(M).padStart(2, "0") : ""} ${H >= 12 ? "PM" : "AM"}`;
+    }
+    /** [[value, words]] every half hour 6 AM - midnight, plus the saved value. */
+    slotHours(current) {
+        const out = [];
+        for (let h = 6; h <= 24; h += 0.5) { out.push([String(h), this.slotHourText(h)]); }
+        if (current !== undefined && current !== "" && !out.some((o) => o[0] === String(Number(current)))) {
+            out.push([String(current), this.slotHourText(current)]);
+        }
+        return out;
+    }
+    slotDays(current) {
+        const out = [["0", _t("Today")], ["1", _t("Tomorrow")], ["2", _t("In 2 days")], ["3", _t("In 3 days")], ["5", _t("In 5 days")], ["7", _t("In 7 days")]];
+        if (current !== undefined && current !== "" && !out.some((o) => o[0] === String(current))) {
+            out.push([String(current), _t("In %s days", current)]);
+        }
+        return out;
+    }
+    slotDayText(n) {
+        n = Number(n) || 0;
+        return n === 0 ? _t("today") : n === 1 ? _t("tomorrow") : _t("in %s days", n);
+    }
+    slotWhen(s) {
+        if (s.kind === "now") { return _t("As soon as possible"); }
+        const day = this.slotDayText(s.dayOffset);
+        const cap = day.charAt(0).toUpperCase() + day.slice(1);
+        return s.kind === "window" ? `${cap}, ${this.slotHourText(s.fromHour)} - ${this.slotHourText(s.toHour)}` : cap;
+    }
+    /** The card as one sentence. */
+    slotSentence(s) {
+        const e = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+        const fee = Number(s.fee) || 0, cap = Number(s.capacity) || 0, cut = Number(s.orderBefore);
+        let txt = _t("Customer sees") + ` <b>"${e(s.heading || "...")}"</b> - ` + _t("delivered") + ` <b>${e(this.slotWhen(s).toLowerCase())}</b>, `
+            + (fee ? `<b>${_t("costs")} ${e(fee)}</b>` : `<b>${_t("free")}</b>`);
+        if (s.kind === "window" && cut < 24) { txt += `, ${_t("can be picked until")} <b>${this.slotHourText(cut)}</b>`; }
+        if (cap) { txt += `, <b>${_t("up to %s orders", cap)}</b>`; }
+        if (!s.active) { txt += ` <i>(${_t("switched off")})</i>`; }
+        return markup(txt + ".");
+    }
+    slotPresets() {
+        return [
+            { key: "standard", name: _t("📦 Standard + Fast"), text: _t("Free in 3 days, or tomorrow for a fee") },
+            { key: "evening", name: _t("🌆 Same-day evening"), text: _t("Order by 2 PM, get it today 6 - 8 PM") },
+            { key: "windows", name: _t("🕘 Morning / Evening"), text: _t("A 2-hour window tomorrow") },
+            { key: "asap", name: _t("⚡ Soonest only"), text: _t("No choice - everyone gets the soonest") },
+        ];
+    }
+    /** An example: switches the current times off and adds the example's. */
+    usePreset(key) {
+        const d = this.state.draft;
+        const mode = d.quickOn ? "all" : "all";
+        const sets = {
+            standard: [["Standard", "days", 3, 0, 0, 24, 0], ["Tomorrow", "days", 1, 0, 0, 24, 49]],
+            evening: [["This evening", "window", 0, 18, 20, 14, 29], ["Tomorrow", "days", 1, 0, 0, 24, 0]],
+            windows: [["Tomorrow morning", "window", 1, 9, 11, 24, 0], ["Tomorrow evening", "window", 1, 18, 20, 24, 0]],
+            asap: [],
+        };
+        d.slots.forEach((s) => { s.active = false; });
+        if (key === "asap") { d.slotsOn = false; this.notification.add(_t("Done: customers get the soonest delivery. Save all to keep it."), { type: "info" }); return; }
+        d.slotsOn = true;
+        (sets[key] || []).forEach(([heading, kind, day, from, to, before, fee], i) => {
+            this.newSlots = (this.newSlots || 0) + 1;
+            d.slots.push({ id: null, key: `new-${this.newSlots}`, mode, kind, heading: _t(heading), detail: "",
+                dayOffset: String(day), fromHour: String(from || 18), toHour: String(to || 20), orderBefore: String(before),
+                fee: String(fee), capacity: "0", active: true, confirm: "", sequence: String((i + 1) * 10) });
+        });
+        this.notification.add(_t("Example added - change anything, then Save all."), { type: "info" });
+    }
+    /** What the phone shows at the pretend time. */
+    slotPreview() {
+        const d = this.state.draft, now = this.state.slotNow;
+        const live = d.slotsOn ? d.slots.filter((s) => s.active && (d.quickOn || s.mode !== "quick")) : [];
+        const late = (s) => s.kind === "window" && Number(s.dayOffset) === 0 && Number(s.orderBefore) < 24 && now >= Number(s.orderBefore);
+        return { shown: live.filter((s) => !late(s)).sort((a, b) => Number(a.sequence) - Number(b.sequence)), hidden: live.filter(late) };
     }
 
     /** The button under the Quick and Express switch: to the part of this
@@ -256,6 +344,13 @@ export class DeliverySettings extends Component {
     }
 
     // -------------------------------------------------------------- actions
+
+    /** "Answer a replacement within": the choices, plus the saved value. */
+    replaceChoices(minutes) {
+        const base = [5, 10, 15, 30, 60, 120, 240, 480, 1440];
+        const all = base.includes(minutes) || !minutes ? base : [...base, minutes].sort((a, b) => a - b);
+        return all.map((m) => [m, m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`]);
+    }
 
     async save() {
         const d = this.state.draft;
@@ -271,8 +366,14 @@ export class DeliverySettings extends Component {
             slotsOn: d.slotsOn,
             slots: d.slots,
         };
+        if (d.replace) {
+            body.replace = d.replace;
+        }
         if (d.whatsapp) {
-            body.whatsapp = d.whatsapp;
+            // "Ask for a review" is saved on Settings > Reviews now: never
+            // send an old copy from here that could undo it (4 Dec 2026).
+            const { askReview, ...wa } = d.whatsapp;
+            body.whatsapp = wa;
         }
         this.state.busy = true;
         try {

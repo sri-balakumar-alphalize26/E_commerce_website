@@ -461,3 +461,10 @@
     .mart-builder.dv .dv-form,
     .dv-dialog .dv-dialog-body .dv-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Fees are edited in Delivery settings (4 Dec 2026): a note and a button
+   on top, the fee boxes shown to read. */
+.dv-onehome { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: #f2f8fb; border: 1px solid #d6e7ef; }
+.dv-readonly { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dv-readonly input { background: #f6f8fa; color: inherit; }

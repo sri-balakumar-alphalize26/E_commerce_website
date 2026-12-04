@@ -885,8 +885,10 @@ export class DeliveryDesk extends Component {
                 // shows the senior's Quick / Express records in the console.
                 context: { mart369_desk: true },
             });
-            this.state.rules = data.rules;
-            this.state.slots = data.slots;
+            // Quick and Express off: only the one delivery, as on Delivery settings.
+            const one = data.quickOn === false;
+            this.state.rules = one ? data.rules.filter((r) => r.mode !== "quick") : data.rules;
+            this.state.slots = one ? data.slots.filter((s) => s.mode !== "quick") : data.slots;
             this.state.areas = data.areas;
             this.state.branches = data.branches || [];
             this.state.modes = data.modes;

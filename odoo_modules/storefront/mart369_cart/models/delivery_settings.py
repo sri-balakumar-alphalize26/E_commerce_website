@@ -60,6 +60,10 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
             'mode': 'many' if rows.filtered('active') else 'one',
             # Quick and Express on, or one delivery for everything (4 Dec 2026).
             'quickOn': bool(self.env['mart369.cart']._mart369_quick_on()),
+            # How long a customer has to answer a replacement offer, per
+            # delivery (mart369_order). Moved here from Settings > Orders
+            # (4 Dec 2026). None without that module.
+            'replace': self._page_replace_get(),
             'branches': [self._page_branch(b) for b in branches],
             'routes': {
                 'hubs': [{'id': b.id, 'name': b.name or ''} for b in hubs],
@@ -141,6 +145,9 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
             'orderBefore': round(slot.order_before or 0.0, 2),
             'fee': round(slot.fee or 0.0, 2), 'capacity': slot.capacity or 0,
             'active': bool(slot.active),
+            # The two boxes only the Delivery screen had (4 Dec 2026): the
+            # line the customer reads once it is picked, and the list order.
+            'confirm': slot.label or '', 'sequence': slot.sequence or 0,
         }
 
     @api.model
@@ -158,6 +165,10 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
                'from_hour': vals['fromHour'], 'to_hour': vals['toHour'],
                'order_before': vals['orderBefore'], 'fee': vals['fee'],
                'capacity': vals['capacity'], 'active': vals['active']}
+        if 'confirm' in vals:
+            out['label'] = vals['confirm'] or False
+        if 'sequence' in vals:
+            out['sequence'] = vals['sequence']
         Slot = self.env['mart369.delivery.slot'].sudo()
         if slot:
             if vals['mode'] != slot.mode:
@@ -264,6 +275,33 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
     # ---------------------------------------------------------------- save
 
     @api.model
+    def _page_replace_get(self):
+        config = self.env['mart369.config'].sudo()._get()
+        if 'substitute_quick_minutes' not in config._fields:
+            return None
+        return {'quick': config.substitute_quick_minutes,
+                'express': config.substitute_express_minutes}
+
+    def _page_replace_save(self, payload):
+        values = payload.get('replace')
+        config = self.env['mart369.config'].sudo()._get()
+        if not isinstance(values, dict) or 'substitute_quick_minutes' not in config._fields:
+            return
+        vals = {}
+        for key, field in (('quick', 'substitute_quick_minutes'),
+                           ('express', 'substitute_express_minutes')):
+            if key in values:
+                try:
+                    minutes = int(values[key])
+                except (TypeError, ValueError):
+                    raise UserError(self.env._('The replacement time must be a number of minutes.'))
+                if minutes < 1:
+                    raise UserError(self.env._('The replacement time must be at least 1 minute.'))
+                vals[field] = minutes
+        if vals:
+            config.write(vals)
+
+    @api.model
     def mart369_settings_save(self, payload):
         """Check every value, then write them all, or nothing.
 
@@ -278,6 +316,7 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
         try:
             with self.env.cr.savepoint():
                 self._page_write(plan)
+                self._page_replace_save(payload)
         except (UserError, ValidationError) as exc:
             return {'ok': False, 'errors': [{'section': '', 'row': '', 'field': '',
                                              'message': str(exc.args[0] if exc.args else exc)}]}
@@ -453,6 +492,11 @@ class Mart369DeliverySettingsPage(models.AbstractModel):
                 errors.append(dict(where, field='heading', message=_('Write the words the customer sees, e.g. Today.')))
             vals['heading'] = heading
             vals['detail'] = str(row.get('detail') or '').strip()
+            vals['confirm'] = str(row.get('confirm') or '').strip()
+            try:
+                vals['sequence'] = int(row.get('sequence') or 0)
+            except (TypeError, ValueError):
+                vals['sequence'] = 0
             for key, what, high, whole in (('dayOffset', _('Days ahead'), 60, True),
                                            ('fromHour', _('From'), 24, False),
                                            ('toHour', _('To'), 24, False),

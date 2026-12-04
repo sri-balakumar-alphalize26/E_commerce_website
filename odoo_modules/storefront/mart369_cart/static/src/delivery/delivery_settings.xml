@@ -104,12 +104,12 @@
                                 <t t-foreach="d.branches" t-as="b" t-key="b.id">
                                     <tr t-att-class="b.pin ? '' : 'dz-muted'">
                                         <td><b t-esc="b.name"/><small class="dz-sub"><t t-esc="b.company"/><t t-if="b.auto"> · sets itself up</t></small></td>
-                                        <td><input class="dz-in dz-pin" t-model="b.pin" placeholder="no pin"/>
+                                        <td><input class="dz-in dz-pin" t-model="b.pin" placeholder="no pin" disabled="disabled"/>
                                             <small t-if="err('branches', b.id, 'pin')" class="dz-err" t-esc="err('branches', b.id, 'pin')"/></td>
-                                        <td><Switch on="b.quick" label="'Quick at ' + b.name" onChange="(v) => this.setVal(b, 'quick', v)"/></td>
-                                        <td class="dz-n"><input class="dz-in dz-num" t-model="b.quickKm"/> km
+                                        <td><span t-attf-class="mart-pill {{ b.quick ? 'mart-t-green' : 'mart-t-grey' }}" t-esc="b.quick ? 'On' : 'Off'"/></td>
+                                        <td class="dz-n"><input class="dz-in dz-num" t-model="b.quickKm" disabled="disabled"/> km
                                             <small t-if="err('branches', b.id, 'quickKm')" class="dz-err" t-esc="err('branches', b.id, 'quickKm')"/></td>
-                                        <td class="dz-n"><input class="dz-in dz-num" t-model="b.maybeKm"/> km
+                                        <td class="dz-n"><input class="dz-in dz-num" t-model="b.maybeKm" disabled="disabled"/> km
                                             <small t-if="err('branches', b.id, 'maybeKm')" class="dz-err" t-esc="err('branches', b.id, 'maybeKm')"/></td>
                                         <td>
                                             <span t-if="b.shop === 'auto'" class="dz-pill dz-blue"><i/>made automatically</span>
@@ -127,7 +127,8 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="dz-hint">To pick a pin on the map, use <button class="dz-link" t-on-click="() => this.open('mart369_cart.action_mart369_delivery_desk')">Delivery › Branches</button>, or paste it here as two numbers, e.g. 25.2697, 55.3095.</p>
+                    <p class="dz-hint dz-onehome">Branches - their map pin, Quick and how far Quick reaches - are changed in one place, on the map.
+                        <button class="btn btn-primary btn-sm" t-on-click="() => this.open('mart369_cart.action_mart369_delivery_desk')">Edit branches on the map</button></p>
                 </section>
 
                 <!-- between branches -->
@@ -184,6 +185,17 @@
                                     <label>Minimum order<input class="dz-in" t-model="f.minOrder"/><small t-if="err('fees', m[0], 'minOrder')" class="dz-err" t-esc="err('fees', m[0], 'minOrder')"/></label>
                                     <label class="dz-wide">Words the customer reads<input class="dz-in" t-model="f.eta"/><small t-if="err('fees', m[0], 'eta')" class="dz-err" t-esc="err('fees', m[0], 'eta')"/></label>
                                     <label class="dz-wide">Storefront name<input class="dz-in" t-model="f.label"/><small t-if="err('fees', m[0], 'label')" class="dz-err" t-esc="err('fees', m[0], 'label')"/></label>
+                                    <!-- Moved from Settings > Orders (4 Dec 2026): only for a delivery that is on. -->
+                                    <t t-if="d.replace">
+                                        <t t-set="rk" t-value="m[0] === 'quick' ? 'quick' : 'express'"/>
+                                        <label class="dz-wide">Answer a replacement within
+                                            <select class="dz-in" t-on-change="(ev) => this.setVal(d.replace, rk, parseInt(ev.target.value, 10))">
+                                                <option t-foreach="replaceChoices(d.replace[rk])" t-as="c" t-key="c[0]"
+                                                        t-att-value="c[0]" t-att-selected="c[0] === d.replace[rk]" t-esc="c[1]"/>
+                                            </select>
+                                            <small class="dz-hint">When an item runs out and you offer another, the customer has this long to say yes. No answer: refunded.</small>
+                                        </label>
+                                    </t>
                                 </div>
                                 <small class="dz-note" t-if="this.isFree(f)">Free when the basket is above <t t-esc="f.freeAbove"/>.</small>
                                 <small class="dz-note" t-else="">Free above 0 means this delivery is never free.</small>
@@ -201,49 +213,77 @@
                             <small>Optional for the customer, on the website checkout and the WhatsApp order page. Off: everyone gets the soonest delivery.</small>
                         </span>
                     </div>
-                    <div t-attf-class="dz-scroll dz-slots #{d.slotsOn ? '' : 'dz-dim'}">
-                        <table class="dz-table">
-                            <thead><tr>
-                                <th>On</th><th>Delivery</th><th>Kind</th><th>Customer sees</th>
-                                <th t-if="page.slots.detail">Detail</th>
-                                <th class="dz-n">Days ahead</th><th class="dz-n">From</th><th class="dz-n">To</th>
-                                <th class="dz-n">Order before</th><th class="dz-n">Extra fee</th><th class="dz-n">Orders per slot</th>
-                            </tr></thead>
-                            <tbody>
-                                <tr t-if="!d.slots.length"><td colspan="11" class="dz-hint">No slots yet. Add one below.</td></tr>
-                                <t t-foreach="d.slots" t-as="s" t-key="slotRowKey(s)">
-                                    <t t-set="rk" t-value="slotRowKey(s)"/>
-                                    <tr t-if="d.quickOn or s.mode !== 'quick'" t-att-class="s.active ? '' : 'dz-muted'">
-                                        <td><Switch on="s.active" label="'Slot ' + (s.heading or '') + ' on'" onChange="(v) => this.setVal(s, 'active', v)"/></td>
-                                        <td><select class="dz-in" t-model="s.mode">
-                                                <t t-foreach="page.slots.modes" t-as="o" t-key="o.key"><option t-att-value="o.key" t-esc="o.label"/></t>
-                                            </select><small t-if="err('slots', rk, 'mode')" class="dz-err" t-esc="err('slots', rk, 'mode')"/></td>
-                                        <td><select class="dz-in" t-model="s.kind">
-                                                <t t-foreach="page.slots.kinds" t-as="o" t-key="o.key"><option t-att-value="o.key" t-esc="o.label"/></t>
-                                            </select><small t-if="err('slots', rk, 'kind')" class="dz-err" t-esc="err('slots', rk, 'kind')"/></td>
-                                        <td><input class="dz-in dz-word" t-model="s.heading" placeholder="e.g. Today"/>
-                                            <small t-if="err('slots', rk, 'heading')" class="dz-err" t-esc="err('slots', rk, 'heading')"/></td>
-                                        <td t-if="page.slots.detail"><input class="dz-in dz-word" t-model="s.detail" placeholder="e.g. 6 - 8 PM"/></td>
-                                        <td class="dz-n"><input class="dz-in dz-num" t-model="s.dayOffset" t-att-disabled="s.kind === 'now'"/>
-                                            <small t-if="err('slots', rk, 'dayOffset')" class="dz-err" t-esc="err('slots', rk, 'dayOffset')"/></td>
-                                        <td class="dz-n"><input class="dz-in dz-num" t-model="s.fromHour" t-att-disabled="s.kind !== 'window'"/>
-                                            <small t-if="err('slots', rk, 'fromHour')" class="dz-err" t-esc="err('slots', rk, 'fromHour')"/></td>
-                                        <td class="dz-n"><input class="dz-in dz-num" t-model="s.toHour" t-att-disabled="s.kind !== 'window'"/>
-                                            <small t-if="err('slots', rk, 'toHour')" class="dz-err" t-esc="err('slots', rk, 'toHour')"/></td>
-                                        <td class="dz-n"><input class="dz-in dz-num" t-model="s.orderBefore" t-att-disabled="s.kind !== 'window'"/>
-                                            <small t-if="err('slots', rk, 'orderBefore')" class="dz-err" t-esc="err('slots', rk, 'orderBefore')"/></td>
-                                        <td class="dz-n"><input class="dz-in dz-num" t-model="s.fee"/>
-                                            <small t-if="err('slots', rk, 'fee')" class="dz-err" t-esc="err('slots', rk, 'fee')"/></td>
-                                        <td class="dz-n"><input class="dz-in dz-num" t-model="s.capacity"/>
-                                            <small t-if="err('slots', rk, 'capacity')" class="dz-err" t-esc="err('slots', rk, 'capacity')"/></td>
-                                    </tr>
+                    <!-- Easy slots (4 Dec 2026): examples, one card per slot read
+                         like a sentence, and the customer's checkout beside it. -->
+                    <div t-attf-class="dz-easy #{d.slotsOn ? '' : 'dz-dim'}">
+                        <div class="dz-easy-main">
+                            <div class="dz-howto"><b>How to:</b> 1. Start from an example, or change a card. 2. Each card reads like a sentence - check it says what you mean. 3. The phone shows what customers pick at checkout. 4. Tap <b>Save all</b>.</div>
+                            <b class="dz-easy-h">Start from an example</b>
+                            <div class="dz-presets">
+                                <t t-foreach="slotPresets()" t-as="pr" t-key="pr.key">
+                                    <button class="dz-preset" t-on-click="() => this.usePreset(pr.key)"><b t-esc="pr.name"/><small t-esc="pr.text"/></button>
                                 </t>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="dz-row">
-                        <button class="mart-btn" t-on-click="() => this.addSlot()"><Icon n="'plus'" size="14"/> Add a slot</button>
-                        <small class="dz-hint">Hours are 0-24, e.g. 18.5 is 6:30 PM. Days ahead: 0 today, 1 tomorrow. Order before: the slot is hidden after this hour that day (24 = never). Orders per slot: 0 = no limit. A slot is never deleted; switch it off.</small>
+                            </div>
+                            <b class="dz-easy-h">Your delivery times</b>
+                            <div t-if="!d.slots.length" class="dz-hint">No delivery times yet - pick an example or tap + Add.</div>
+                            <t t-foreach="d.slots" t-as="s" t-key="slotRowKey(s)">
+                                <t t-set="rk" t-value="slotRowKey(s)"/>
+                                <div t-if="d.quickOn or s.mode !== 'quick'" t-attf-class="dz-slotcard #{s.active ? '' : 'dz-muted'}">
+                                    <div class="dz-slotcard-h">
+                                        <Switch on="s.active" label="'Slot ' + (s.heading or '') + ' on'" onChange="(v) => this.setVal(s, 'active', v)"/>
+                                        <input class="dz-in dz-slotname" t-model="s.heading" placeholder="Name the customer sees, e.g. Tomorrow evening"/>
+                                    </div>
+                                    <small t-if="err('slots', rk, 'heading')" class="dz-err" t-esc="err('slots', rk, 'heading')"/>
+                                    <div class="dz-sentence" t-out="slotSentence(s)"/>
+                                    <div class="dz-slotgrid">
+                                        <label t-if="d.quickOn">Delivery<select class="dz-in" t-model="s.mode">
+                                            <t t-foreach="page.slots.modes" t-as="o" t-key="o.key"><option t-att-value="o.key" t-esc="o.label"/></t></select></label>
+                                        <label>Type<select class="dz-in" t-model="s.kind">
+                                            <option value="window">A time window</option><option value="days">Any time that day</option><option value="now">As soon as possible</option></select></label>
+                                        <label t-if="s.kind !== 'now'">Delivered on<select class="dz-in" t-model="s.dayOffset">
+                                            <t t-foreach="slotDays(s.dayOffset)" t-as="o" t-key="o[0]"><option t-att-value="o[0]" t-esc="o[1]"/></t></select>
+                                            <small t-if="err('slots', rk, 'dayOffset')" class="dz-err" t-esc="err('slots', rk, 'dayOffset')"/></label>
+                                        <label t-if="s.kind === 'window'">From<select class="dz-in" t-model="s.fromHour">
+                                            <t t-foreach="slotHours(s.fromHour)" t-as="o" t-key="o[0]"><option t-att-value="o[0]" t-esc="o[1]"/></t></select>
+                                            <small t-if="err('slots', rk, 'fromHour')" class="dz-err" t-esc="err('slots', rk, 'fromHour')"/></label>
+                                        <label t-if="s.kind === 'window'">To<select class="dz-in" t-model="s.toHour">
+                                            <t t-foreach="slotHours(s.toHour)" t-as="o" t-key="o[0]"><option t-att-value="o[0]" t-esc="o[1]"/></t></select>
+                                            <small t-if="err('slots', rk, 'toHour')" class="dz-err" t-esc="err('slots', rk, 'toHour')"/></label>
+                                        <label t-if="s.kind === 'window'">Stop showing it after<select class="dz-in" t-model="s.orderBefore">
+                                            <option value="24">Never - always show</option>
+                                            <t t-foreach="slotHours(s.orderBefore)" t-as="o" t-key="o[0]"><option t-if="o[0] !== '24'" t-att-value="o[0]"><t t-esc="o[1]"/> that day</option></t></select>
+                                            <small t-if="err('slots', rk, 'orderBefore')" class="dz-err" t-esc="err('slots', rk, 'orderBefore')"/></label>
+                                        <label>Extra charge (0 = free)<input class="dz-in" t-model="s.fee"/>
+                                            <small t-if="err('slots', rk, 'fee')" class="dz-err" t-esc="err('slots', rk, 'fee')"/></label>
+                                        <label>Most orders (0 = no limit)<input class="dz-in" t-model="s.capacity"/>
+                                            <small t-if="err('slots', rk, 'capacity')" class="dz-err" t-esc="err('slots', rk, 'capacity')"/></label>
+                                        <label t-if="page.slots.detail">Small line<input class="dz-in" t-model="s.detail" placeholder="e.g. 6 - 8 PM"/></label>
+                                        <label class="dz-wide">After picking, customer reads<input class="dz-in" t-model="s.confirm" placeholder="e.g. Arriving tomorrow, 6 - 8 PM"/></label>
+                                        <label>Place in the list<input class="dz-in" t-model="s.sequence"/></label>
+                                    </div>
+                                </div>
+                            </t>
+                            <div class="dz-row">
+                                <button class="mart-btn" t-on-click="() => this.addSlot()"><Icon n="'plus'" size="14"/> Add a delivery time</button>
+                                <small class="dz-hint">A delivery time is never deleted - switch it off to hide it.</small>
+                            </div>
+                        </div>
+                        <div class="dz-easy-phone">
+                            <b class="dz-easy-h">📱 What the customer picks at checkout</b>
+                            <label class="dz-now">Pretend the time now is <input type="range" min="6" max="23.5" step="0.5" t-att-value="state.slotNow" t-on-input="(ev) => this.state.slotNow = +ev.target.value"/> <b t-esc="slotHourText(state.slotNow)"/></label>
+                            <div class="dz-phone">
+                                <div class="dz-phone-h">When should we deliver?</div>
+                                <t t-set="pv" t-value="slotPreview()"/>
+                                <t t-foreach="pv.shown" t-as="s" t-key="slotRowKey(s)">
+                                    <div class="dz-opt"><span><b t-esc="s.heading or '...'"/><small t-esc="slotWhen(s)"/></span><em t-esc="+s.fee ? '+' + s.fee : 'FREE'"/></div>
+                                </t>
+                                <div t-if="!pv.shown.length" class="dz-opt"><span><b>Soonest delivery</b><small>We bring it as soon as we can</small></span><em>FREE</em></div>
+                                <t t-foreach="pv.hidden" t-as="s" t-key="slotRowKey(s)">
+                                    <div class="dz-gone">"<t t-esc="s.heading"/>" is hidden now - it can be picked until <t t-esc="slotHourText(+s.orderBefore)"/></div>
+                                </t>
+                                <div class="dz-phone-btn">Continue to payment</div>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
@@ -260,11 +300,11 @@
                             </div>
                         </div>
                         <div class="dz-box">
-                            <div class="dz-box-h">
+                            <div t-if="!d.whatsapp.riderManual" class="dz-box-h">
                                 <Switch on="d.whatsapp.autoCallRider" label="'Call a rider automatically when packed'" onChange="(v) => this.setVal(d.whatsapp, 'autoCallRider', v)"/>
                                 <span><b>Call a rider automatically when packed</b><small>Off: the counter presses "Call a rider". On: the nearest free rider is asked the moment the order is packed.</small></span>
                             </div>
-                            <div t-if="d.whatsapp.askReview !== null" class="dz-box-h">
+                            <div t-if="false and d.whatsapp.askReview !== null" class="dz-box-h">
                                 <Switch on="d.whatsapp.askReview" label="'Ask for a review after delivery'" onChange="(v) => this.setVal(d.whatsapp, 'askReview', v)"/>
                                 <span><b>Ask for a review after delivery</b><small>One line in the customer's private Delivered message, once per order.</small></span>
                             </div>

@@ -154,6 +154,9 @@ class Mart369DeliveryRule(models.Model):
                       for key, label in self.env['mart369.delivery.slot']._fields['kind'].selection],
             # Which money these amounts are in, travelling with them.
             'currency': self.env['mart369.serializable']._mart369_currency(),
+            # Quick and Express off (Delivery settings): the Delivery screen
+            # shows only the one delivery, like the settings page (4 Dec 2026).
+            'quickOn': bool(self.env['mart369.cart']._mart369_quick_on()),
             'counts': {
                 'rules': len(rules.filtered('active')),
                 'slots': len(slot_rows.filtered('active')),
