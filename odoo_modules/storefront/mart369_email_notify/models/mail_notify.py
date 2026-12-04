@@ -10,11 +10,13 @@ website reference) already hears everything in its own chat.
 """
 
 import base64
+import hashlib
 import logging
 from urllib.parse import urlsplit
 
 from odoo import api, models
 from odoo.tools import format_amount
+from odoo.tools.mimetypes import guess_mimetype
 
 from odoo.addons.mart369_support.models.whatsapp import LINK_PARAM, DEFAULT_LINK
 
@@ -23,6 +25,10 @@ from . import mail_layout as L
 _logger = logging.getLogger(__name__)
 
 INVOICE_REPORT = 'mart369_order.action_report_mart369_invoice'
+# The logo's public address for the e-mails, and which logo it is (4 Dec 2026).
+LOGO_URL_PARAM = 'mart369_email_notify.logo_url'
+LOGO_SUM_PARAM = 'mart369_email_notify.logo_sum'
+LOGO_EXT = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif'}
 SHOP = '369 Mart'   # the name customers know, not the branch's
 
 
@@ -113,6 +119,46 @@ class Mart369Mail(models.AbstractModel):
         return rows, format_amount(self.env, order.amount_total, currency)
 
     @api.model
+    def _mart369_mail_logo_url(self):
+        """A public address of the company logo for the top of the e-mails.
+
+        A mail app opens the picture from the internet, so the shop's own
+        address (often a local or not-yet-live site) shows a broken picture.
+        The logo goes once to the public picture server (ai369_image_server)
+        and its address is kept; a new company logo is sent again. No picture
+        server, or it fails: '' - the e-mail shows the "369 Mart" text badge,
+        never a broken picture."""
+        company = self._mart369_company()
+        raw = base64.b64decode(company.logo) if company.logo else b''
+        if not raw:
+            return ''
+        Param = self.env['ir.config_parameter'].sudo()
+        digest = hashlib.sha1(raw).hexdigest()
+        url = Param.get_param(LOGO_URL_PARAM) or ''
+        if url and Param.get_param(LOGO_SUM_PARAM) == digest:
+            return url
+        try:
+            from odoo.addons.ai369_image_server.models.imgsrv_client import Client, conf
+        except ImportError:
+            return ''
+        try:
+            c = conf(self.env)
+            if not c['enabled']:
+                return ''
+            mimetype = guess_mimetype(raw) or 'image/png'
+            ext = LOGO_EXT.get(mimetype, 'png')
+            res = Client(c).put_file('media/%s/company/mail-logo-%s.%s' % (c['db'], company.id, ext),
+                                     raw, mimetype)
+            url = res.get('url') or ''
+        except Exception as err:  # noqa: BLE001 - a picture is never worth an e-mail
+            _logger.info('mart369: no public logo for the e-mails: %s', err)
+            return ''
+        if url:
+            Param.set_param(LOGO_URL_PARAM, url)
+            Param.set_param(LOGO_SUM_PARAM, digest)
+        return url
+
+    @api.model
     def _mart369_body_html(self, order, text, link, state=None, invoice=False):
         """Design 4 in shop green: title, the shop's wording, the step line,
         the items and total, and a button (mail_layout.py)."""
@@ -125,7 +171,7 @@ class Mart369Mail(models.AbstractModel):
         eta = (order.mart369_eta or '').strip() if state not in ('delivered', 'cancelled') else ''
         if state in L.BANNERS:
             line = 'Your invoice is attached.' if state == 'delivered' and invoice else None
-            top = L.bar('%s/369mart/logo' % site if site else '') + L.banner(state, line)
+            top = L.bar(self._mart369_mail_logo_url()) + L.banner(state, line)
             inner = ''
         else:
             top = ''

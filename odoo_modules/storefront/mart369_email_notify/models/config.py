@@ -14,7 +14,7 @@ from odoo.addons.mart369_support.models.whatsapp import MESSAGES
 MAIL_STATES = ('placed', 'packed', 'shipped', 'out', 'delivered', 'cancelled')
 
 SUBJECTS = {
-    'placed': "Your 369 Mart order #%(ref)s is confirmed",
+    'placed': "Your %(shop)s order #%(ref)s is confirmed",
     'packed': "Your order #%(ref)s is packed",
     'shipped': "Your order #%(ref)s has shipped",
     'out': "Out for delivery: your order #%(ref)s",
@@ -38,7 +38,23 @@ MAIL_TEXTS = {
     'cancelled': "Your order has been cancelled. If you paid for it, the money is on its way back to you.",
 }
 
-SAMPLE = {'ref': 'X', 'eta': '', 'link': '', 'items': ''}
+SAMPLE = {'ref': 'X', 'eta': '', 'link': '', 'items': '', 'shop': ''}
+
+
+def _shop_name(env):
+    """The shop's name from Settings (mart369.config), '369 Mart' until set."""
+    try:
+        cfg = env.get('mart369.config')
+        return ((cfg.sudo()._mart369_brand() or {}).get('name') or '369 Mart') if cfg is not None else '369 Mart'
+    except Exception:
+        return '369 Mart'
+
+
+def _with_shop(env, text):
+    """Fill %(shop)s now, so senders that only pass ref/eta/link/items still work."""
+    if text and '%(shop)s' in text:
+        text = text.replace('%(shop)s', _shop_name(env).replace('%', '%%'))
+    return text
 
 
 class Mart369Config(models.Model):
@@ -74,15 +90,17 @@ class Mart369Config(models.Model):
         field = 'mart369_mail_on_%s' % state
         return bool(self[field]) if field in self._fields else False
 
-    def _mart369_mail_subject(self, state):
+    def _mart369_mail_subject(self, state, raw=False):
         field = 'mart369_mail_subject_%s' % state
         custom = self[field] if field in self._fields else ''
-        return (custom or '').strip() or SUBJECTS.get(state, '')
+        text = (custom or '').strip() or SUBJECTS.get(state, '')
+        return text if raw else _with_shop(self.env, text)
 
-    def _mart369_mail_text(self, state):
+    def _mart369_mail_text(self, state, raw=False):
         field = 'mart369_mail_text_%s' % state
         custom = self[field] if field in self._fields else ''
-        return (custom or '').strip() or MAIL_TEXTS.get(state, '')
+        text = (custom or '').strip() or MAIL_TEXTS.get(state, '')
+        return text if raw else _with_shop(self.env, text)
 
     @api.model
     def _mart369_admin_settings_groups(self):
@@ -94,8 +112,8 @@ class Mart369Config(models.Model):
             'from': (sender.authorized_email or '') if sender else '',
             'invoice': bool(config.mart369_mail_send_invoice),
             'on': {s: config._mart369_mail_on(s) for s in MAIL_STATES},
-            'subjects': {s: config._mart369_mail_subject(s) for s in MAIL_STATES},
-            'texts': {s: config._mart369_mail_text(s) for s in MAIL_STATES},
+            'subjects': {s: config._mart369_mail_subject(s, raw=True) for s in MAIL_STATES},
+            'texts': {s: config._mart369_mail_text(s, raw=True) for s in MAIL_STATES},
             # The shop's own wording, for the screen's Default button.
             'defaults': {
                 'subjects': {s: SUBJECTS.get(s, '') for s in MAIL_STATES},
@@ -137,7 +155,7 @@ class Mart369Config(models.Model):
         except (KeyError, TypeError, ValueError):
             raise UserError(_(
                 'The %(state)s %(kind)s has a broken placeholder. Use '
-                '%%(ref)s, %%(eta)s, %%(link)s and %%(items)s.', state=state, kind=kind))
+                '%%(ref)s, %%(eta)s, %%(link)s, %%(items)s and %%(shop)s.', state=state, kind=kind))
         return text
 
     @api.model

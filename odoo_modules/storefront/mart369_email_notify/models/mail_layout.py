@@ -171,14 +171,25 @@ def note(text, colour=RED):
             % (F, colour, escape(text)))
 
 
-def code_mail(code, shop=SHOP):
-    """The sign-in code e-mail: design 1's simple green look with the big code."""
-    box = ('<div style="%stext-align:center;margin:18px 0"><span style="display:inline-block;'
-           'font-size:34px;font-weight:bold;letter-spacing:10px;padding:14px 22px;color:%s;'
-           'background:#eaf6ee;border-radius:10px">%s</span></div>' % (F, GREEN, escape(code)))
-    inner = (title('Your sign-in code')
-             + para('Use this code to sign in to %s.' % shop)
+def code_band(shop=SHOP):
+    """The sign-in code's band, the same as the order e-mails' (green)."""
+    return ('<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" '
+            'style="background:%s"><tr><td style="padding:22px">'
+            '<div style="%sfont-size:22px;font-weight:600;color:#ffffff;line-height:1.25">Your sign-in code</div>'
+            '<div style="%sfont-size:14px;color:#ffffff;margin-top:6px">Use it to sign in to %s.</div></td>'
+            '<td align="right" width="80" style="padding:16px 22px 16px 0;font-size:48px;line-height:1">'
+            '&#128272;</td></tr></table>' % (GREEN, F, F, escape(shop)))
+
+
+def code_mail(code, shop=SHOP, logo_url=''):
+    """The sign-in code e-mail in the order e-mails' look (4 Dec 2026): the
+    logo bar, a green band, the code in a light box, and the same footer."""
+    box = ('<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" '
+           'style="background:%s;border-radius:8px;margin:6px 0 18px"><tr><td align="center" '
+           'style="%sfont-size:34px;font-weight:bold;letter-spacing:10px;color:%s;padding:18px 12px">'
+           '%s</td></tr></table>' % (SOFT, F, INK, escape(code)))
+    inner = (para('Here is your code:')
              + box
              + para('Valid for 10 minutes. Never share it - %s will never ask for it.\n'
-                    'If you did not ask for it, you can ignore this e-mail.' % shop, muted=True))
-    return page(inner, footer=False)
+                    "Didn't ask for it? You can ignore this e-mail." % shop, muted=True))
+    return page(inner, top=bar(logo_url) + code_band(shop))

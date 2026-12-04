@@ -84,7 +84,9 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         body = self.bodies[-1]
         self.assertIn('Items in this order', body)
         self.assertIn('Order number', body)
-        self.assertIn('/369mart/logo', body)
+        # The logo comes from the public picture server, never the shop's own
+        # (possibly unreachable) address; without one, the text badge.
+        self.assertNotIn('/369mart/logo', body)
         self.assertNotIn('Arriving Arriv', body)
         name = order.order_line[:1].product_id.with_context(display_default_code=False).display_name
         self.assertIn(name, body)
@@ -135,6 +137,22 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         body = code_mail('482915')
         self.assertIn('482915', body)
         self.assertIn('Your sign-in code', body)
+        # No logo address: the text badge, never a broken picture.
+        self.assertNotIn('<img', body)
+        body = code_mail('482915', logo_url='https://images.example.test/logo.png')
+        self.assertIn('https://images.example.test/logo.png', body)
+
+    def test_logo_comes_from_the_saved_public_address(self):
+        import base64, hashlib
+        Mail = self.env['mart369.mail']
+        company = Mail._mart369_company()
+        if not company.logo:
+            self.skipTest('no company logo here')
+        Param = self.env['ir.config_parameter'].sudo()
+        Param.set_param('mart369_email_notify.logo_url', 'https://images.example.test/logo.png')
+        Param.set_param('mart369_email_notify.logo_sum',
+                        hashlib.sha1(base64.b64decode(company.logo)).hexdigest())
+        self.assertEqual(Mail._mart369_mail_logo_url(), 'https://images.example.test/logo.png')
 
     def test_settings_group_and_save(self):
         Config = self.env['mart369.config']
