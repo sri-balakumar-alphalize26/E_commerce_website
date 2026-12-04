@@ -48,13 +48,16 @@ class SaleOrder(models.Model):
             and l.product_uom_qty > 0)
 
     def _mart369_removed_lines(self):
-        """[{name, qty, reason, refund}] for what was taken out."""
+        """[{name, qty, reason, refund, refundTo}] for what was taken out."""
         self.ensure_one()
+        place = self._mart369_refund_place() if any(
+            self.order_line.mapped('mart369_removed_refund')) else ''
         return [{
             'name': line.name or line.product_id.display_name,
             'qty': int(line.mart369_removed_qty),
             'reason': line.mart369_removed_reason or '',
             'refund': self.currency_id.round(line.mart369_removed_refund or 0.0),
+            'refundTo': place,
         } for line in self.order_line if line.mart369_removed_qty]
 
     def _mart369_can_remove(self):

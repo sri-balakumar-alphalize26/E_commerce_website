@@ -171,7 +171,7 @@ class Mart369OrderReturn(models.Model):
             'amount': self.currency_id.round(self.amount or 0.0),
             # Where the money went once the refund was issued.
             'refunded': self.currency_id.round(self.refunded or 0.0),
-            'refundTo': 'wallet',
+            'refundTo': self.order_id._mart369_refund_place() if self.refunded else '',
             'photos': len(self.photo_ids),
             'at': int(self.create_date.timestamp() * 1000) if self.create_date else None,
         }

@@ -492,11 +492,15 @@ class SaleOrder(models.Model):
             # Cancelled or came back to the store: where the money went.
             'cancel': ({'reason': (self.mart369_failed_reason or '') if self.mart369_returned else '',
                         'returned': bool(self.mart369_returned),
-                        'refundTo': 'wallet' if (self.mart369_returned_refund or self.mart369_cancel_refund) else '',
+                        'refundTo': (self._mart369_refund_place()
+                                     if (self.mart369_returned_refund or self.mart369_cancel_refund) else ''),
                         'amount': currency.round((self.mart369_returned_refund or 0.0)
                                                  + (self.mart369_cancel_refund or 0.0))}
                        if self.mart369_state == 'cancelled' else None),
             'canCancel': self.mart369_state == 'placed',
+            # Where a refund made now goes (Settings > Payments > Refunds go
+            # to): the cancel and return sheets say it, nobody picks it.
+            'refundsTo': self._mart369_refunds_next(),
             # The code for the doorstep. Only ever reaches the customer who
             # owns the order - every route that calls this serializer is fenced
             # by partner_id - and the admin has its own serializer that does

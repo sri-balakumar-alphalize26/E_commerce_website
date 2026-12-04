@@ -240,7 +240,10 @@ class Mart369Serializable(models.AbstractModel):
             'code': currency.name or '',
             'symbol': currency.symbol or currency.name or '',
             'position': currency.position or 'before',
-            'decimals': currency.decimal_places,
+            # How many decimals a price shows: Odoo's Settings > Technical >
+            # Decimal Accuracy > "Product Price" (4 Dec 2026), so the shop sets
+            # it in one place. Sums are still rounded to the currency.
+            'decimals': self.env['decimal.precision'].precision_get('Product Price'),
             # How the digits group is the shop's too. Left to the browser, the
             # same rupee price reads 189,000 in one country and 1,89,000 in
             # another - and only one of those is how the shop writes it.

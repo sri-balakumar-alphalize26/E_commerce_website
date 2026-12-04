@@ -13,7 +13,7 @@ Wallet, and a credit note says so to accounting.
 
 import logging
 
-from odoo import _, fields, models
+from odoo import api, _, fields, models
 
 _logger = logging.getLogger(__name__)
 
@@ -51,6 +51,24 @@ class SaleOrder(models.Model):
             '%(amount)s to pay back to the customer by their original payment (%(why)s).',
             amount=self.currency_id.format(amount), why=title))
         return 'due'
+
+    def _mart369_refund_place(self):
+        """Where this order's refunds really went: 'wallet' when the 369
+        Wallet holds a refund for it, otherwise 'original' (paid back the way
+        the customer paid). Read from the ledger, not today's setting, so the
+        customer is never told the wrong place."""
+        self.ensure_one()
+        refunds = self.env['loyalty.history'].sudo().search_count([
+            ('order_model', '=', 'sale.order'), ('order_id', '=', self.id),
+            ('mart369_kind', '=', 'refund')])
+        return 'wallet' if refunds else 'original'
+
+    @api.model
+    def _mart369_refunds_next(self):
+        """Where a refund made now would go: 'wallet' or 'original'."""
+        Card = self.env['loyalty.card'].sudo()
+        return 'wallet' if (Card._mart369_wallet_on()
+                            and Card._mart369_refunds_to() == 'wallet') else 'original'
 
     def _mart369_refunded(self):
         """Everything already given back on this order."""
