@@ -74,7 +74,9 @@ class Mart369Whatsapp(models.AbstractModel):
         if order.mart369_channel == 'whatsapp':
             return False
         config = self.env['mart369.config'].sudo()._get()
-        if state in JOB_STATES and order._mart369_bridge_job():
+        # 4 Dec 2026: the Store no longer texts website customers, so 369 Mart
+        # tells every step itself, in its own layout - also with a rider job.
+        if False and state in JOB_STATES and order._mart369_bridge_job():
             if (state == 'delivered' and config.mart369_wa_send_invoice
                     and config._mart369_wa_on(state)
                     and self._mart369_wants(order)
