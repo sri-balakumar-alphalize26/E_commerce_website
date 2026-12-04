@@ -16,14 +16,14 @@
               parent="mart369.menu_mart369_sales"
               action="action_mart369_support_desk"
               groups="sales_team.group_sale_salesman"
-              sequence="90"/>
+              sequence="100"/>
 
     <menuitem id="menu_mart369_support_all"
               name="Support (all views)"
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_tickets"
               groups="sales_team.group_sale_salesman"
-              sequence="7"/>
+              sequence="190"/>
 
     <!--
         Bot answers opens the desk; the editable list keeps bulk work and
@@ -36,16 +36,16 @@
     -->
     <menuitem id="menu_mart369_bot_rules"
               name="Bot answers"
-              parent="mart369.menu_mart369_store"
+              parent="mart369.menu_mart369_sales"
               action="action_mart369_bot_desk"
               groups="sales_team.group_sale_salesman"
-              sequence="40"/>
+              sequence="110"/>
 
     <menuitem id="menu_mart369_bot_rules_all"
               name="Bot answers (all views)"
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_rules"
               groups="sales_team.group_sale_salesman"
-              sequence="29"/>
+              sequence="20"/>
 
 </odoo>

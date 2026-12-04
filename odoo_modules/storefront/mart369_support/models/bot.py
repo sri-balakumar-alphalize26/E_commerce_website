@@ -314,6 +314,13 @@ class Mart369Bot(models.AbstractModel):
 
     def _mart369_answer_return(self, rule, ctx):
         delivered = ctx['delivered']
+        Config = self.env['mart369.config']
+        if hasattr(Config, '_mart369_returns_rules'):
+            # The shop's own return rules (mart369_order return_rules.py).
+            rules = Config._mart369_returns_rules()
+            if not rules['on']:
+                return {'text': "We don't take returns at the moment. If an item arrived damaged or wrong, "
+                                "tell us here and we will help."}
         days = self.env['mart369.bot']._mart369_return_days()
         text = 'Returns are open for %s days after delivery.' % days
         if not delivered:
@@ -383,6 +390,9 @@ class Mart369Bot(models.AbstractModel):
     @api.model
     def _mart369_return_days(self):
         """How long a return stays open. One number, not one per screen."""
+        Config = self.env['mart369.config']
+        if hasattr(Config, '_mart369_returns_rules'):
+            return Config._mart369_returns_rules()['days']
         raw = self.env['ir.config_parameter'].sudo().get_param(
             'mart369_support.return_days')
         try:

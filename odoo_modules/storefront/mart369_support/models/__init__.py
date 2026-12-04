@@ -10,3 +10,4 @@ from . import support_board
 from . import customer_tickets
 from . import order_tickets
 from . import review_tickets
+from . import bot_smart
