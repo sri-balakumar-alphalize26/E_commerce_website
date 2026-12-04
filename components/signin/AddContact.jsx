@@ -8,6 +8,7 @@
    Same look as the sign-in card (si-* classes).
    ========================================================================== */
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { CodeInput, PhoneInput, Spinner } from "./SignIn";
 import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
 
@@ -228,20 +229,24 @@ export function AddEmailBox({ onDone, onSkip, skipLabel = "Not now", title = "Ad
   );
 }
 
-/* A plain dialog around one of the boxes. */
+/* A plain dialog around one of the boxes. Drawn on <body>: inside a page
+   with an animation or transform, a fixed backdrop only covers that page's
+   column, not the header and sides. */
 export function ContactModal({ onClose, label, children }) {
   useEffect(() => {
     const k = (e) => e.key === "Escape" && onClose?.();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div className="si-modal-wrap" role="presentation" onClick={onClose}>
       <div className="si-modal" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="si-modal-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
