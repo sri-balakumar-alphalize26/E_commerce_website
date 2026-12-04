@@ -24,6 +24,13 @@ import { MAIL_BANNERS, MAIL_LINE, MESSAGE_STEPS, MESSAGE_WORDS, toCodes, toPrevi
 
 const MODEL = "mart369.config";
 
+// The order of the tabs. Tabs added by other modules (WhatsApp, E-mail)
+// take their place through insertTab().
+const TAB_ORDER = [
+    "store", "payments", "customers", "reviews", "loyalty",
+    "whatsapp", "email", "popups", "products", "badges", "alerts",
+];
+
 const STORE_FIELDS = [
     { key: "name", label: _t("Company name (on invoices)"), wide: true },
     { key: "phone", label: _t("Phone") },
@@ -105,7 +112,6 @@ function money(amount, currency) {
 
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
-// How long a customer has to answer a replacement, in minutes.
 // Settings > Reviews: what a customer may attach (mart369_account).
 const REVIEW_PRESETS = {
     maxPhotos: { values: [1, 3, 5, 8], label: (n) => _t("%s photos", n), unit: _t("Photos") },
@@ -113,20 +119,6 @@ const REVIEW_PRESETS = {
     videoSeconds: { values: [15, 30, 60], label: (n) => _t("%s seconds", n), unit: _t("Seconds") },
     videoMb: { values: [10, 25, 50], label: (n) => _t("%s MB", n), unit: _t("MB") },
 };
-
-const WAIT_PRESETS = {
-    substituteQuick: [5, 10, 15, 20, 30],
-    substituteExpress: [30, 60, 120, 240, 480, 1440],
-};
-
-function waitLabel(mins) {
-    if (mins < 60) {
-        return _t("%s min", mins);
-    }
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return m ? _t("%s h %s min", h, m) : _t("%s h", h);
-}
 
 // The usual choices for "New for" and "Dormant after"; anything else is Custom.
 const DAY_PRESETS = [15, 30, 45, 60, 90, 120, 150];
@@ -331,6 +323,18 @@ export class SettingsDesk extends Component {
         return { payments: "pay", products: "visibility" }[this.state.tab] || this.state.tab;
     }
 
+    /** Put a tab in its place in TAB_ORDER (used by the WhatsApp and
+     *  E-mail modules too). */
+    insertTab(tabs, item) {
+        const rank = (key) => {
+            const i = TAB_ORDER.indexOf(key);
+            return i < 0 ? TAB_ORDER.length - 1 : i;
+        };
+        const at = tabs.findIndex((t) => rank(t[0]) > rank(item[0]));
+        tabs.splice(at < 0 ? tabs.length : at, 0, item);
+        return tabs;
+    }
+
     get tabItems() {
         const tabs = [["store", _t("Store"), null]];
         if (this.state.saved?.pay) {
@@ -341,23 +345,27 @@ export class SettingsDesk extends Component {
             tabs.push(["customers", _t("Customers"), null]);
         }
         // Added by mart369_order: how long a customer has to answer a replacement.
-        if (this.state.saved?.orders) {
-            tabs.push(["orders", _t("Orders"), null]);
-        }
+        // Orders (replacement times) moved to Store > Delivery, beside each
+        // delivery (4 Dec 2026), so it shows only for Quick / Express when on.
         // Added by mart369_account: photo/video limits and blocked words.
         if (this.state.saved?.reviews) {
             tabs.push(["reviews", _t("Reviews"), null]);
         }
-        if (this.state.saved?.visibility) {
+        // Added by mart369_loyalty: points on orders, on or off.
+        if (this.state.saved?.loyalty) {
+            tabs.push(["loyalty", _t("Loyalty"), null]);
+        }
+        // Added by mart369_account: each order step's pop-up.
+        if (this.state.saved?.popups) {
+            tabs.push(["popups", _t("Pop-ups"), null]);
+        }
+        // Empty while mart369_product_review is installed (its switches live there).
+        if (this.state.saved?.visibility && this.VISIBILITY.length) {
             tabs.push(["products", _t("Products"), null]);
         }
         // Added by mart369_product: the pills under the price.
         if (this.state.saved?.badges) {
             tabs.push(["badges", _t("Badges"), null]);
-        }
-        // Added by mart369_loyalty: points on orders, on or off.
-        if (this.state.saved?.loyalty) {
-            tabs.push(["loyalty", _t("Loyalty"), null]);
         }
         tabs.push(["alerts", _t("Alerts"), null]);
         return tabs;
@@ -369,14 +377,14 @@ export class SettingsDesk extends Component {
             return false;
         }
         return JSON.stringify(saved[this.group]) !== JSON.stringify(draft[this.group])
-            || (this.state.tab === "loyalty" && this.walletChanged);
+            || (this.state.tab === "loyalty" && this.couponsChanged);
     }
 
-    /** The wallet rows also sit on the Loyalty tab, and save with it. */
-    get walletChanged() {
+    /** Coupons & rewards on/off sits on the Loyalty tab too (mart369_cart). */
+    get couponsChanged() {
         const { saved, draft } = this.state;
-        return !!draft?.pay?.wallet
-            && JSON.stringify(saved?.pay?.wallet) !== JSON.stringify(draft.pay.wallet);
+        return !!draft?.coupons
+            && JSON.stringify(saved?.coupons) !== JSON.stringify(draft.coupons);
     }
 
     /** true: go on leaving. false: stay here. */
@@ -481,24 +489,6 @@ export class SettingsDesk extends Component {
         ];
     }
 
-    /** The wait for a replacement answer, as Pick options. A saved number
-     *  that is not one of the usual ones is listed too, marked custom. */
-    waitOptions(key) {
-        const presets = WAIT_PRESETS[key];
-        const current = this.state.draft.orders[key];
-        const mins = presets.includes(current) || !current
-            ? presets
-            : [...presets, current].sort((a, b) => a - b);
-        return [
-            ...mins.map((m) => [String(m), presets.includes(m) ? waitLabel(m) : _t("%s (custom)", waitLabel(m))]),
-            ["custom", _t("Custom…")],
-        ];
-    }
-
-    waitValue(key) {
-        return String(this.state.draft.orders[key]);
-    }
-
     /** A review limit as Pick options, a saved odd number marked custom. */
     reviewOptions(key) {
         const preset = REVIEW_PRESETS[key];
@@ -533,21 +523,6 @@ export class SettingsDesk extends Component {
 
     setReviewWords(ev) {
         this.state.draft.reviews.blockedWords = ev.target.value;
-    }
-
-    pickWait(key, value, title) {
-        if (value !== "custom") {
-            this.state.draft.orders[key] = Number(value);
-            return;
-        }
-        this.dialog.add(DaysDialog, {
-            title,
-            unit: _t("Minutes"),
-            value: this.state.draft.orders[key],
-            onSave: (mins) => {
-                this.state.draft.orders[key] = mins;
-            },
-        });
     }
 
     /** The Pick takes strings; the setting is a number. */
@@ -637,8 +612,8 @@ export class SettingsDesk extends Component {
 
     reset() {
         this.state.draft[this.group] = copy(this.state.saved[this.group]);
-        if (this.state.tab === "loyalty" && this.state.draft.pay) {
-            this.state.draft.pay.wallet = copy(this.state.saved.pay.wallet);
+        if (this.state.tab === "loyalty" && this.state.draft.coupons) {
+            this.state.draft.coupons = copy(this.state.saved.coupons);
         }
         this.state.error = "";
     }
@@ -653,9 +628,12 @@ export class SettingsDesk extends Component {
         let values = this.state.draft[group];
         if (group === "pay") {
             // Only what this screen can change: the switches and the limit.
+            // The wallet's own row follows the 369 Wallet switch, so it is not sent.
             values = {
                 providers: Object.fromEntries(
-                    values.providers.map((p) => [p.id, p.state !== "disabled"])
+                    values.providers
+                        .filter((p) => p.kind !== "wallet")
+                        .map((p) => [p.id, p.state !== "disabled"])
                 ),
                 codLimit: values.codLimit,
                 wallet: values.wallet,
@@ -664,6 +642,10 @@ export class SettingsDesk extends Component {
             // The rule, options and shop switch are shown, not saved here.
             const { enabled, redeem, earnOn, settleDays } = values;
             values = { enabled, redeem, earnOn, settleDays };
+        } else if (group === "whatsapp" && values.fromWaEmail) {
+            // The number is set in WhatsApp › Configuration; not sent from here.
+            values = Object.fromEntries(Object.entries(values).filter(
+                ([key]) => !["defaults", "sessionId", "fromWaEmail", "sessions"].includes(key)));
         } else if ("defaults" in values) {
             // Shown only for the Default button; nothing to save.
             values = Object.fromEntries(Object.entries(values).filter(([key]) => key !== "defaults"));
@@ -676,9 +658,8 @@ export class SettingsDesk extends Component {
         this.state.busy = true;
         this.state.error = "";
         try {
-            if (group === "loyalty" && this.walletChanged) {
-                // First: what comes back replaces every tab's draft.
-                await this.orm.call(MODEL, "mart369_admin_save", ["pay", { wallet: this.state.draft.pay.wallet }]);
+            if (group === "loyalty" && this.couponsChanged) {
+                await this.orm.call(MODEL, "mart369_admin_save", ["coupons", { enabled: !!this.state.draft.coupons.enabled }]);
             }
             const settings = await this.orm.call(MODEL, "mart369_admin_save", [group, values]);
             this.take(settings);
@@ -695,6 +676,20 @@ export class SettingsDesk extends Component {
     /** 369ai's own providers list, where a gateway's keys are entered. */
     openProviders() {
         this.action.doAction("payment.action_payment_provider");
+    }
+
+    /** The Loyalty tab's links to the screens its hints name. */
+    async openLoyalty(xmlid) {
+        try {
+            await this.action.doAction(xmlid);
+        } catch {
+            this.state.error = _t("That loyalty screen isn't installed on this database.");
+        }
+    }
+
+    /** "The 369 Wallet is set on the Payments tab" - go there. */
+    goPayments() {
+        this.pickTab("payments");
     }
 
     // --------------------------------------------------------------- drawing

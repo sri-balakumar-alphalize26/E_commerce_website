@@ -176,6 +176,8 @@
     }
     .st-section b { font-size: 15px; }
     .st-section small { font-size: 12.5px; color: var(--st-muted); }
+    /* A heading at the very top of a tab needs no rule above it. */
+    .st-form > .st-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 
     /* Order messages: one card per step (WhatsApp and Email tabs). */
     .st-row-tall { align-items: flex-start; }
@@ -324,15 +326,17 @@
 }
 
 
-/* Logo previews (4 Dec 2026): each picture fills its box and scales to fit
-   (object-fit: contain), so the whole logo shows, never cropped or spilling. */
-.o_mart369_desk {
-    .st-logo-preview { display: block; position: relative; width: 220px; height: 100px; padding: 10px;
-        box-sizing: border-box; overflow: hidden; }
-    .st-bp-logo { display: block; position: relative; width: 160px; height: 52px; padding: 6px 10px;
-        box-sizing: border-box; overflow: hidden; }
+/* Logo previews (4 Dec 2026): the box is a fixed-height flex box and the
+   picture shrinks to fit it (max-height works against a fixed height; in the
+   old grid layout the picture kept its own 176px and was cut off). Same
+   specificity as the older .st-brand rules, and later, so these win. */
+.o_mart369_desk .st-brand {
+    .st-logo-preview { display: flex !important; align-items: center; justify-content: center;
+        width: 220px; height: 100px; padding: 10px; overflow: hidden; }
+    .st-bp-logo { display: flex !important; align-items: center; justify-content: center;
+        width: 160px; height: 52px; padding: 6px 10px; overflow: hidden; }
     .st-bp-logo.st-bp-icon { width: 52px; padding: 6px; }
     .st-logo-preview img, .st-bp-logo img {
-        display: block; width: 100% !important; height: 100% !important;
-        max-width: none !important; max-height: none !important; object-fit: contain; }
+        display: block; width: auto !important; height: auto !important;
+        max-width: 100% !important; max-height: 100% !important; object-fit: contain; }
 }

@@ -17,13 +17,13 @@
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_payments"
               groups="base.group_system"
-              sequence="40"/>
+              sequence="110"/>
 
     <menuitem id="menu_mart369_wallets"
               name="Wallets (all views)"
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_wallets"
               groups="base.group_system"
-              sequence="45"/>
+              sequence="200"/>
 
 </odoo>

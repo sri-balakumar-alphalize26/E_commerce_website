@@ -38,9 +38,9 @@ class Mart369Config(models.Model):
     _inherit = 'mart369.config'
 
     loyalty_enabled = fields.Boolean(
-        string='Loyalty points on online orders', default=True)
+        string='Loyalty points on online orders', default=False)  # off until switched on (4 Dec 2026)
     loyalty_redeem = fields.Boolean(
-        string='Customers can spend points at checkout', default=True)
+        string='Customers can spend points at checkout', default=False)
     loyalty_earn_on = fields.Selection(
         EARN_ON, string='Points are earned when', default='delivered', required=True)
     loyalty_settle_days = fields.Integer(

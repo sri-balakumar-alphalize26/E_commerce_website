@@ -8,7 +8,7 @@
                 <header class="pe-head">
                     <div>
                         <h1>Settings</h1>
-                        <p>The store's details, how customers can pay, and what the console alerts you about.</p>
+                        <p>Everything about how the shop runs: its details, payments, customers, messages and alerts.</p>
                     </div>
                 </header>
 
@@ -33,6 +33,10 @@
 
                         <!-- Store: the company in 369ai. -->
                         <div t-if="state.tab === 'store'" class="st-form">
+                            <div class="st-section st-span2">
+                                <b>What customers see</b>
+                                <small>The shop name and logo, and where each shows.</small>
+                            </div>
                             <!-- Shop name and logo, with where each shows. -->
                             <div class="st-span2 st-brand">
                                 <div class="st-brand-col">
@@ -72,6 +76,10 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="st-section st-span2">
+                                <b>Company (on invoices)</b>
+                                <small>The company's own details, printed on every invoice.</small>
+                            </div>
                             <label t-foreach="STORE_FIELDS" t-as="f" t-key="f.key"
                                    t-attf-class="st-field {{ f.wide ? 'st-span2' : '' }}">
                                 <span t-esc="f.label"/>
@@ -82,7 +90,7 @@
                             </label>
                             <p class="st-hint st-span2">
                                 <Icon n="'info'" size="14"/>
-                                <span>This is the company in 369ai - the same name and GSTIN print on invoices. When orders can be placed is set by the delivery slots, under Store › Delivery.</span>
+                                <span>This is the company in 369ai - the same name and GSTIN print on invoices. When orders can be placed is set by the delivery slots, under Store › Delivery settings.</span>
                             </p>
                         </div>
 
@@ -97,7 +105,8 @@
                                     </b>
                                     <small t-esc="payHelp(p)"/>
                                 </span>
-                                <span t-if="p.state === 'disabled' and !p.canEnable" class="st-dim">In 369ai</span>
+                                <span t-if="p.kind === 'wallet'" class="st-dim">Follows the 369 Wallet switch below</span>
+                                <span t-elif="p.state === 'disabled' and !p.canEnable" class="st-dim">In 369ai</span>
                                 <Switch t-else="" on="p.state !== 'disabled'" label="p.name"
                                         disabled="state.busy"
                                         onChange="(v) => this.toggleProvider(p, v)"/>
@@ -119,6 +128,7 @@
                                 <Icon n="'info'" size="14"/>
                                 <span>Customers can't pay for any order while every payment method is off.</span>
                             </p>
+                            <t t-call="mart369_payment.WalletRows"/>
                             <p class="st-hint">
                                 <Icon n="'info'" size="14"/>
                                 <span>
@@ -127,7 +137,6 @@
                                     <button class="mart-link" t-on-click="() => this.openProviders()">Open payment providers</button>
                                 </span>
                             </p>
-                            <t t-call="mart369_payment.WalletRows"/>
                         </div>
 
                         <!-- Customers: how long New lasts, when Dormant starts. -->
@@ -152,6 +161,10 @@
 
                         <!-- Reviews: what a customer may attach, and words that hold a review. -->
                         <div t-if="state.tab === 'reviews' and state.draft.reviews" class="st-form">
+                            <div class="st-section st-span2">
+                                <b>What customers may attach</b>
+                                <small>Photos, their size, and a video.</small>
+                            </div>
                             <div class="st-field">
                                 <span>Photos per review</span>
                                 <Pick label="'Photos per review'" value="reviewValue('maxPhotos')"
@@ -163,6 +176,12 @@
                                 <Pick label="'Max size per photo'" value="reviewValue('photoMb')"
                                       options="reviewOptions('photoMb')" disabled="state.busy"
                                       onChange="(v) => this.pickReview('photoMb', v, 'Largest photo, in MB?')"/>
+                            </div>
+                            <div t-if="state.draft.reviews.askReview !== undefined" class="st-field st-span2">
+                                <span>Ask for a review after delivery<small class="d-block text-muted">One line in the customer's Delivered message on WhatsApp, once per order.</small></span>
+                                <Switch on="!!state.draft.reviews.askReview" label="'Ask for a review after delivery'"
+                                        disabled="state.busy"
+                                        onChange="(v) => this.setField('reviews', 'askReview', v)"/>
                             </div>
                             <div class="st-field st-span2">
                                 <span>Allow one video per review</span>
@@ -182,6 +201,10 @@
                                       options="reviewOptions('videoMb')" disabled="state.busy"
                                       onChange="(v) => this.pickReview('videoMb', v, 'Largest video, in MB?')"/>
                             </div>
+                            <div class="st-section st-span2">
+                                <b>Hold reviews that…</b>
+                                <small>Use words you don't want shown. A held review waits for you to check it.</small>
+                            </div>
                             <label class="st-field st-span2">
                                 <span>Also hold reviews with these words - one per line, any language</span>
                                 <textarea rows="6" class="st-words" t-att-value="state.draft.reviews.blockedWords"
@@ -191,26 +214,6 @@
                             <p class="st-hint st-span2">
                                 <Icon n="'info'" size="14"/>
                                 <span>Photos are shrunk to 1600px before saving. Limits are checked on the 369ai server, so the app cannot upload bigger files. Phone numbers, links and common abusive words (English, Tamil, Malayalam, Telugu, Urdu, Arabic) are always held; the words here are added to them. Changes apply to new reviews and uploads.</span>
-                            </p>
-                        </div>
-
-                        <!-- Orders: how long a customer has to answer a replacement. -->
-                        <div t-if="state.tab === 'orders' and state.draft.orders" class="st-form">
-                            <div class="st-field">
-                                <span>Quick orders: answer a replacement within</span>
-                                <Pick label="'Quick orders'" value="waitValue('substituteQuick')"
-                                      options="waitOptions('substituteQuick')" disabled="state.busy"
-                                      onChange="(v) => this.pickWait('substituteQuick', v, 'Quick orders: how many minutes?')"/>
-                            </div>
-                            <div class="st-field">
-                                <span>Express orders: answer a replacement within</span>
-                                <Pick label="'Express orders'" value="waitValue('substituteExpress')"
-                                      options="waitOptions('substituteExpress')" disabled="state.busy"
-                                      onChange="(v) => this.pickWait('substituteExpress', v, 'Express orders: how many minutes?')"/>
-                            </div>
-                            <p class="st-hint st-span2">
-                                <Icon n="'info'" size="14"/>
-                                <span>When an item runs out and you offer a replacement, the customer has this long to accept it. No answer: the item is refunded to their 369 Wallet. A change applies to offers made from now on.</span>
                             </p>
                         </div>
 
@@ -257,7 +260,8 @@
                         <div t-if="state.tab === 'loyalty' and state.draft.loyalty" class="st-rows">
                             <p t-if="!state.draft.loyalty.shopOn" class="st-hint">
                                 <Icon n="'info'" size="14"/>
-                                <span>Loyalty is switched off for the whole shop (369 Mart › Loyalty › Loyalty Settings), so nothing is earned or spent until it is back on.</span>
+                                <span>Loyalty is switched off for the whole shop, so nothing is earned or spent until it is back on.
+                                    <button class="mart-link" t-on-click="() => this.openLoyalty('pos_loyalty_card.action_loyalty_card_settings')">Open Loyalty Settings</button></span>
                             </p>
                             <div class="st-row">
                                 <span class="st-ic"><Icon n="'gift'" size="18"/></span>
@@ -304,13 +308,39 @@
                             </div>
                             <p class="st-hint">
                                 <Icon n="'info'" size="14"/>
-                                <span>The points rule is changed in one place: 369 Mart › Loyalty › Points Rules.</span>
+                                <span>The points rule is changed in one place.
+                                    <button class="mart-link" t-on-click="() => this.openLoyalty('pos_loyalty_card.action_loyalty_rule')">Open Points Rules</button></span>
                             </p>
-                            <!-- The same wallet rows as Payments; saved with this tab. -->
-                            <t t-call="mart369_payment.WalletRows"/>
+                            <!-- Coupons & rewards on/off (mart369_cart coupon_switch.py). -->
+                            <div t-if="state.draft.coupons" class="st-row">
+                                <span class="st-ic"><Icon n="'gift'" size="18"/></span>
+                                <span class="st-txt"><b>Coupons &amp; rewards</b><small>Coupons at the cart and checkout, and a scratch card after each delivered order. Off: no coupons anywhere and no new scratch cards; nothing is deleted.</small></span>
+                                <Switch on="!!state.draft.coupons.enabled" label="'Coupons &amp; rewards'"
+                                        disabled="state.busy"
+                                        onChange="(v) => this.setField('coupons', 'enabled', v)"/>
+                            </div>
+                            <!-- The wallet has one home: the Payments tab. -->
+                            <p t-if="state.saved.pay" class="st-hint">
+                                <Icon n="'wallet'" size="14"/>
+                                <span>The 369 Wallet is set on the Payments tab.
+                                    <button class="mart-link" t-on-click="() => this.goPayments()">Go to Payments</button></span>
+                            </p>
                         </div>
 
-                        <!-- Alerts: the shared settings record. -->
+                        <!-- Pop-ups: each order step's pop-up on the customer's phone or computer (mart369_account). -->
+                        <div t-if="state.tab === 'popups' and state.draft.popups" class="st-form">
+                            <p class="st-hint st-span2">
+                                The pop-up a customer gets on their phone or computer as their order moves.
+                                Switch off any you don't want, and change the words as you like. Empty words keep the shop's own.
+                            </p>
+                            <t t-call="mart369_payment.MessageSteps">
+                                <t t-set="msgGroup" t-value="'popups'"/>
+                                <t t-set="msgSubject" t-value="false"/>
+                            </t>
+                        </div>
+
+                        <!-- Alerts: the shared settings record. The WhatsApp and
+                             E-mail tabs (other modules) are put just before it. -->
                         <div t-if="state.tab === 'alerts'" class="st-rows">
                             <div t-foreach="ALERTS" t-as="a" t-key="a.key" class="st-row">
                                 <span class="st-ic"><Icon n="'dash'" size="18"/></span>
@@ -337,7 +367,7 @@
     </t>
 
     <!-- Leaving a tab with unsaved changes. -->
-    <!-- 369 Wallet: on Payments and on Loyalty, one set of rows. -->
+    <!-- 369 Wallet: its one home is the Payments tab. -->
     <t t-name="mart369_payment.WalletRows">
         <t t-if="state.draft.pay.wallet">
                     <div class="st-section">
@@ -357,6 +387,16 @@
                         <Icon n="'info'" size="14"/>
                         <span>The 369 Wallet is switched off: customers don't see it, can't pay or top up with it, and refunds go to "Refund to pay back" on the order. Balances are kept and come back when it is switched on.</span>
                     </p>
+                    <div t-if="walletOn" class="st-row">
+                        <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
+                        <span class="st-txt">
+                            <b>Refunds go to</b>
+                            <small>The 369 Wallet (instant), or back the way the customer paid (staff pay it from "Refund to pay back" on the order).</small>
+                        </span>
+                        <Pick label="'Refunds go to'" value="state.draft.pay.wallet.refundsTo"
+                              options="REFUNDS_TO"
+                              onChange="(v) => this.setWallet('refundsTo', v)"/>
+                    </div>
                     <t t-foreach="[
                         ['limit', 'Most a wallet can hold', 'No wallet can go above this (refunds still always go in).'],
                         ['topupMin', 'Smallest top-up', 'The least a customer can add at a time.'],
@@ -376,16 +416,6 @@
                             </span>
                         </div>
                     </t>
-                    <div t-if="walletOn" class="st-row">
-                        <span class="st-ic"><Icon n="'wallet'" size="18"/></span>
-                        <span class="st-txt">
-                            <b>Refunds go to</b>
-                            <small>The 369 Wallet (instant), or back the way the customer paid (staff pay it from "Refund to pay back" on the order).</small>
-                        </span>
-                        <Pick label="'Refunds go to'" value="state.draft.pay.wallet.refundsTo"
-                              options="REFUNDS_TO"
-                              onChange="(v) => this.setWallet('refundsTo', v)"/>
-                    </div>
                 </t>
     </t>
 

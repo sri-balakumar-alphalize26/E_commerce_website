@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data noupdate="1">
+        <!-- New shop: 369 Wallet off until switched on (install only). -->
+        <function model="loyalty.card" name="_mart369_wallet_default_off"/>
 
         <!--
             The two wallet limits the app already enforces in the browser, moved

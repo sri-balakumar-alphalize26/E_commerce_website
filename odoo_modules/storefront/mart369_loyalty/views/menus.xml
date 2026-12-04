@@ -15,7 +15,7 @@
     <menuitem id="menu_mart369_loyalty"
               name="Loyalty"
               parent="mart369.menu_mart369_root"
-              sequence="35"/>
+              sequence="50"/>
 
     <menuitem id="menu_mart369_loyalty_cards" name="Loyalty Cards"
               parent="menu_mart369_loyalty" sequence="10"

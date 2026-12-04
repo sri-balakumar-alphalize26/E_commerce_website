@@ -164,6 +164,16 @@ class LoyaltyCard(models.Model):
         return str(value).strip().lower() not in ('0', 'false', 'off', '')
 
     @api.model
+    def _mart369_wallet_default_off(self):
+        """A new shop starts with the wallet off (4 Dec 2026): only when staff
+        switch it on does the customer see it. Runs once, at install; a shop
+        that already has the setting keeps it."""
+        Param = self.env['ir.config_parameter'].sudo()
+        if Param.get_param('mart369.wallet.enabled') is None:
+            Param.set_param('mart369.wallet.enabled', '0')
+        return True
+
+    @api.model
     def _mart369_wallet_switched_on(self):
         """Called when the main switch goes from off to on. Modules that held
         something back while it was off (a referral reward) pay it here."""
