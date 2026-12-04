@@ -261,6 +261,42 @@ export function SignInCard({
     if (saved) setCode(saved);
   }, []);
 
+  /* A refresh on the code step comes back to the code step, not the start:
+     who the code went to, and the resend wait, kept for this tab only. A
+     code is good for 10 minutes, so an older copy is dropped. Never the code
+     itself or a password. */
+  const restored = useRef(false);
+  useEffect(() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem("si-code-step") || "null");
+      if (s && Date.now() - s.at < 10 * 60 * 1000) {
+        setPurpose(s.purpose || "signin");
+        if (s.phone) setPhone(s.phone);
+        if (s.country) setCountry(s.country);
+        if (s.email) setEmail(s.email);
+        if (s.name) setName(s.name);
+        if (s.code) setCode(s.code);
+        if (s.sentMsg) setSentMsg(s.sentMsg);
+        setCodeLeft(Math.max(0, Math.ceil((s.until - Date.now()) / 1000)));
+        setMode("code");
+      } else sessionStorage.removeItem("si-code-step");
+    } catch (e) { /* storage off: start at the beginning */ }
+    restored.current = true;
+  }, []);
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (mode === "code") {
+        const old = JSON.parse(sessionStorage.getItem("si-code-step") || "null");
+        sessionStorage.setItem("si-code-step", JSON.stringify({
+          purpose, phone, country, email, name, code, sentMsg,
+          until: Date.now() + codeLeft * 1000,
+          at: old && old.purpose === purpose && old.phone === phone && old.email === email ? old.at : Date.now(),
+        }));
+      } else sessionStorage.removeItem("si-code-step");
+    } catch (e) { /* storage off */ }
+  }, [mode, purpose, phone, country, email, name, code, sentMsg, codeLeft === 0]); // eslint-disable-line
+
   /* The default country comes from the shop's database (the company's
      country), never a hard-coded +91. */
   useEffect(() => {
