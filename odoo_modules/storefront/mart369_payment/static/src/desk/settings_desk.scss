@@ -322,3 +322,17 @@
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Logo previews (4 Dec 2026): each picture fills its box and scales to fit
+   (object-fit: contain), so the whole logo shows, never cropped or spilling. */
+.o_mart369_desk {
+    .st-logo-preview { display: block; position: relative; width: 220px; height: 100px; padding: 10px;
+        box-sizing: border-box; overflow: hidden; }
+    .st-bp-logo { display: block; position: relative; width: 160px; height: 52px; padding: 6px 10px;
+        box-sizing: border-box; overflow: hidden; }
+    .st-bp-logo.st-bp-icon { width: 52px; padding: 6px; }
+    .st-logo-preview img, .st-bp-logo img {
+        display: block; width: 100% !important; height: 100% !important;
+        max-width: none !important; max-height: none !important; object-fit: contain; }
+}

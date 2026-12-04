@@ -36,7 +36,8 @@ const STORE_FIELDS = [
 ];
 
 // Shop name and logo (4 Dec 2026): the previews of where each shows.
-const DEFAULT_LOGO = "/mart369/static/description/icon.png";
+// The shop's own logo when none is uploaded (4 Dec 2026) - never the module icon.
+const DEFAULT_LOGO = "/mart369/static/img/369mart-logo.png";
 const WHITE_EDGE = "filter: drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff)";
 const LOGO_SPOTS = [
     // label, background, dark copy with white edge, small icon
