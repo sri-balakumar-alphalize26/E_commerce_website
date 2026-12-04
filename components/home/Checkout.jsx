@@ -110,16 +110,21 @@ function useSlots() {
 }
 
 /* ---------------- building blocks ---------------- */
-function Progress({ step }) {
+/* A finished step is a button back to it: Cart leaves for the cart, Address
+   and Slot open their step. The step on screen and later ones stay plain. */
+function Progress({ step, onGo }) {
   const labels = ["Cart", "Address", "Slot", "Payment"];
   return (
     <ol className="co-progress" style={{ "--p": Math.min(step, 3) / 3 }} aria-label="Checkout progress">
       <i className="co-progress-line" aria-hidden="true"><b /></i>
-      {labels.map((l, k) => (
-        <li key={l} className={k < step ? "co-done" : k === step ? "co-now" : ""} aria-current={k === step ? "step" : undefined}>
-          <span className="co-dot">{k < step ? <Icon n="check" size={12} /> : k + 1}</span>{l}
-        </li>
-      ))}
+      {labels.map((l, k) => {
+        const inner = <><span className="co-dot">{k < step ? <Icon n="check" size={12} /> : k + 1}</span>{l}</>;
+        return (
+          <li key={l} className={k < step ? "co-done" : k === step ? "co-now" : ""} aria-current={k === step ? "step" : undefined}>
+            {k < step && onGo ? <button type="button" className="co-progress-go" onClick={() => onGo(k)} aria-label={`Back to ${l}`}>{inner}</button> : inner}
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -201,7 +206,7 @@ function AddressStep({ addresses, onSaveAddress, formMeta, me, selected, onSelec
 }
 
 /* ---------------- 2 slot ---------------- */
-function SlotStep({ bill, slots, slot, setSlot, onContinue, busy = false, one = false }) {
+function SlotStep({ bill, slots, slot, setSlot, onContinue, busy = false, one = false, nextLabel = "Continue to payment" }) {
   /* Quick and Express off: one delivery, called just that. */
   const name = (g) => (one ? "Delivery" : g === "quick" ? "Quick" : "Express");
   return (
@@ -243,7 +248,7 @@ function SlotStep({ bill, slots, slot, setSlot, onContinue, busy = false, one = 
       ))}
       {/* Disabled while the order is being written: every extra tap was a second
           POST with the same order number, racing the first in Odoo. */}
-      <div className="co-row-end"><button className="co-primary co-hide-m" disabled={busy || bill.blocked || !bill.priced} onClick={onContinue}>{busy ? <i className="co-spin co-spin-w" /> : "Continue to payment"}</button></div>
+      <div className="co-row-end"><button className="co-primary co-hide-m" disabled={busy || bill.blocked || !bill.priced} onClick={onContinue}>{busy ? <i className="co-spin co-spin-w" /> : nextLabel}</button></div>
     </>
   );
 }
@@ -668,6 +673,8 @@ export default function CheckoutPage({
   const [attempt, setAttempt] = useState(0);
   const [nudge, setNudge] = useState(0);
   const [payWhy, setPayWhy] = useState("");
+  /* Set by the slot step when the cart chose cash: pay as soon as we can. */
+  const autoCash = useRef(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   /* An account made with an e-mail has no mobile number yet. The order needs
      one (updates and the delivery code go to WhatsApp), so it is asked for
@@ -773,7 +780,10 @@ export default function CheckoutPage({
     slot: slotLabel,
     eta: bill.groups.quick.length && slot.quick === "now" ? "Arriving in 10–20 mins" : slotLabel,
     instructions: instructionLine(draft.instructions),
-    whatsapp: !!draft.whatsapp,
+    /* WhatsApp order updates: on unless the customer unticked the box on the
+       cart. The mini cart's Checkout skips that box, and a missing answer
+       used to read as "no" - those orders got no WhatsApp at all. */
+    whatsapp: draft.whatsapp !== false,
   });
 
   /* One write at a time. `place.busy` only disables the buttons after the next
@@ -889,6 +899,18 @@ export default function CheckoutPage({
     }).finally(() => { paying.current = false; });
   };
 
+  /* Cash chosen in the cart: once the order is written and the shop has said
+     which ways of paying it takes, pay with cash right away. Cash not offered
+     for this order: stay on the Payment step and say why. */
+  useEffect(() => {
+    if (!autoCash.current || step !== 3 || !options || optionsLoading) return;
+    /* Cash is offered but not picked yet: pick it, then come back here. */
+    if (!wallet.covers && offered.includes("cod") && pay.method !== "cod") { setPay((p) => ({ ...p, method: "cod" })); return; }
+    autoCash.current = false;
+    if (!wallet.covers && offered.includes("cod")) { startPay(); return; }
+    if (!wallet.covers) setPayWhy("Cash on delivery isn't available for this order. Choose another way to pay.");
+  }, [step, options, optionsLoading, pay.method]); // eslint-disable-line
+
   /* The receipt is the order the shop wrote, read back. Building one here
      from what the page happened to be holding is how a receipt ends up
      disagreeing with the invoice. */
@@ -925,13 +947,21 @@ export default function CheckoutPage({
     );
   }
 
+  /* "Pay cash" was chosen in the cart: the slot step places the order with
+     cash, no second question. The order is written first (draftOrder), then
+     the effect below pays it with "cod" once the shop says cash is allowed;
+     when it is not (switched off, over the cash limit), the Payment step
+     stays open and says so. */
+  const cashFromCart = draft.how === "cod";
   const toPayment = async () => {
     if (me?.needPhone && !phoneAdded) { setAskPhone(true); return; }
+    if (cashFromCart) autoCash.current = true;
     if (await draftOrder()) setStep(3);
+    else autoCash.current = false;
   };
   const cta = step === 1
     ? { label: "Deliver here", disabled: !address, go: () => setStep(2) }
-    : step === 2 ? { label: "Continue to payment", go: toPayment }
+    : step === 2 ? { label: cashFromCart ? "Place order · Pay cash on delivery" : "Continue to payment", go: toPayment }
     : { label: wallet.covers ? "Pay with wallet" : pay.method === "cod" ? "Place order" : `Pay ${money(payable)}`, go: startPay };
 
   return (
@@ -941,7 +971,7 @@ export default function CheckoutPage({
         <h1>Checkout</h1>
         <span className="co-secure"><Icon n="lock" size={13} />100% secure</span>
       </div>
-      <Progress step={step} />
+      <Progress step={step} onGo={(k) => (k === 0 ? onBack() : setStep(k))} />
 
       {bill.blocked && (
         <div className="co-card co-warn"><Icon n="info" size={18} /><p>{one ? "Your order is" : "Your Quick items are"} below the {money((one ? rules?.all : rules?.quick)?.minOrder || 0)} minimum.</p><button className="co-link" onClick={onBack}>Edit cart</button></div>
@@ -956,7 +986,8 @@ export default function CheckoutPage({
           </Step>
           <Step n={2} icon="clock" title={slots.off ? "Delivery" : "Delivery slot"} open={step === 2} done={step > 2} summary={step > 2 ? slotLabel : ""} onEdit={() => setStep(2)}>
             {slotNote && <p className="co-notice" role="status"><Icon n="info" size={15} /><span>{slotNote}</span><button type="button" className="co-link" onClick={() => setSlotNote("")}>OK</button></p>}
-            <SlotStep bill={bill} slots={slots} slot={slot} setSlot={setSlot} busy={place.busy} onContinue={toPayment} one={one} />
+            <SlotStep bill={bill} slots={slots} slot={slot} setSlot={setSlot} busy={place.busy} onContinue={toPayment} one={one}
+              nextLabel={cashFromCart ? "Place order · Pay cash on delivery" : "Continue to payment"} />
           </Step>
           <Step n={3} icon="card" title="Payment" open={step === 3} done={false}>
             <div key={nudge} className={nudge ? "co-nudge" : ""}>

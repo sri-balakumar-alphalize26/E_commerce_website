@@ -580,3 +580,9 @@
 .co-wallet-why { display: block; margin-top: 2px; font-size: 12px; color: var(--hm-muted); }
 /* The step error inside the summary card lines up with its other rows. */
 .co-summary .co-steperr { margin: 12px 16px 0; }
+
+/* The step bar: a finished step is a button back to it. */
+.co-progress-go { all: unset; display: contents; cursor: pointer; }
+.co-progress li:has(.co-progress-go) { cursor: pointer; }
+.co-progress-go:focus-visible .co-dot { outline: 2px solid currentColor; outline-offset: 3px; }
+.co-progress li:has(.co-progress-go):hover .co-dot { transform: scale(1.08); }
