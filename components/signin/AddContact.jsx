@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDialog } from "@/lib/useDialog";
-import { CodeInput, PhoneInput, Spinner } from "./SignIn";
+import { CodeInput, PasswordInput, PhoneInput, Spinner } from "./SignIn";
 import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
 
 const WaIcon = () => (
@@ -42,7 +42,9 @@ export const remember = (k) => { try { localStorage.setItem(k, "1"); } catch (e)
 
 /* One flow for both: kind "phone" (WhatsApp code) or "email" (e-mail code). */
 function useAddFlow(kind, onDone) {
-  const [step, setStep] = useState("enter"); /* enter | code | merge */
+  const [step, setStep] = useState("enter"); /* enter | code | merge | password */
+  /* After joining two accounts: the answer, held while the password is settled. */
+  const [joined, setJoined] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [otp, setOtp] = useState("");
@@ -73,12 +75,115 @@ function useAddFlow(kind, onDone) {
     setBusy(true); setError("");
     const r = await authPost(`${kind}/add-verify`, body);
     setBusy(false);
+    if (r?.ok && r?.password?.ask) { setJoined(r); setStep("password"); return; }
     if (r?.ok) { onDone?.(r); return; }
     if (r?.mergeOffer) { setMergeText(r.text || ""); setStep("merge"); return; }
     if (r?.signin) { setSignin(true); setStep("enter"); }
     setError(r?.error || "That code is not right.");
   };
-  return { kind, signin, step, setStep, busy, error, setError, otp, setOtp, sentMsg, mergeText, start, verify, lastBody, left };
+  return { kind, signin, step, setStep, busy, error, setError, otp, setOtp, sentMsg, mergeText, start, verify, lastBody, left,
+    joined, finish: () => onDone?.(joined) };
+}
+
+/* Right after two accounts were joined (4 Dec 2026). One account keeps one
+   password at most:
+     ask "keep"  - both had one: which to keep, the mobile number's chosen.
+     ask "carry" - only the closed account had one: type it once to keep it.
+   The kept account's own password needs nothing; one that lived on the
+   closed account is typed once and checked, never copied. `closed` says
+   which side was closed: "phone" or "email". */
+export function JoinPasswordStep({ ask, onDone }) {
+  const closed = ask?.closed === "phone" ? "phone" : "email";
+  const [keep, setKeep] = useState(ask?.ask === "carry" ? closed : "phone");
+  const [typing, setTyping] = useState(ask?.ask === "carry");
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const word = (k) => (k === "phone" ? "mobile number" : "e-mail");
+
+  const next = () => {
+    /* The chosen password is already on the kept account: done. */
+    if (keep !== closed) return onDone();
+    setTyping(true);
+  };
+  const carry = async (e) => {
+    e.preventDefault();
+    if (!pw) { setError("Enter the password."); return; }
+    setBusy(true); setError("");
+    const r = await authPost("password/carry", { password: pw });
+    setBusy(false);
+    if (r?.ok) onDone(); else setError(r?.error || "That password is not right.");
+  };
+
+  if (!typing) {
+    return (
+      <div className="si-form">
+        <p className="si-sub"><b>Which password do you want to keep?</b> Your joined account keeps one.</p>
+        <div className="si-choice" role="radiogroup" aria-label="Password to keep">
+          {["phone", "email"].map((k) => (
+            <label key={k} className={"si-choice-row" + (keep === k ? " si-on" : "")}>
+              <input type="radio" name="si-keep" checked={keep === k} onChange={() => setKeep(k)} />
+              <span>The one for your {word(k)}</span>
+            </label>
+          ))}
+        </div>
+        <button className="si-btn" type="button" onClick={next}>Continue</button>
+      </div>
+    );
+  }
+  return (
+    <form className="si-form" noValidate onSubmit={carry}>
+      <p className="si-sub">Your accounts are joined. Type the password you used with your <b>{word(closed)}</b> once to keep using it.</p>
+      <div className={"si-field" + (error ? " si-invalid" : "")}>
+        <PasswordInput id="si-carry" value={pw} invalid={!!error} autoComplete="current-password"
+          onChange={(v) => { setPw(v); setError(""); }} />
+        {error && <p className="si-err" role="alert">{error}</p>}
+      </div>
+      <button className="si-btn" type="submit" disabled={busy}>{busy ? <><Spinner />Checking…</> : "Keep this password"}</button>
+      <button className="si-ghost" type="button" disabled={busy} onClick={onDone}>
+        {ask?.ask === "keep" ? "Keep the other one instead" : "Skip: sign in with a code"}
+      </button>
+    </form>
+  );
+}
+
+/* Set a password (optional - a code always works). After sign-up and on the
+   account page. `has` asks for the current one first, to change it. */
+export function SetPasswordForm({ has = false, onDone, onSkip, skipLabel = "Skip" }) {
+  const [current, setCurrent] = useState("");
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState({ field: "", msg: "" });
+  const save = async (e) => {
+    e.preventDefault();
+    if (has && !current) { setError({ field: "current", msg: "Enter your current password." }); return; }
+    if (pw.length < 8) { setError({ field: "password", msg: "Use at least 8 characters." }); return; }
+    setBusy(true); setError({ field: "", msg: "" });
+    const r = await authPost("password/set", has ? { password: pw, current } : { password: pw });
+    setBusy(false);
+    if (r?.ok) onDone?.(r); else setError({ field: r?.field || "password", msg: r?.error || "Couldn't save the password." });
+  };
+  return (
+    <form className="si-form" noValidate onSubmit={save}>
+      {has && (
+        <div className={"si-field" + (error.field === "current" ? " si-invalid" : "")}>
+          <label className="si-label" htmlFor="si-pw-cur">Current password</label>
+          <PasswordInput id="si-pw-cur" value={current} invalid={error.field === "current"} autoComplete="current-password"
+            onChange={(v) => { setCurrent(v); setError({ field: "", msg: "" }); }} />
+          {error.field === "current" && <p className="si-err" role="alert">{error.msg}</p>}
+        </div>
+      )}
+      <div className={"si-field" + (error.field === "password" ? " si-invalid" : "")}>
+        <label className="si-label" htmlFor="si-pw-new">{has ? "New password" : "Password"}</label>
+        <PasswordInput id="si-pw-new" value={pw} invalid={error.field === "password"} autoComplete="new-password"
+          onChange={(v) => { setPw(v); setError({ field: "", msg: "" }); }} />
+        {error.field === "password" ? <p className="si-err" role="alert">{error.msg}</p>
+          : <p className="si-hint">At least 8 characters. A few words together work well.</p>}
+      </div>
+      <button className="si-btn" type="submit" disabled={busy}>{busy ? <><Spinner />Saving…</> : "Save password"}</button>
+      {onSkip && <button className="si-ghost" type="button" disabled={busy} onClick={onSkip}>{skipLabel}</button>}
+    </form>
+  );
 }
 
 /* Sign out of this account, then the sign-in page (by number or by e-mail). */
@@ -192,6 +297,7 @@ export function AddPhoneBox({ onDone, onSkip, title = "Add your mobile number", 
       )}
       {flow.step === "code" && <CodeStep flow={flow} sentTo={`${dial} ${phone.trim()}`.trim()} confirmLabel="Confirm number" />}
       {flow.step === "merge" && <MergeStep flow={flow} what="number" />}
+      {flow.step === "password" && <JoinPasswordStep ask={flow.joined.password} onDone={flow.finish} />}
     </div>
   );
 }
@@ -226,6 +332,7 @@ export function AddEmailBox({ onDone, onSkip, skipLabel = "Not now", title = "Ad
       )}
       {flow.step === "code" && <CodeStep flow={flow} sentTo={email.trim()} confirmLabel="Confirm e-mail" />}
       {flow.step === "merge" && <MergeStep flow={flow} what="e-mail" />}
+      {flow.step === "password" && <JoinPasswordStep ask={flow.joined.password} onDone={flow.finish} />}
     </div>
   );
 }

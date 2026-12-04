@@ -21,6 +21,7 @@ import { money, setCurrency, useCurrency } from "@/lib/money";
 import { useResource } from "@/lib/useFetch";
 import { Thumb, firstImage } from "@/components/home/shared";
 import CountryPicker from "./CountryPicker";
+import { JoinPasswordStep, SetPasswordForm } from "./AddContact";
 import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
 import "@/components/admin/staff-signin.css";
 
@@ -103,7 +104,7 @@ function Field({ id, label, error, hint, children, trailing }) {
   );
 }
 
-function PasswordInput({ id, value, onChange, autoComplete, shake, invalid, onCaps }) {
+export function PasswordInput({ id, value, onChange, autoComplete, shake, invalid, onCaps }) {
   const [show, setShow] = useState(false);
   return (
     <div className={"si-pw si-input" + (shake ? " si-shake" : "")}>
@@ -222,7 +223,7 @@ export function SignInCard({
   onModeChange,
   initialMode = "signin",
 }) {
-  /* phone | code | password | email | create | createemail | addphone | merge | forgot | sent | done */
+  /* phone | code | password | email | create | createemail | addphone | merge | setpw | joinpw | forgot | sent | done */
   const [mode, setMode] = useState(initialMode === "signin" ? "phone" : initialMode);
   const [dir, setDir] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -252,6 +253,13 @@ export function SignInCard({
   const [doneName, setDoneName] = useState("");
   const [code, setCode] = useState("");
   const [mergeText, setMergeText] = useState("");
+  /* Has the typed number's / e-mail's account a password? Only then is
+     "Use password instead" offered (4 Dec 2026). null: not asked yet. */
+  const [hasPw, setHasPw] = useState(null);
+  /* After joining two accounts: which password to keep ({ask, closed}). */
+  const [joinAsk, setJoinAsk] = useState(null);
+  /* Where the optional "Set a password" step goes next. */
+  const [afterPw, setAfterPw] = useState("done");
 
   /* An invite link dropped the code here on its way past. Read it once the
      page is up rather than during render - localStorage does not exist on the
@@ -329,6 +337,23 @@ export function SignInCard({
   /* Continue stays grey until the number looks complete for its country. */
   const phoneOk = !!phone.trim() && (rule ? !mobileError(phone.trim(), rule) : phone.replace(/\D/g, "").length >= 6);
 
+  /* Ask the shop, a moment after typing stops, whether this account has a
+     password. Unknown or no password: the code is the only way in. */
+  useEffect(() => {
+    const body = mode === "phone" && phoneOk ? { phone: phone.trim(), country }
+      : mode === "email" && emailOk ? { email: email.trim() } : null;
+    setHasPw(null);
+    if (!body) return undefined;
+    let live = true;
+    const t = setTimeout(() => {
+      fetch("/api/auth/has-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then((r) => r.json()).then((d) => { if (live) setHasPw(!!d?.password); }).catch(() => {});
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+  }, [mode, phone, country, email, phoneOk, emailOk]);
+  /* A password box open for an account with none: back to the code. */
+  useEffect(() => { if (hasPw === false && usePw) setUsePw(false); }, [hasPw]); // eslint-disable-line
+
   /* The page's coloured panel follows the step (e.g. "Check your WhatsApp"). */
   useEffect(() => { onModeChange?.(mode, purpose); }, [mode, purpose]); // eslint-disable-line
 
@@ -372,6 +397,10 @@ export function SignInCard({
   async function submitPhone(e) {
     e.preventDefault();
     if (usePw) return submitPhonePassword();
+    return startPhoneCode();
+  }
+
+  async function startPhoneCode(note = "") {
     if (!phone.trim()) return fail("phone", "Enter your mobile number.");
     if (rule && mobileError(phone.trim(), rule)) return fail("phone", mobileError(phone.trim(), rule) + ".");
     const r = await sendCode("signin");
@@ -379,7 +408,7 @@ export function SignInCard({
       if (r?.signup) setNotice("signup");
       return fail("phone", r?.error || "Couldn't send the code. Try again.");
     }
-    setPurpose("signin"); setOtp(""); setSentMsg(r.message || ""); setCodeLeft(r.resendIn || CODE_RESEND_SECONDS);
+    setPurpose("signin"); setOtp(""); setSentMsg(note || r.message || ""); setCodeLeft(r.resendIn || CODE_RESEND_SECONDS);
     go("code");
   }
 
@@ -449,6 +478,9 @@ export function SignInCard({
       if (!r?.ok) return fail("code", r?.error || "That code is not right.");
       if (purpose === "signupemail") clearReferral();
       setDoneName(r.name || (purpose === "signupemail" ? name.trim() : ""));
+      const next = r.needPhone ? "addphone" : "done";
+      /* A new account: a password is offered once, and can be skipped. */
+      if (purpose === "signupemail" && !r.hasPassword) { setAfterPw(next); go("setpw"); return; }
       /* An account with no proven number adds one before anything else. */
       if (r.needPhone) { setPhone(""); go("addphone"); return; }
       go("done");
@@ -474,6 +506,10 @@ export function SignInCard({
     if (purpose === "signup") clearReferral();
     setJoined(r.joined || null);
     setDoneName(r.name || name.trim());
+    /* Two accounts were joined, and a password is to be settled once. */
+    if (r.password?.ask) { setJoinAsk(r.password); go("joinpw"); return; }
+    /* A new account: a password is offered once, and can be skipped. */
+    if (purpose === "signup" && r.created && !r.hasPassword) { setAfterPw("done"); go("setpw"); return; }
     go("done");
   }
 
@@ -486,6 +522,7 @@ export function SignInCard({
     setBusy(true);
     const r = await onEmailSignIn(email.trim(), password, true);
     setBusy(false);
+    if (r?.noPassword && emailOk) { setUsePw(false); setHasPw(false); return startEmailCode(r.error); }
     if (!r?.ok) return fail("password", r?.error || "Email or password is incorrect.");
     setDoneName(r.name || "");
     /* An account with no proven number adds one before anything else. */
@@ -501,6 +538,8 @@ export function SignInCard({
     setBusy(true);
     const r = await onPhonePasswordSignIn({ phone: phone.trim(), country, password, remember: true });
     setBusy(false);
+    /* No password on this account: a code goes out instead, and says so. */
+    if (r?.noPassword) { setUsePw(false); setHasPw(false); return startPhoneCode(r.error); }
     if (!r?.ok) return fail(r?.field === "phone" ? "phone" : "password", r?.error || "Wrong number or password.");
     setDoneName(r.name || "");
     if (r.needPhone) { setPhone(""); go("addphone"); return; }
@@ -508,7 +547,8 @@ export function SignInCard({
   }
 
   const togglePw = () => { setUsePw((v) => !v); setPassword(""); setError({ field: "", msg: "" }); setNotice(""); };
-  const pwToggle = (
+  /* Only for an account that has a password (and while one is being typed). */
+  const pwToggle = (hasPw || usePw) && (
     <div className="si-switch si-pw-switch">
       <button type="button" className="si-link" onClick={togglePw}>
         {usePw ? "Use a code instead" : "Use password instead"}
@@ -527,6 +567,10 @@ export function SignInCard({
   /* E-mail sign-in, code first: the e-mail gets a 6-digit code. */
   async function submitEmailCode(e) {
     e?.preventDefault();
+    return startEmailCode();
+  }
+
+  async function startEmailCode(note = "") {
     if (!emailOk) return fail("email", "Enter your email to get a code.");
     const r = await sendCode("email");
     if (!r?.ok) {
@@ -534,7 +578,7 @@ export function SignInCard({
       if (r?.signup) setNotice("signupemail");
       return fail("email", r?.error || "Couldn't send the code. Try again.");
     }
-    setPurpose("email"); setOtp(""); setSentMsg(r.message || ""); setCodeLeft(r.resendIn || CODE_RESEND_SECONDS);
+    setPurpose("email"); setOtp(""); setSentMsg(note || r.message || ""); setCodeLeft(r.resendIn || CODE_RESEND_SECONDS);
     go("code");
   }
 
@@ -723,6 +767,27 @@ export function SignInCard({
               </button>
               <button type="button" className="si-ghost" disabled={busy} onClick={() => { setPhone(""); go("addphone", -1); }}>Cancel</button>
             </div>
+          </>
+        )}
+
+        {mode === "setpw" && (
+          <>
+            <header className="si-head">
+              <h1 id="si-title">Set a password (optional)</h1>
+              <p>You can always sign in with a code. A password is a second way in.</p>
+            </header>
+            <SetPasswordForm onDone={() => (afterPw === "addphone" ? (setPhone(""), go("addphone")) : go("done"))}
+              onSkip={() => (afterPw === "addphone" ? (setPhone(""), go("addphone")) : go("done"))} />
+          </>
+        )}
+
+        {mode === "joinpw" && (
+          <>
+            <header className="si-head">
+              <h1 id="si-title">Your accounts are joined</h1>
+              <p>Sign in with your number, your e-mail, or your password.</p>
+            </header>
+            <JoinPasswordStep ask={joinAsk} onDone={() => go("done")} />
           </>
         )}
 

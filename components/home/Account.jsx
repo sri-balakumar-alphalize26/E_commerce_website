@@ -28,6 +28,7 @@ import { addressLines, phoneText } from "@/lib/address";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/useFetch";
 import { useQuickOn } from "@/lib/delivery";
+import { ContactModal, SetPasswordForm } from "@/components/signin/AddContact";
 import { useDialog } from "@/lib/useDialog";
 
 const MENU = [
@@ -92,6 +93,39 @@ function Empty({ icon, title, text, action, onAction, tone = "" }) {
 }
 
 /* ---------- sections ---------- */
+/* Password (4 Dec 2026): optional - a code always signs in. "Set a password"
+   when there is none, "Change password" (current one first) when there is. */
+function PasswordCard() {
+  const [has, setHas] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/auth/me").then((r) => r.json()).then((d) => { if (live && d?.ok) setHas(!!d.hasPassword); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (has === null) return null;
+  return (
+    <div className="ac-card ac-password">
+      <div className="ac-card-head">
+        <div><h3>Password</h3>
+          <p>{has ? "You can sign in with your password or a code." : "You sign in with a code. A password is optional."}</p></div>
+        {done ? <span className="ac-saved-tag"><Icon n="check" size={14} />Saved</span>
+          : <button type="button" className="ac-ghost" onClick={() => setOpen(true)}>{has ? "Change password" : "Set a password"}</button>}
+      </div>
+      {open && (
+        <ContactModal onClose={() => setOpen(false)} label={has ? "Change password" : "Set a password"}>
+          <div className="si-page si-embed">
+            <h3>{has ? "Change password" : "Set a password"}</h3>
+            <SetPasswordForm has={has} onSkip={() => setOpen(false)} skipLabel="Cancel"
+              onDone={() => { setOpen(false); setHas(true); setDone(true); setTimeout(() => setDone(false), 2200); }} />
+          </div>
+        </ContactModal>
+      )}
+    </div>
+  );
+}
+
 function ProfileSec({ user, onSave, onAddEmail, onAddPhone }) {
   const [form, setForm] = useState(user);
   const [edit, setEdit] = useState(false);
@@ -508,7 +542,7 @@ export default function AccountPage({
   const initial = (user.name || "?").trim()[0]?.toUpperCase();
 
   let body;
-  if (section === "profile") body = <ProfileSec user={user} onSave={(u) => setUser({ ...user, ...u })} onAddEmail={onAddEmail} onAddPhone={onAddPhone} />;
+  if (section === "profile") body = <><ProfileSec user={user} onSave={(u) => setUser({ ...user, ...u })} onAddEmail={onAddEmail} onAddPhone={onAddPhone} /><PasswordCard /></>;
   else if (section === "list") body = <ListSec byId={byId} cart={cart} setQty={setQty} onBrowse={onBrowse} />;
   else if (section === "address") body = <AddressSec addresses={addresses} onSaveAddress={onSaveAddress} formMeta={addressForm} me={addrMe} prefill={addrPrefill} onPrefillUsed={onPrefillUsed} onRemoveAddress={onRemoveAddress} selected={selectedAddress} onSelect={onSelectAddress} busy={addrBusy} error={addrError} />;
   else if (section === "orders") body = <OrdersSec orders={orders} byId={byId} onReorder={onReorder} onTrack={onTrack} />;

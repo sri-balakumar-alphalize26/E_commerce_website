@@ -28,6 +28,8 @@ _GET = {'type': 'http', 'auth': 'public', 'methods': ['GET'], 'csrf': False, 'si
 
 WRONG = 'Email or password is incorrect.'
 WRONG_PHONE = 'Wrong number or password.'
+NO_PASSWORD = "This account has no password. We'll send you a code instead."
+
 
 
 class Mart369AuthApi(http.Controller):
@@ -44,8 +46,8 @@ class Mart369AuthApi(http.Controller):
             data = None
         return data if isinstance(data, dict) else {}
 
-    def _fail(self, error, field=None, status=400):
-        payload = {'ok': False, 'error': error}
+    def _fail(self, error, field=None, status=400, **extra):
+        payload = dict(extra, ok=False, error=error)
         if field:
             payload['field'] = field
         return self._json(payload, status=status)
@@ -144,6 +146,10 @@ class Mart369AuthApi(http.Controller):
             return self._fail(WRONG, status=400)
         if login is AMBIGUOUS:
             return self._fail('Several accounts use this name. Sign in with your email.', 'email', status=409)
+        owner = request.env['res.users'].sudo().search([('login', '=', login), ('share', '=', True)], limit=1)
+        if owner and not owner._mart369_has_password():
+            # No password on this account: the page sends a code instead.
+            return self._fail(NO_PASSWORD, 'password', status=401, noPassword=True)
         try:
             user = self._sign_in(login, password)
         except AccessDenied:
@@ -160,6 +166,9 @@ class Mart369AuthApi(http.Controller):
         partner, user = Partner._mart369_phone_owner(phone)
         if not user or not partner.mart369_phone_verified or not password:
             return self._fail(WRONG_PHONE, status=401)
+        if not user._mart369_has_password():
+            # No password on this account: the page sends a code instead.
+            return self._fail(NO_PASSWORD, 'password', status=401, noPassword=True)
         try:
             user = self._sign_in(user.login, password)
         except AccessDenied:

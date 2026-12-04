@@ -534,3 +534,9 @@ p .si-link { display: inline; min-height: 0; padding: 2px 4px; margin: -2px -4px
 .si-nudge button { border: 0; background: none; font: inherit; font-weight: 700; color: #0a78ab; cursor: pointer; padding: 2px 4px; }
 .si-nudge .si-nudge-x { color: #5f7385; font-weight: 600; }
 .si-verified { display: inline-flex; align-items: center; gap: 6px; color: #1d7a4c; font-weight: 700; font-size: 13px; }
+
+/* "Which password do you want to keep?" after two accounts are joined */
+.si-choice { display: flex; flex-direction: column; gap: 8px; }
+.si-choice-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--si-line, #dfe3e8); border-radius: 12px; cursor: pointer; font-size: 14.5px; font-weight: 600; }
+.si-choice-row.si-on { border-color: var(--si-blue); background: color-mix(in srgb, var(--si-blue) 7%, #fff); }
+.si-choice-row input { accent-color: var(--si-blue); width: 18px; height: 18px; margin: 0; }

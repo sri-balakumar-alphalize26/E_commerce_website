@@ -230,3 +230,97 @@ class TestEmailSignup(HttpCase):
         self.assertFalse(new.active)
         self.assertEqual(old.partner_id.phone, PHONE2)
         self.assertTrue(old.partner_id.mart369_phone_verified)
+
+    # ------------------------------------- passwords (4 Dec 2026)
+
+    def _merge_by_number(self, new_password=None, old_password=None):
+        """The number's (old) account kept, a new e-mail account folded in."""
+        old = self._old()
+        if old_password:
+            old.sudo().write({'password': old_password})
+        self._signup()
+        new = self._user(MAIL)
+        if new_password:
+            # Through the page's own route, which keeps this browser signed in.
+            r = self._post('/369mart/auth/password/set', {'password': new_password})
+            self.assertEqual(r.status_code, 200, r.text)
+        self._post('/369mart/auth/phone/add-start', {'phone': PHONE})
+        code = self.texts[-1][1]
+        self._post('/369mart/auth/phone/add-verify', {'phone': PHONE, 'code': code})
+        r = self._post('/369mart/auth/phone/add-verify',
+                       {'phone': PHONE, 'code': code, 'merge': True})
+        self.assertEqual(r.status_code, 200, r.text)
+        return old, new, r.json()
+
+    def test_has_password_says_only_yes_or_no(self):
+        old = self._old()
+        r = self._post('/369mart/auth/has-password', {'phone': PHONE})
+        self.assertEqual(r.json(), {'ok': True, 'password': False})
+        old.sudo().write({'password': 'green apple river'})
+        r = self._post('/369mart/auth/has-password', {'phone': PHONE})
+        self.assertTrue(r.json()['password'])
+        r = self._post('/369mart/auth/has-password', {'email': OLD_MAIL})
+        self.assertTrue(r.json()['password'])
+        r = self._post('/369mart/auth/has-password', {'email': 'nobody@369mart.test'})
+        self.assertFalse(r.json()['password'])
+
+    def test_password_sign_in_without_a_password_says_use_a_code(self):
+        self._old()
+        r = self._post('/369mart/auth/login', {'phone': PHONE, 'password': 'whatever-1'})
+        self.assertEqual(r.status_code, 401)
+        self.assertTrue(r.json().get('noPassword'))
+
+    def test_set_a_password_after_signup_then_change_it(self):
+        body = self._signup()
+        self.assertFalse(body['hasPassword'])
+        r = self._post('/369mart/auth/password/set', {'password': 'short'})
+        self.assertEqual(r.json()['field'], 'password')
+        r = self._post('/369mart/auth/password/set', {'password': 'green apple river'})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()['hasPassword'])
+        # Changing it asks for the current one.
+        r = self._post('/369mart/auth/password/set', {'password': 'blue ocean morning'})
+        self.assertEqual(r.json()['field'], 'current')
+        r = self._post('/369mart/auth/password/set',
+                       {'password': 'blue ocean morning', 'current': 'green apple river'})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.url_open('/web/session/logout')
+        r = self._post('/369mart/auth/login', {'login': MAIL, 'password': 'blue ocean morning'})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_join_with_no_passwords_asks_nothing(self):
+        __, __, body = self._merge_by_number()
+        self.assertFalse(body.get('password'))
+
+    def test_join_keeps_the_kept_accounts_password_without_asking(self):
+        __, __, body = self._merge_by_number(old_password='green apple river')
+        self.assertFalse(body.get('password'))
+
+    def test_join_carries_the_closed_accounts_password_once_typed(self):
+        old, __, body = self._merge_by_number(new_password='blue ocean morning')
+        self.assertEqual(body['password'], {'ask': 'carry', 'closed': 'email'})
+        r = self._post('/369mart/auth/password/carry', {'password': 'wrong one'})
+        self.assertEqual(r.json()['field'], 'password')
+        r = self._post('/369mart/auth/password/carry', {'password': 'blue ocean morning'})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(old._mart369_has_password())
+        self.url_open('/web/session/logout')
+        r = self._post('/369mart/auth/login', {'phone': PHONE, 'password': 'blue ocean morning'})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_join_with_two_passwords_asks_which_to_keep(self):
+        __, __, body = self._merge_by_number(old_password='green apple river',
+                                             new_password='blue ocean morning')
+        self.assertEqual(body['password'], {'ask': 'keep', 'closed': 'email'})
+        # Continue on the number's (already kept): the number's password works.
+        self.url_open('/web/session/logout')
+        r = self._post('/369mart/auth/login', {'phone': PHONE, 'password': 'green apple river'})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_carry_over_closes_after_a_new_password_is_set(self):
+        __, __, body = self._merge_by_number(new_password='blue ocean morning')
+        self.assertEqual(body['password']['ask'], 'carry')
+        r = self._post('/369mart/auth/password/set', {'password': 'quiet forest lamp'})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self._post('/369mart/auth/password/carry', {'password': 'blue ocean morning'})
+        self.assertFalse(r.json()['ok'])

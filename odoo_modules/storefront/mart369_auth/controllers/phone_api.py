@@ -26,11 +26,14 @@ by the storefront's own server or the app.
 
 import logging
 import re
+import time
 
 from odoo import SUPERUSER_ID, _, http
 from odoo.exceptions import AccessDenied
 from odoo.http import request
+from odoo.service import security
 from odoo.addons.auth_signup.models.res_partner import SignupError
+from odoo.addons.mart369_auth.models.res_users import mart369_password_problem
 
 _logger = logging.getLogger(__name__)
 
@@ -66,6 +69,9 @@ EMAIL_TAKEN = "This e-mail already has an account. Sign in instead."
 EMAIL_ON_OTHER = "This e-mail is already on another account. Sign in with it instead."
 EMAIL_MERGE_OFFER = ("This e-mail already has a 369 Mart account with your orders "
                      "and addresses. Add your number to it?")
+# How long after joining two accounts the closed account's password can
+# still be carried over (/369mart/auth/password/carry).
+CARRY_SECONDS = 10 * 60
 EMAIL_NOT_SENT = "We couldn't send the code. Try again in a few minutes."
 
 
@@ -301,10 +307,26 @@ class Mart369PhoneApi(http.Controller):
             moved += 1
         return moved
 
-    def _switch_to(self, record, old, new):
-        """Sign the browser in to `old` and archive the empty `new`."""
+    def _switch_to(self, record, old, new, number_kept=True):
+        """Sign the browser in to `old` and archive the empty `new`.
+
+        Passwords (4 Dec 2026): one account keeps at most one. Only `old`
+        has one, or neither: nothing to ask. Otherwise the answer carries
+        `password` and the customer is asked once - which password to keep
+        when both have one (the number's is chosen already), or to type the
+        closed account's password once to keep using it. `number_kept`
+        says whether `old` is the mobile number's account."""
         self._mart369_moved = self._move_addresses(new, old)
+        old_has, new_has = old._mart369_has_password(), new._mart369_has_password()
+        self._mart369_pw_ask = None
+        if new_has:
+            closed = 'email' if number_kept else 'phone'
+            self._mart369_pw_ask = {'ask': 'keep' if old_has else 'carry', 'closed': closed}
         user = self._sign_in_with(record, old)
+        if self._mart369_pw_ask:
+            # Which archived account's password may be carried over, for
+            # /369mart/auth/password/carry on this (new) session only.
+            request.session['mart369_pw_from'] = {'id': new.id, 'at': time.time()}
         # As the superuser: Odoo refuses to archive "the user you are signed
         # in as", and this request started as `new`. Its login and e-mail are
         # freed so they only ever find the old account again.
@@ -370,10 +392,11 @@ class Mart369PhoneApi(http.Controller):
                 me.partner_id.sudo().write({'email': False})
                 owner.partner_id.sudo().write({'email': email,
                                                'mart369_email_verified': True})
-            user = self._switch_to(record, owner, me)
+            user = self._switch_to(record, owner, me, number_kept=True)
             profile = user._mart369_profile()
             profile.update(merged=True, joined={
-                'orders': 0, 'addresses': getattr(self, '_mart369_moved', 0)})
+                'orders': 0, 'addresses': getattr(self, '_mart369_moved', 0)},
+                password=self._mart369_pw_ask)
             return self._json(profile)
         joined = me.partner_id.sudo()._mart369_prove_phone(phone)
         profile = me._mart369_profile()
@@ -645,10 +668,100 @@ class Mart369PhoneApi(http.Controller):
             if phone and not owner.partner_id.mart369_phone_verified:
                 owner.partner_id.sudo()._mart369_prove_phone(phone)
             owner.partner_id.sudo().mart369_email_verified = True
-            user = self._switch_to(record, owner, me)
+            user = self._switch_to(record, owner, me, number_kept=False)
             profile = user._mart369_profile()
             profile['merged'] = True
             profile['joined'] = {'orders': 0, 'addresses': getattr(self, '_mart369_moved', 0)}
+            profile['password'] = self._mart369_pw_ask
             return self._json(profile)
         me.partner_id.sudo().write({'email': email, 'mart369_email_verified': True})
+        return self._json(me._mart369_profile())
+
+    # ---------------------------------------------- passwords (4 Dec 2026)
+    # A code is always the way in; a password is optional. These say whether
+    # an account has one, set one, and carry one over after two accounts are
+    # joined. A password is never read back or copied - only checked the way
+    # Odoo checks a sign-in, and set the way Odoo sets one.
+
+    @http.route('/369mart/auth/has-password', **_POST)
+    def has_password(self, **kwargs):
+        """Body: {phone, country} or {email}. {ok, password: bool}.
+
+        False for an unknown account too, so the sign-in page offers only
+        the code there."""
+        body = self._body()
+        user = None
+        if body.get('email'):
+            email, failure = self._email(body)
+            if failure:
+                return failure
+            user = self._customer_by_email(email)
+        else:
+            phone, failure = self._phone(body)
+            if failure:
+                return failure
+            partner, user = request.env['res.partner'].sudo()._mart369_phone_owner(phone)
+            if user and not partner.mart369_phone_verified:
+                user = None
+        return self._json({'ok': True, 'password': bool(user and user._mart369_has_password())})
+
+    def _same_as(self, user):
+        partner = user.partner_id
+        return (user.email or partner.email, user.login, user.name, partner.phone)
+
+    @http.route('/369mart/auth/password/set', **_USER_POST)
+    def password_set(self, **kwargs):
+        """Body: {password, current?}. Set a password on the signed-in account.
+
+        No password yet: the sign-in (a code) already proved who this is.
+        Changing one asks for the current password."""
+        body = self._body()
+        me = request.env.user
+        if not me.share:
+            return self._fail(_('Staff change their password in Odoo.'), status=403)
+        password = body.get('password') or ''
+        if me._mart369_has_password():
+            try:
+                me.with_user(me).sudo()._check_credentials(
+                    {'type': 'password', 'login': me.login, 'password': body.get('current') or ''},
+                    {'interactive': True})
+            except AccessDenied:
+                return self._fail(_('Your current password is not right.'), 'current')
+        problem = mart369_password_problem(password, *self._same_as(me))
+        if problem:
+            return self._fail(problem, 'password')
+        me.sudo().write({'password': password})
+        # A new password ends every session's token; keep this one signed in.
+        request.session.session_token = security.compute_session_token(request.session, request.env)
+        # A password set here ends any carry-over still open from a join.
+        request.session.pop('mart369_pw_from', None)
+        return self._json(me._mart369_profile())
+
+    @http.route('/369mart/auth/password/carry', **_USER_POST)
+    def password_carry(self, **kwargs):
+        """Body: {password}. Right after two accounts were joined: the closed
+        account's password, typed once, becomes this account's password."""
+        body = self._body()
+        me = request.env.user
+        held = request.session.get('mart369_pw_from') or {}
+        # Only right after the join: open for a few minutes, then gone.
+        fresh = isinstance(held, dict) and time.time() - (held.get('at') or 0) < CARRY_SECONDS
+        if not fresh:
+            request.session.pop('mart369_pw_from', None)
+        from_id = held.get('id') if fresh else None
+        gone = request.env['res.users'].sudo().with_context(active_test=False).browse(
+            from_id).exists() if from_id else None
+        if not gone or gone.active:
+            return self._fail(_('There is no password to carry over. Set a new one in your account.'))
+        password = body.get('password') or ''
+        try:
+            gone.with_user(gone).sudo()._check_credentials(
+                {'type': 'password', 'login': gone.login, 'password': password},
+                {'interactive': True})
+        except AccessDenied:
+            return self._fail(_('That password is not right.'), 'password')
+        me.sudo().write({'password': password})
+        # A new password ends every session's token; keep this one signed in.
+        request.session.session_token = security.compute_session_token(request.session, request.env)
+        request.session.pop('mart369_pw_from', None)
         return self._json(me._mart369_profile())

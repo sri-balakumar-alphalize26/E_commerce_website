@@ -491,7 +491,18 @@ class ResUsers(models.Model):
             # same group every /369mart/admin/* route checks, so the console's
             # gate and its data can never disagree about who is staff.
             'staff': staff,
+            # Sign-in offers "Use password instead" only to an account that
+            # has one (4 Dec 2026): a code is the way in for everyone else.
+            'hasPassword': self._mart369_has_password(),
         }
+
+    def _mart369_has_password(self):
+        """Has this account a password set? (Never what it is.)"""
+        self.ensure_one()
+        # Computed from the stored column and not cached between writes: a
+        # password set a moment ago must count.
+        self.invalidate_recordset(['mart369_password_hash'])
+        return bool(self.sudo().mart369_password_hash)
 
     # ------------------------------------------------------ the code sign-in
 
