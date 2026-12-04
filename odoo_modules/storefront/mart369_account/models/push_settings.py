@@ -5,10 +5,11 @@
   who has not switched that kind off (offers, wallet), once it is live - at
   once when saved live, or when its start time comes (a job every 5 min).
 * Each order step's pop-up can be switched off, and its words changed:
-  369 Mart > Store > Order pop-ups. Empty words keep the shop's own.
+  369 Mart > Settings > Pop-ups. Empty words keep the shop's own.
 """
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 from .push import PUSH_NOTES, shop_name
 
@@ -118,6 +119,46 @@ class Mart369ConfigPopups(models.Model):
             'views': [(self.env.ref('mart369_account.view_mart369_order_popups_form').id, 'form')],
             'target': 'current',
         }
+
+    # ------------------------------------------------------ settings screen
+    # Settings > Pop-ups: the same step cards as WhatsApp and E-mail.
+
+    @api.model
+    def _mart369_admin_settings_groups(self):
+        groups = super()._mart369_admin_settings_groups()
+        config = self._get()
+        groups['popups'] = {
+            'on': {step: bool(config['push_on_%s' % step]) for step in STEPS},
+            # Empty words show the shop's own, so what is shown is what is sent.
+            'texts': {step: config['push_text_%s' % step] or PUSH_NOTES[step][1] for step in STEPS},
+            'defaults': {'texts': {step: PUSH_NOTES[step][1] for step in STEPS}},
+        }
+        return groups
+
+    @api.model
+    def _mart369_admin_save_group(self, group, values):
+        if group != 'popups':
+            return super()._mart369_admin_save_group(group, values)
+        vals = {}
+        on = values.get('on') or {}
+        texts = values.get('texts') or {}
+        for step in STEPS:
+            if step in on:
+                vals['push_on_%s' % step] = bool(on[step])
+            if step in texts:
+                text = (texts[step] or '').strip()
+                if text:
+                    try:
+                        text % {'ref': 'X', 'eta': '', 'shop': ''}
+                    except (KeyError, TypeError, ValueError):
+                        raise UserError(_(
+                            'A pop-up can use only the order number, the delivery time '
+                            'and the shop name. Please check the %s words.', step))  # noqa: B904
+                # The shop's own words store as empty, so they keep working.
+                vals['push_text_%s' % step] = text if text != PUSH_NOTES[step][1] else False
+        if vals:
+            self._get().write(vals)
+        return True
 
 
 class Mart369PushSteps(models.AbstractModel):

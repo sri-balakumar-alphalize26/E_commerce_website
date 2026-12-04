@@ -81,6 +81,8 @@ class Mart369Referral(models.Model):
         form, because those names are free text and two friends called Priya are
         not a reason to pay the wrong reward.
         """
+        # Refer & earn removed (4 Dec 2026): old invite links pay nobody.
+        return self.browse()
         inviter = self.env['res.partner']._mart369_by_code(code)
         if not inviter or inviter == partner:
             return self.browse()
@@ -109,6 +111,8 @@ class Mart369Referral(models.Model):
     @api.model
     def _mart369_on_first_order(self, order):
         """Their first paid order turns a joined invite into a rewarded one."""
+        # Refer & earn removed (4 Dec 2026): old invite links pay nobody.
+        return False
         partner = order.partner_id
         if not partner or not partner.mart369_referred_by_id:
             return self.browse()
@@ -146,6 +150,8 @@ class Mart369Referral(models.Model):
     @api.model
     def _mart369_pay_waiting(self):
         """Pay every reward earned while the wallet was off."""
+        # Refer & earn removed (4 Dec 2026): old invite links pay nobody.
+        return False
         for row in self.sudo().search([('reward_waiting', '=', True)]):
             row._mart369_pay(row.reward)
 

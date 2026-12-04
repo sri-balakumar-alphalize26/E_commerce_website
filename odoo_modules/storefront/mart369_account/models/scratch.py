@@ -76,6 +76,9 @@ class Mart369Scratch(models.Model):
         """One card per delivered order, decided here rather than in a browser."""
         if not order or not order.partner_id:
             return self.browse()
+        # Scratch-card rewards removed (4 Dec 2026): no new cards are made.
+        # Cards already given stay as they are.
+        return self.browse()
         existing = self.sudo().search([('order_id', '=', order.id)], limit=1)
         if existing:
             return existing

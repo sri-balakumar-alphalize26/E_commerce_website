@@ -24,12 +24,22 @@ from odoo.exceptions import UserError
 
 from . import review_filter
 from .review_media import REPORT_REASONS, REPORTS_TO_HOLD
+from odoo.addons.mart369_product.models.product_page import REVIEW_DOMAIN
 
 HIDE_REASONS = ['Abusive', 'Not about the product', 'Personal details', 'Spam', 'Other']
 
 # What the app's review form collects, beyond a score and a comment.
 TAGS_UP = ['Fresh', 'Well packed', 'Good value', 'As described', 'Fast delivery']
 TAGS_DOWN = ['Not fresh', 'Damaged', 'Wrong item', 'Poor quality', 'Late delivery']
+
+# The product page's review list (`_mart369_public_reviews`).
+REVIEW_SORTS = ('helpful', 'newest', 'highest', 'lowest')
+REVIEW_PAGE = 10
+REVIEW_STRIP = 20
+HIGHLIGHT_MIN = 5
+
+NOT_A_BUYER = "You can review this after it's delivered to you."
+NOT_SIGNED_IN = 'Sign in to write a review.'
 
 
 class RatingRating(models.Model):
@@ -171,6 +181,133 @@ class RatingRating(models.Model):
             ('order_id.mart369_state', 'in', ('placed', 'packed', 'shipped', 'out', 'delivered')),
             ('product_id.product_tmpl_id', '=', product.id),
         ]))
+
+    # --------------------------------------------- who may write a review
+
+    @api.model
+    def _mart369_has_received(self, partner, product):
+        """An order with this product has been delivered to this customer.
+
+        Stricter than `_mart369_has_bought` (which also counts orders still on
+        their way): you can only say how it was once you have it.
+        """
+        return bool(self.env['sale.order.line'].sudo().search_count([
+            ('order_id.partner_id', '=', partner.id),
+            ('order_id.mart369_state', '=', 'delivered'),
+            ('product_id.product_tmpl_id', '=', product.id),
+        ]))
+
+    @api.model
+    def _mart369_may_review(self, partner, product):
+        """(may write, why not) for this customer and product.
+
+        A review already written can always be edited; with Settings >
+        Reviews > Only buyers can review off, anyone signed in may write.
+        """
+        if not partner or not product:
+            return False, NOT_SIGNED_IN
+        if self._mart369_review_for(partner, product):
+            return True, ''
+        if not self.env['mart369.config'].sudo()._get().review_buyers_only:
+            return True, ''
+        if self._mart369_has_received(partner, product):
+            return True, ''
+        return False, NOT_A_BUYER
+
+    # ------------------------------------------- the product page's list
+
+    @api.model
+    def _mart369_public_reviews(self, product, sort='helpful', stars=None, media=False,
+                                verified=False, tag=None, page=1):
+        """The published reviews of one product, sorted and filtered.
+
+        `total` and `counts` are always for every published review, so the
+        star bars and chips do not shrink while a filter is on.
+        """
+        every = self.sudo().search(
+            REVIEW_DOMAIN + [('res_model', '=', 'product.template'), ('res_id', '=', product.id)],
+            order='create_date desc, id desc')
+        page_model = self.env['mart369.product.page']
+
+        counts = {str(n): 0 for n in range(1, 6)}
+        for r in every:
+            counts[str(min(5, max(1, int(round(r.rating)))))] += 1
+
+        def shown(r):
+            return r.mart369_media_ids.filtered(lambda m: m.state == 'approved')
+
+        rows = every
+        if stars in (1, 2, 3, 4, 5):
+            rows = rows.filtered(lambda r: min(5, max(1, int(round(r.rating)))) == stars)
+        if media:
+            rows = rows.filtered(lambda r: bool(shown(r)))
+        if verified:
+            rows = rows.filtered(lambda r: r.mart369_verified)
+        if tag:
+            rows = rows.filtered(lambda r: tag in (r.mart369_tags or '').split(','))
+
+        stamp = lambda r: (r.create_date.timestamp() if r.create_date else 0, r.id)  # noqa: E731
+        sort = sort if sort in REVIEW_SORTS else 'helpful'
+        ordered = list(rows)  # already newest first
+        if sort == 'helpful':
+            ordered.sort(key=lambda r: (r.mart369_helpful or 0, stamp(r)), reverse=True)
+        elif sort == 'highest':
+            ordered.sort(key=lambda r: (r.rating, stamp(r)), reverse=True)
+        elif sort == 'lowest':
+            ordered.sort(key=lambda r: (-r.rating, stamp(r)), reverse=True)
+
+        page = max(1, int(page or 1))
+        start = (page - 1) * REVIEW_PAGE
+        chunk = ordered[start:start + REVIEW_PAGE]
+
+        # The photo strip: approved items of live reviews, newest first.
+        Media = self.env['mart369.review.media'].sudo()
+        strip_domain = [('state', '=', 'approved'), ('rating_id', 'in', every.ids)]
+        strip = Media.search(strip_domain, order='id desc', limit=REVIEW_STRIP)
+
+        return {
+            'total': len(every),
+            'counts': counts,
+            'matched': len(ordered),
+            'page': page,
+            'sort': sort,
+            'hasMore': start + REVIEW_PAGE < len(ordered),
+            'reviews': [{
+                'id': r.id,
+                'name': r.partner_id.name or 'Customer',
+                'stars': int(round(r.rating)),
+                'when': page_model._ago(r.create_date),
+                'title': r.mart369_title or '',
+                'text': r.feedback or '',
+                'tags': [t for t in (r.mart369_tags or '').split(',') if t],
+                'verified': bool(r.mart369_verified),
+                'helpful': r.mart369_helpful or 0,
+                'media': [m._mart369_serialize() for m in shown(r)],
+                'reply': r.publisher_comment or '',
+            } for r in chunk],
+            'photos': [dict(m._mart369_serialize(), reviewId=m.rating_id.id) for m in strip],
+            'photoTotal': Media.search_count(strip_domain) if every else 0,
+            'highlights': self._mart369_highlights(every),
+        }
+
+    @api.model
+    def _mart369_highlights(self, rows):
+        """What customers ticked most: {good: [{tag, count}], bad: [...]}.
+
+        Counted, not written by anyone; empty below `HIGHLIGHT_MIN` reviews,
+        where a count of one or two says nothing.
+        """
+        out = {'good': [], 'bad': []}
+        if len(rows) < HIGHLIGHT_MIN:
+            return out
+        tally = {}
+        for r in rows:
+            for tag in set((r.mart369_tags or '').split(',')):
+                if tag in TAGS_UP or tag in TAGS_DOWN:
+                    tally[tag] = tally.get(tag, 0) + 1
+        for tag, count in sorted(tally.items(), key=lambda kv: (-kv[1], kv[0])):
+            out['good' if tag in TAGS_UP else 'bad'].append({'tag': tag, 'count': count})
+        return out
 
     # ------------------------------------------------------------ the order
 

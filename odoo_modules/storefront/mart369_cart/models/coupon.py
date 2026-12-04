@@ -108,13 +108,15 @@ class Mart369Coupon(models.Model):
     @api.model
     def _mart369_find(self, code):
         code = (code or '').strip().upper()
-        if not code:
+        if not code or not self.env['mart369.config']._mart369_coupons_on():
             return self.browse()
         return self.sudo().search([('code', '=', code)], limit=1)
 
     def _mart369_live(self, today=None):
         """Is this code usable at all today, before looking at the basket?"""
         self.ensure_one()
+        if not self.env['mart369.config']._mart369_coupons_on():
+            return False   # Coupons & rewards switched off (coupon_switch.py)
         today = today or fields.Date.context_today(self)
         if self.starts_on and today < self.starts_on:
             return False

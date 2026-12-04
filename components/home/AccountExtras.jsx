@@ -546,30 +546,7 @@ export function RewardsSec({ onNav, flash }) {
 
   return (
     <div className="ac-stack">
-      <div className="ax-rewardstats">
-        <span style={{ "--i": 0 }}><Icon n="wallet" size={20} /><b><Amount value={won} /></b><small>Cashback won</small></span>
-        <span style={{ "--i": 1 }}><Icon n="gift" size={20} /><b>{loading ? "…" : fresh}</b><small>Cards to scratch</small></span>
-        <span style={{ "--i": 2 }}><Icon n="ticket" size={20} /><b>{coupons.length}</b><small>Coupons available</small></span>
-      </div>
-
-      <section className="ac-card ax-block">
-        <div className="ac-card-head"><div><h3>Scratch cards</h3><p>One for every order delivered.</p></div></div>
-        <div className="ax-scratchgrid">
-          {rw.scratch.map((s, i) => {
-            const t = rewardText(s.reward);
-            return (
-              <button key={s.id} className={"ax-scard" + (s.scratched ? " ax-open" : "") + (s.reward.type === "none" ? " ax-none" : "")} style={{ "--i": i }} onClick={() => setOpen(s.id)}>
-                {s.scratched ? (
-                  <span className="ax-scard-in"><span className="ax-prize-ic"><Icon n={s.reward.type === "cash" ? "wallet" : s.reward.type === "coupon" ? "ticket" : "gift"} size={20} /></span><b>{t.big}</b><small>{s.from}</small></span>
-                ) : (
-                  <span className="ax-scard-foil"><span className="ax-sparkle" aria-hidden="true"><i /><i /><i /></span><Icon n="gift" size={28} /><b>Scratch to win</b><small>{s.from}</small></span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
+      {/* Scratch-card rewards removed (4 Dec 2026): just the coupons. */}
       <section className="ac-card ax-block" style={{ "--i": 1 }}>
         <div className="ac-card-head"><div><h3>Your coupons</h3><p>Apply in the cart or at checkout.</p></div><button className="ac-ghost" onClick={() => onNav?.("offers")}>All offers</button></div>
         <div className="ax-coupons">
@@ -739,8 +716,15 @@ export function ReviewsSec({ orders, byId, onOpen, flash }) {
   const mine = Object.entries(reviews).map(([id, r]) => [id, r, cardFor(id)]).filter(([, , p]) => p).sort((a, b) => b[1].at - a[1].at);
 
   const save = async (id, r) => {
-    const sent = await send(`/reviews/${id}`, { method: "POST", body: { stars: r.stars, title: r.title, text: r.text, tags: r.tags } });
-    if (!sent) return flash?.("We couldn't post that just now");
+    /* Asked directly (not through send) so a refusal's own words reach the
+       customer, e.g. "You can review this after it's delivered to you." */
+    let sent = null, why = "";
+    try {
+      sent = await api(`/reviews/${id}`, { method: "POST", body: { stars: r.stars, title: r.title, text: r.text, tags: r.tags } });
+      sent = sent ?? true;
+      api.invalidate("/reviews"); reload();
+    } catch (e) { why = e?.message || ""; }
+    if (!sent) return flash?.(why || "We couldn't post that just now");
     setPosted(id);
     /* Held by the shop's filter (a phone number, a rude word): it is saved,
        but not on the product page yet - say so rather than "live". */

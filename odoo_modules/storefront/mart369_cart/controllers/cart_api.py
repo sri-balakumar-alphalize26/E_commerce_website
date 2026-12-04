@@ -53,6 +53,7 @@ class Mart369CartApi(http.Controller):
                       for mode, rule in Rule._mart369_rules().items()
                       if quick_on or mode != 'quick'},
             'quickOn': quick_on,
+            'couponsOn': request.env['mart369.config'].sudo()._mart369_coupons_on(),
             'coupons': [c._mart369_serialize() for c in Coupon.search([])
                         if c._mart369_live()],
         })

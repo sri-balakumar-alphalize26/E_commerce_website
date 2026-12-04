@@ -137,6 +137,9 @@ class Mart369AccountApi(http.Controller):
             stars = 0
         if not 1 <= stars <= 5:
             return self._fail('Choose a rating first.', 'stars')
+        may, why = request.env['rating.rating']._mart369_may_review(self._me(), product)
+        if not may:
+            return self._fail(why, status=403)
 
         row = request.env['rating.rating']._mart369_write_review(
             self._me(), product, body)
@@ -145,6 +148,31 @@ class Mart369AccountApi(http.Controller):
             'productId': str(product.id),
             'review': row._mart369_serialize(),
         }, status=201)
+
+    @http.route('/369mart/reviews/product/<int:product_id>', type='http', auth='public',
+                methods=['GET'], csrf=False, sitemap=False)
+    def product_reviews(self, product_id, sort='helpful', stars=None, media=None,
+                        verified=None, tag=None, page=1, **kwargs):
+        """The product page's reviews: sorted, filtered, ten at a time, with
+        the photo strip, the highlights and whether this shopper may write one."""
+        product = self._product(product_id)
+        if not product:
+            return self._fail('No such product.', status=404)
+        try:
+            stars = int(stars) if stars not in (None, '') else None
+            page = int(page or 1)
+        except (TypeError, ValueError):
+            return self._fail('Bad filter.')
+        flag = lambda v: str(v or '').lower() in ('1', 'true', 'yes')  # noqa: E731
+        Rating = request.env['rating.rating']
+        payload = Rating._mart369_public_reviews(
+            product, sort=sort, stars=stars, media=flag(media), verified=flag(verified),
+            tag=(tag or '').strip() or None, page=page)
+        user = request.env.user
+        me = user.partner_id if user and not user._is_public() else None
+        may, why = Rating._mart369_may_review(me, product)
+        payload.update({'ok': True, 'canReview': may, 'reviewNote': why})
+        return self._json(payload)
 
     @http.route('/369mart/reviews/<int:product_id>', **_DELETE)
     def drop_review(self, product_id, **kwargs):
@@ -403,6 +431,7 @@ class Mart369AccountApi(http.Controller):
     def rewards(self, **kwargs):
         payload = request.env['mart369.scratch']._mart369_rewards_for(self._me())
         payload['ok'] = True
+        payload['enabled'] = request.env['mart369.config'].sudo()._mart369_coupons_on()
         payload['coupons'] = [
             coupon._mart369_serialize()
             for coupon in request.env['mart369.coupon'].sudo().search([])

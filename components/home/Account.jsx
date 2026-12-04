@@ -27,7 +27,7 @@ import { fmtPlaced } from "./orderState";
 import AddressForm from "./AddressForm";
 import { addressLines, phoneText } from "@/lib/address";
 import { api } from "@/lib/api";
-import { useAction } from "@/lib/useFetch";
+import { useAction, useResource } from "@/lib/useFetch";
 import { useQuickOn } from "@/lib/delivery";
 import { ContactModal, SetPasswordForm } from "@/components/signin/AddContact";
 import { useDialog } from "@/lib/useDialog";
@@ -43,8 +43,9 @@ const MENU = [
   { key: "wallet", label: "369 Wallet", icon: "wallet" },
   { key: "points", label: "Loyalty points", icon: "coin" },
   { key: "payments", label: "Saved payments", icon: "card" },
-  { key: "rewards", label: "Coupons & rewards", icon: "gift" },
-  { key: "refer", label: "Refer & earn", icon: "share" },
+  { key: "rewards", label: "Coupons", icon: "ticket" },
+  /* "Refer & earn" removed from the menu (4 Dec 2026): big shops don't
+     offer it. The screen (ReferSec) and old invite links still work. */
   { group: "Help & information" },
   { key: "help", label: "Help", icon: "help" },
   { key: "about", label: "About us", icon: "info" },
@@ -414,10 +415,19 @@ const FAQ_ONE = [
   ...FAQ.slice(3),
 ];
 
+/* Help, About us and Legal information come from Odoo's Info pages
+   (/369mart/account-info, 4 Dec 2026). The words below stay as the fallback
+   while it loads or when Odoo has none. */
+function useAccountInfo() {
+  const { data } = useResource("/account-info");
+  return data?.ok ? data : null;
+}
 function HelpSec() {
   const [q, setQ] = useState("");
   const one = !useQuickOn();
-  const hits = (one ? FAQ_ONE : FAQ).filter(([t, a]) => (t + a).toLowerCase().includes(q.toLowerCase()));
+  const info = useAccountInfo();
+  const faqs = info?.faqs?.length ? info.faqs : (one ? FAQ_ONE : FAQ);
+  const hits = faqs.filter(([t, a]) => (t + a).toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="ac-stack">
       <div className="ac-card ac-help-search"><Icon n="search" size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search help topics" aria-label="Search help topics" /></div>
@@ -438,18 +448,19 @@ function HelpSec() {
 function AboutSec() {
   const { name: shopName } = useBrand();
   const one = !useQuickOn();
+  const about = useAccountInfo()?.about || {};
   return (
     <div className="ac-stack">
       <div className="ac-card ac-about">
-        <div className="ac-about-hero"><span className="ac-about-logo"><Logo /></span><p>{one ? "Computer parts and gear, delivered." : "Computer parts and gear. In minutes, or in days."}</p></div>
+        <div className="ac-about-hero"><span className="ac-about-logo"><Logo /></span><p>{about.tagline || (one ? "Computer parts and gear, delivered." : "Computer parts and gear. In minutes, or in days.")}</p></div>
         <div className="ac-about-stats">
-          {(one ? [["2–5", "day delivery"], ["7 days", "support"]] : [["10–20", "min Quick delivery"], ["2–5", "day Express delivery"], ["7 days", "support"]]).map(([n, l], i) => (
+          {(Array.isArray(about.boxes) ? about.boxes : (one ? [["2–5", "day delivery"], ["7 days", "support"]] : [["10–20", "min Quick delivery"], ["2–5", "day Express delivery"], ["7 days", "support"]])).map(([n, l], i) => (
             <span key={l} style={{ "--i": i }}><b>{n}</b>{l}</span>
           ))}
         </div>
-        <p className="ac-about-copy">{one
+        <p className="ac-about-copy">{about.text || (one
           ? `${shopName} brings everyday electricals, electronics, home and office products to your door.`
-          : `${shopName} brings everyday electricals from neighbourhood stores to your door in minutes, and ships electronics, home and office products from our warehouse through Express.`}</p>
+          : `${shopName} brings everyday electricals from neighbourhood stores to your door in minutes, and ships electronics, home and office products from our warehouse through Express.`)}</p>
       </div>
     </div>
   );
@@ -463,12 +474,14 @@ const LEGAL = [
 ];
 function LegalSec() {
   const { name: shopName } = useBrand();
+  const info = useAccountInfo();
+  const rows = info?.legal?.length ? info.legal.map((p) => [p.title, p.summary, p.slug]) : LEGAL;
   return (
     <div className="ac-card ac-legal">
-      {LEGAL.map(([t, d, slug], i) => (
+      {rows.map(([t, d, slug], i) => (
         <a key={t} href={"/page/" + slug} style={{ "--i": i }}>
           <span className="ac-legal-ic"><Icon n="legal" size={17} /></span>
-          <span><b>{t}</b><small>{d.replace("{shop}", shopName)}</small></span>
+          <span><b>{t}</b><small>{(d || "").replace("{shop}", shopName)}</small></span>
           <Icon n="right" size={16} className="ac-go" />
         </a>
       ))}
@@ -485,7 +498,7 @@ export default function AccountPage({
   section: initialSection = "list",
   byId, cart, setQty, addresses, onSaveAddress, addressForm, addrMe, addrPrefill, onPrefillUsed, onRemoveAddress, selectedAddress, onSelectAddress, addrBusy, addrError,
   orders = [], onBrowse, onReorder, onTrack, onSignOut,
-  wallet = 0, walletOn = true, pointsOn = true, onWallet, onNav, onSection, onAddEmail, onAddPhone,
+  wallet = 0, walletOn = true, pointsOn = true, rewardsOn = true, onWallet, onNav, onSection, onAddEmail, onAddPhone,
 }) {
   const { name: shopName } = useBrand();
   const [user, setUser] = useState(initialUser);
@@ -536,10 +549,20 @@ export default function AccountPage({
   if (!user) {
     return (
       <div className="ac-page ac-waiting" aria-busy="true">
-        <p className="ac-wait" role="status">{slow
-          ? (typeof navigator !== "undefined" && navigator.onLine === false ? "You're offline. Check your connection." : "This is taking longer than usual.")
-          : "Checking your account…"}</p>
-        {slow && <p className="ac-wait-retry"><button type="button" className="ac-primary" onClick={() => window.location.reload()}>Try again</button></p>}
+        {slow ? <>
+          <p className="ac-wait" role="status">{typeof navigator !== "undefined" && navigator.onLine === false ? "You're offline. Check your connection." : "This is taking longer than usual."}</p>
+          <p className="ac-wait-retry"><button type="button" className="ac-primary" onClick={() => window.location.reload()}>Try again</button></p>
+        </> : (
+          /* Shimmering shapes of the page, as big shops do, while the
+             shop answers (4 Dec 2026). */
+          <div className="ac-ghost-load" role="status" aria-label="Loading your account">
+            <div className="ac-ghost-head"><i className="ac-ghost-av" /><span><i /><i /></span></div>
+            <div className="ac-ghost-body">
+              <div className="ac-ghost-nav">{Array.from({ length: 7 }, (_, k) => <i key={k} />)}</div>
+              <div className="ac-ghost-main"><i /><i /><i /><i /></div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -555,8 +578,8 @@ export default function AccountPage({
   else if (section === "wallet") body = walletOn ? <WalletSec onNav={onNav} /> : <ListSec byId={byId} cart={cart} setQty={setQty} onBrowse={onBrowse} />;
   else if (section === "points") body = pointsOn ? <PointsSec onNav={onNav} /> : <ListSec byId={byId} cart={cart} setQty={setQty} onBrowse={onBrowse} />;
   else if (section === "payments") body = <PaymentsSec flash={flash} />;
-  else if (section === "rewards") body = <RewardsSec onNav={onNav} flash={flash} />;
-  else if (section === "refer") body = <ReferSec user={user} flash={flash} />;
+  else if (section === "rewards") body = rewardsOn ? <RewardsSec onNav={onNav} flash={flash} /> : <ListSec byId={byId} cart={cart} setQty={setQty} onBrowse={onBrowse} />;
+  else if (section === "refer") body = <ListSec byId={byId} cart={cart} setQty={setQty} onBrowse={onBrowse} />;
   else if (section === "help") body = <HelpSec />;
   else if (section === "about") body = <AboutSec />;
   else body = <LegalSec />;
@@ -570,7 +593,7 @@ export default function AccountPage({
         </div>
         <nav className="ac-nav" ref={nav} aria-label="Account">
           {ind && <span className="ac-ind" style={{ transform: `translate(${ind.x}px, ${ind.y}px)`, height: ind.h, width: ind.w }} aria-hidden="true" />}
-          {MENU.filter((m) => (walletOn || m.key !== "wallet") && (pointsOn || m.key !== "points")).map((m, i) => m.group ? (
+          {MENU.filter((m) => (walletOn || m.key !== "wallet") && (pointsOn || m.key !== "points") && (rewardsOn || m.key !== "rewards")).map((m, i) => m.group ? (
             <p key={m.group} className="ac-group" style={{ "--i": i }}>{m.group}</p>
           ) : (
             <button key={m.key} data-k={m.key} className={section === m.key ? "ac-cur" : ""} aria-current={section === m.key ? "page" : undefined}

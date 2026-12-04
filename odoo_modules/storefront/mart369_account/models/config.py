@@ -20,6 +20,7 @@ REVIEW_FIELDS = {
     'videoSeconds': ('review_video_seconds', int),
     'videoMb': ('review_video_mb', int),
     'blockedWords': ('review_blocked_words', str),
+    'buyersOnly': ('review_buyers_only', bool),
 }
 
 
@@ -34,6 +35,10 @@ class Mart369Config(models.Model):
     review_blocked_words = fields.Text(
         string='Also hold reviews with these words',
         help='One per line, any language. Adds to the built-in list.')
+    review_buyers_only = fields.Boolean(
+        string='Only buyers can review', default=True,
+        help='A customer can review a product only after an order with it has been '
+             'delivered to them. Reviews already written stay.')
 
     @api.constrains('review_max_photos', 'review_photo_mb', 'review_video_seconds', 'review_video_mb')
     def _check_review_limits(self):

@@ -45,12 +45,8 @@
         <field name="code">action = model.mart369_action_order_popups()</field>
     </record>
 
-    <menuitem id="menu_mart369_order_popups"
-              name="Order pop-ups"
-              parent="mart369.menu_mart369_store"
-              action="action_mart369_order_popups"
-              groups="sales_team.group_sale_salesman"
-              sequence="31"/>
+    <!-- Order pop-ups are set in 369 Mart > Settings > Pop-ups now; the
+         form and action stay for anything that still opens them. -->
 
     <!-- The notice list: the pop-up switch, and when it went. -->
     <record id="view_mart369_notice_list_popup" model="ir.ui.view">
