@@ -15,7 +15,7 @@ import logging
 from urllib.parse import urlsplit
 
 from odoo import api, models
-from odoo.tools import format_amount
+from odoo.tools import file_open, format_amount
 from odoo.tools.mimetypes import guess_mimetype
 
 from odoo.addons.mart369_support.models.whatsapp import LINK_PARAM, DEFAULT_LINK
@@ -129,7 +129,20 @@ class Mart369Mail(models.AbstractModel):
         server, or it fails: '' - the e-mail shows the "369 Mart" text badge,
         never a broken picture."""
         company = self._mart369_company()
-        raw = base64.b64decode(company.logo) if company.logo else b''
+        # The shop's own logo - the one on the website and the sign-in page:
+        # uploaded in Settings > Store, else the 369 Mart logo that ships with
+        # this module. Never the company logo, which is Odoo's "Your logo"
+        # placeholder until somebody replaces it.
+        config = self.env['mart369.config'].sudo()._get()
+        shop_logo = getattr(config, 'shop_logo', False)
+        if shop_logo:
+            raw = base64.b64decode(shop_logo)
+        else:
+            try:
+                with file_open('mart369_email_notify/static/img/369mart-logo.png', 'rb') as fh:
+                    raw = fh.read()
+            except (OSError, ValueError):
+                raw = b''
         if not raw:
             return ''
         Param = self.env['ir.config_parameter'].sudo()

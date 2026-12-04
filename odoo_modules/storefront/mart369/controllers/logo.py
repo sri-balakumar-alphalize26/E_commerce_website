@@ -14,7 +14,9 @@ class Mart369Logo(http.Controller):
     def logo(self, **kwargs):
         config = request.env['mart369.config'].sudo()._get()
         if not config.shop_logo:
-            return request.not_found()
+            # None uploaded: the 369 Mart logo that ships with the shop
+            # (4 Dec 2026), so no page ever shows a placeholder.
+            return request.redirect('/mart369/static/img/369mart-logo.png', code=302)
         # ?v= changes with every upload, so a long cache is safe.
         return request.env['ir.binary']._get_image_stream_from(
             config, field_name='shop_logo').get_response(max_age=86400)

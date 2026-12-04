@@ -145,13 +145,13 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
     def test_logo_comes_from_the_saved_public_address(self):
         import base64, hashlib
         Mail = self.env['mart369.mail']
-        company = Mail._mart369_company()
-        if not company.logo:
-            self.skipTest('no company logo here')
+        config = self.env['mart369.config'].sudo()._get()
+        png = ('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
+        config.shop_logo = png
         Param = self.env['ir.config_parameter'].sudo()
         Param.set_param('mart369_email_notify.logo_url', 'https://images.example.test/logo.png')
         Param.set_param('mart369_email_notify.logo_sum',
-                        hashlib.sha1(base64.b64decode(company.logo)).hexdigest())
+                        hashlib.sha1(base64.b64decode(config.shop_logo)).hexdigest())
         self.assertEqual(Mail._mart369_mail_logo_url(), 'https://images.example.test/logo.png')
 
     def test_settings_group_and_save(self):
