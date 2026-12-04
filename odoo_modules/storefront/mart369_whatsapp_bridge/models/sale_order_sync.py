@@ -33,14 +33,16 @@ _logger = logging.getLogger(__name__)
 _MAP = {
     'awaiting_shop':      ('placed',    'placed'),
     'preparing':          ('placed',    'placed'),
-    'to_assign':          (None,        'placed'),   # quick: depends on ready
-    'ready':              ('packed',    'placed'),
-    'offered':            ('packed',    'placed'),
-    'accepted':           ('packed',    'placed'),
+    'to_assign':          (None,        None),       # depends on ready
+    # Packed for both (4 Dec 2026): the Store packed it or a rider has it.
+    'ready':              ('packed',    'packed'),
+    'offered':            ('packed',    'packed'),
+    'accepted':           ('packed',    'packed'),
     'picked':             ('out',       'shipped'),
     'dispatched':         ('out',       'shipped'),
     'out_for_delivery':   ('out',       'out'),
-    'returning':          ('out',       'out'),
+    # Coming back to the store: no step moves; the pull tells the customer.
+    'returning':          (None,        None),
     'delivered':          ('delivered', 'delivered'),
     'cancelled':          ('cancelled', 'cancelled'),
     'returned':           ('cancelled', 'cancelled'),
@@ -78,12 +80,42 @@ class SaleOrder(models.Model):
         pair = _MAP.get(stage)
         if not pair:
             return None
+        if stage == 'returning':
+            return None
         state = pair[1] if mode == 'all' else pair[0]
         if state is None:
             # Quick + to_assign: packed once the shop said Ready, otherwise
             # the shop still has it.
             state = 'packed' if picking.sa_shop_ready_on else 'placed'
         return state
+
+    # ------------------------------------- a one-off word to the customer
+
+    def _mart369_tell_customer(self, text, subject):
+        """A message that is not one of the six steps (a failed attempt, an
+        order coming back): WhatsApp and e-mail, the customer's usual ways.
+        Website orders only - a WhatsApp-group order hears the Store's own
+        chat. Never raises."""
+        self.ensure_one()
+        order = self.sudo()
+        if order.mart369_channel == 'whatsapp' or not order.mart369_ref:
+            return
+        try:
+            Wa = self.env['mart369.whatsapp'].sudo()
+            if Wa._mart369_available() and Wa._mart369_wants(order):
+                Wa._mart369_send(order, text)
+        except Exception:  # noqa: BLE001 - a message is never worth the job
+            _logger.exception('bridge: could not WhatsApp %s', order.mart369_ref)
+        try:
+            if 'mart369.mail' in self.env:
+                Mail = self.env['mart369.mail'].sudo()
+                to = Mail._mart369_email(order)
+                if to:
+                    body = Mail._mart369_body_html(order, text, '', state=None)
+                    Mail._mart369_send(order, to, '%s - order #%s' % (subject, order.mart369_ref),
+                                       text, body, [])
+        except Exception:  # noqa: BLE001
+            _logger.exception('bridge: could not e-mail %s', order.mart369_ref)
 
     # -------------------------------------------------- mirroring (pull, WA)
 

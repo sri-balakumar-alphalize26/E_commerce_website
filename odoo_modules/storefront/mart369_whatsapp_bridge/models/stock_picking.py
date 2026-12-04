@@ -27,7 +27,7 @@ updates off: without the code there is no parcel.
 import logging
 import re
 
-from odoo import _, api, models
+from odoo import _, api, fields, models
 
 from odoo.addons.whatsapp_gateway.models.whatsapp_session import WhatsAppQueued
 
@@ -83,7 +83,30 @@ class StockPicking(models.Model):
         """
         self.ensure_one()
         stage = self.sa_delivery_state
-        if stage in ('cancelled', 'returned', 'failed'):
+        if stage == 'failed':
+            # A failed attempt is not the end (4 Dec 2026): the Store keeps
+            # the job open for another try. Note it and tell the customer;
+            # the order is closed only when it is returned or cancelled.
+            if order.mart369_state in ('delivered', 'cancelled'):
+                return
+            reason = self.sa_cancel_reason or self.env._('Could not deliver')
+            order.sudo().write({
+                'mart369_attempts': (order.mart369_attempts or 0) + 1,
+                'mart369_failed_reason': reason,
+                'mart369_failed_at': fields.Datetime.now(),
+            })
+            order._mart369_tell_customer(self.env._(
+                "We couldn't deliver order #%(ref)s this time (%(why)s). We'll try again soon.",
+                ref=order.mart369_ref or '', why=reason), 'Delivery attempt failed')
+            return
+        if stage == 'returning':
+            if order.mart369_state not in ('delivered', 'cancelled'):
+                order._mart369_tell_customer(self.env._(
+                    "Order #%(ref)s is coming back to the store. "
+                    "If you paid for it, the money comes back to you once it arrives.",
+                    ref=order.mart369_ref or ''), 'Your order is coming back')
+            return
+        if stage in ('cancelled', 'returned'):
             if order.mart369_state in ('delivered', 'cancelled'):
                 return
             reason = self.sa_cancel_reason or 'Cancelled from the delivery job'
@@ -181,6 +204,10 @@ class StockPicking(models.Model):
         order = self._mart369_web_order()
         if not order:
             return super()._sa_notify_customer(state)
+        # Website orders hear every step in 369 Mart's own layout (4 Dec 2026):
+        # the order moving on (pull) sends it from mart369.whatsapp. The
+        # Store's plain texts stay for WhatsApp-group orders only.
+        return False
         switch = STEP_SWITCH.get(state)
         if not switch:
             return False
