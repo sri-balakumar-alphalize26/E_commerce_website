@@ -7,6 +7,7 @@
    Esc / backdrop / close → shrinks back into the bar. Full-screen sheet < 600px.
    ========================================================================== */
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import ProductArt from "./art";
 import { Icon, OpenContext, QtyControl, SEARCH_WORDS, Thumb, maxOf, money } from "./shared";
 import { useResource } from "@/lib/useFetch";
@@ -37,6 +38,7 @@ function Highlight({ text, q }) {
 }
 
 export default function SearchOverlay({ open, onClose, products, picks, cart, setQty, onSubmit, initialQuery = "", triggerSelector = ".hm-search" }) {
+  const { name: shopName } = useBrand();
   const one = !useQuickOn();
   const [phase, setPhase] = useState("closed"); // closed | open | closing
   const [q, setQ] = useState("");
@@ -242,7 +244,7 @@ export default function SearchOverlay({ open, onClose, products, picks, cart, se
               </section>
             )}
             <section className="sr-block" style={{ "--b": 1 }}>
-              <div className="sr-head"><h3>Trending on 369 Mart</h3></div>
+              <div className="sr-head"><h3>Trending on {shopName}</h3></div>
               <div className="sr-chips sr-stagger">
                 {TRENDING.map((t, i) => (
                   <button key={t} className="sr-chip sr-trend" style={{ "--i": i }} onClick={() => { setQ(t); input.current?.focus(); }}>
@@ -275,7 +277,7 @@ export default function SearchOverlay({ open, onClose, products, picks, cart, se
                 shops have it. The rows are only the first few. */}
             {term && onSubmit && (
               <button className="sr-all" onClick={() => submit(term)} style={{ "--i": 0 }}>
-                <Icon n="search" size={15} />{results.length ? `See all ${total} results for “${term}”` : `Search 369 Mart for “${term}”`}<Icon n="right" size={15} />
+                <Icon n="search" size={15} />{results.length ? `See all ${total} results for “${term}”` : `Search ${shopName} for “${term}”`}<Icon n="right" size={15} />
               </button>
             )}
             {results.length ? (

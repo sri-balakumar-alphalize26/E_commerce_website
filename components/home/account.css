@@ -236,7 +236,7 @@
 .ac-about-hero { position: relative; padding: 26px 22px; color: #fff; background: #0a6d9c; overflow: hidden; }
 .ac-about-hero::after { display: none; content: ""; position: absolute; width: 260px; aspect-ratio: 1; right: -60px; top: -120px; border-radius: 50%; background: rgba(247, 147, 30, 0.35); }
 .ac-about-logo { display: inline-flex; animation: ac-rise 460ms var(--hm-ease) 120ms both; }
-.ac-about-logo .brand-logo { height: 72px; }
+.ac-about-logo .brand-logo { height: 72px; max-width: 220px; }
 .ac-about-hero p { margin: 4px 0 0; opacity: 0.85; font-size: 15px; animation: ac-rise 460ms var(--hm-ease) 200ms both; }
 .ac-about-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--ac-line); }
 .ac-about-stats span { display: flex; flex-direction: column; gap: 2px; padding: 16px 20px; font-size: 13px; color: var(--hm-muted); animation: ac-rise 420ms var(--hm-ease) backwards; animation-delay: calc(260ms + var(--i) * 70ms); }

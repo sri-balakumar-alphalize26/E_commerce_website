@@ -19,6 +19,7 @@
      milestone dots, invited friend rows pop in
    ========================================================================== */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { createPortal } from "react-dom";
 import { Icon, Thumb, money } from "./shared";
 import { Amount, useRules } from "./Cart";
@@ -335,6 +336,7 @@ function TiltCard({ c, fresh }) {
 }
 
 export function PaymentsSec({ flash }) {
+  const { name: shopName } = useBrand();
   /* A card and a UPI ID are things the shop holds for this customer, as
      tokens - so they are read from it, and every change is asked of it. The
      two invented ones that used to sit here (a Visa ending 4821, demo@okaxis)
@@ -393,7 +395,7 @@ export function PaymentsSec({ flash }) {
             </div>
           ))}
         </div>
-        <p className="ax-fine"><Icon n="lock" size={14} />A card is saved when you pay with it, on the payment form itself - the number is tokenised there and never reaches 369 Mart.</p>
+        <p className="ax-fine"><Icon n="lock" size={14} />A card is saved when you pay with it, on the payment form itself - the number is tokenised there and never reaches {shopName}.</p>
       </section>
 
       <section className="ac-card ax-block" style={{ "--i": 1 }}>
@@ -439,7 +441,7 @@ export function PaymentsSec({ flash }) {
 
       <div className="ax-secure" style={{ "--i": 2 }}>
         <span><Icon n="shield" size={20} /></span>
-        <p><b>Your payment details are safe</b>Cards are stored as tokens with your bank's network. 369 Mart never sees or keeps your full card number or CVV.</p>
+        <p><b>Your payment details are safe</b>Cards are stored as tokens with your bank's network. {shopName} never sees or keeps your full card number or CVV.</p>
       </div>
     </div>
   );
@@ -712,6 +714,7 @@ function ReviewEditor({ p, initial, onClose, onSave }) {
 }
 
 export function ReviewsSec({ orders, byId, onOpen, flash }) {
+  const { name: shopName } = useBrand();
   /* One review per product, as the shop keeps them - the page reads
      `reviews[p.id]`, which is why there can only ever be one. */
   const { data, send, reload } = useRemote("/reviews");
@@ -792,7 +795,7 @@ export function ReviewsSec({ orders, byId, onOpen, flash }) {
                 {!!r.tags?.length && <div className="ax-tagline">{r.tags.map((t) => <span key={t}>{t}</span>)}</div>}
                 <ReviewMedia media={r.media} own onOpen={setViewer} />
                 {r.state === "pending" && <p className="ax-fine">Waiting for the shop to check it before it shows on the product page.</p>}
-                {r.reply && <p className="pd-reply"><b>Reply from 369 Mart</b>{r.reply}</p>}
+                {r.reply && <p className="pd-reply"><b>Reply from {shopName}</b>{r.reply}</p>}
                 <div className="ax-myrev-foot">
                   <span className="ac-muted"><Icon n="trend" size={13} /> {r.helpful || 0} found this helpful</span>
                   <span>
@@ -893,13 +896,14 @@ const PREFS = [
    setting on the account - it is this device saying yes or no, so it lives in
    the browser and the switch reads the browser. */
 function PushPref() {
+  const { name: shopName } = useBrand();
   const push = usePush(true);
   const [test, setTest] = useState(null);
   if (push.state === null || push.state === "unsupported") {
     return push.state === "unsupported" ? (
       <div className="ax-pref">
         <span className="ax-pref-ic"><Icon n="bell" size={17} /></span>
-        <span className="ax-pref-txt"><b>Pop-ups on this device</b><small>This browser can&apos;t show them. On iPhone, add 369 Mart to your Home Screen first.</small></span>
+        <span className="ax-pref-txt"><b>Pop-ups on this device</b><small>This browser can&apos;t show them. On iPhone, add {shopName} to your Home Screen first.</small></span>
       </div>
     ) : null;
   }
@@ -1015,6 +1019,7 @@ const REF_STATUS = {
 };
 
 export function ReferSec({ user, flash }) {
+  const { name: shopName } = useBrand();
   /* The code is the shop's - it has to be, or nobody could redeem it - and so
      is who has joined and who has ordered. A customer can only ever say "I
      invited someone"; the rest are claims only the shop can make. */
@@ -1033,7 +1038,7 @@ export function ReferSec({ user, flash }) {
   /* Until the shop says what a referral pays, no amount is promised. */
   const rewardKnown = data?.reward != null;
   const each = rewardKnown ? money(reward) : "a reward";
-  const message = `Shop computer parts at 369 Mart with my code ${code} - fast delivery: ${link}`;
+  const message = `Shop computer parts at ${shopName} with my code ${code} - fast delivery: ${link}`;
   const ordered = refs.filter((r) => r.status === "ordered").length;
   const joined = refs.filter((r) => r.status !== "invited").length;
   const earned = data?.earned ?? 0;
@@ -1043,7 +1048,7 @@ export function ReferSec({ user, flash }) {
   const copy = async () => { if (!code) return; if (await copyText(code)) { setCopyFail(false); setCopied(true); flash?.("Code copied"); setTimeout(() => setCopied(false), 1800); } else copyFailed(); };
   const share = async () => {
     if (!code) return;
-    if (navigator.share) { try { await navigator.share({ title: "369 Mart", text: message, url: link }); return; } catch (e) { return; } }
+    if (navigator.share) { try { await navigator.share({ title: shopName, text: message, url: link }); return; } catch (e) { return; } }
     if (await copyText(message)) flash?.("Invite message copied"); else copyFailed();
   };
   const add = async (e) => {

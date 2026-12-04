@@ -11,6 +11,7 @@
    SiteFooter · NotFoundView · SkeletonCard
    ========================================================================== */
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { createPortal } from "react-dom";
 import ProductArt from "./art";
 import { Icon, ProductCard, Thumb, flyTo, money } from "./shared";
@@ -691,6 +692,7 @@ function FilterDrawer({ F, onClose }) {
 }
 
 export function SearchResults({ q, cart, setQty, mode = "quick" }) {
+  const { name: shopName } = useBrand();
   const nav = useContext(NavContext);
   const term = q.trim();
   /* The corpus is what the shop returned for this search, not whatever the
@@ -775,7 +777,7 @@ export function SearchResults({ q, cart, setQty, mode = "quick" }) {
       <div className="sp-page">
         <div className="ls-empty sp-empty">
           <span className="ls-empty-art"><ProductArt art="Basket" /></span>
-          <h3>{term ? <>No results for “{q}”</> : "Search 369 Mart"}</h3>
+          <h3>{term ? <>No results for “{q}”</> : `Search ${shopName}`}</h3>
           {suggestion
             ? <p className="sp-dym">Did you mean <button onClick={() => nav("search", suggestion)}>“{suggestion}”</button>?</p>
             : <p>{term ? "Check the spelling, or try a more general word like “ssd”, “keyboard” or “router”." : "Find processors, monitors, peripherals and more."}</p>}
@@ -898,6 +900,7 @@ function useCountdown(endsAt, onEnd) {
 }
 
 export function OffersPage({ cart, setQty }) {
+  const { name: shopName } = useBrand();
   const nav = useContext(NavContext);
   const [min, setMin] = useState(0);
   const [copied, setCopied] = useState("");
@@ -923,7 +926,7 @@ export function OffersPage({ cart, setQty }) {
       <header className="of-hero">
         <div>
           <span className="of-kicker"><Icon n="pct" size={14} />Deals of the day</span>
-          <h1>{best > 0 ? `Up to ${best}% off across 369 Mart` : "Today's deals at 369 Mart"}</h1>
+          <h1>{best > 0 ? `Up to ${best}% off across ${shopName}` : `Today's deals at ${shopName}`}</h1>
           <p>{timer ? "These deals end soon." : "Fresh deals, picked for you."}</p>
         </div>
         {timer && (
@@ -1058,6 +1061,7 @@ function BuildTag() {
 const FOOTER_CATS = 5;
 
 export function SiteFooter() {
+  const { name: shopName } = useBrand();
   const nav = useContext(NavContext);
   const [ref, setRef] = useState(null);
   const [inView, setIn] = useState(false);
@@ -1092,7 +1096,7 @@ export function SiteFooter() {
     ? set.columns.map((c) => [c.title, (c.key === "help" ? [track] : []).concat(c.links.map((l) => [l.label, page(l.slug)]))])
     : [
       ["Help", [track, ["Cancellations & returns", page("cancellation-policy")], ["Delivery areas", page("delivery-areas")], ["FAQs", page("faqs")], ["Contact us", page("contact")]]],
-      ["Company", [["About 369 Mart", page("about")], ["Careers", page("careers")], ["Sell on 369 Mart", page("sell")], ["Press", page("press")]]],
+      ["Company", [[`About ${shopName}`, page("about")], ["Careers", page("careers")], [`Sell on ${shopName}`, page("sell")], ["Press", page("press")]]],
       ["Policies", [["Terms of use", page("terms")], ["Privacy policy", page("privacy")], ["Shipping policy", page("shipping-policy")], ["Grievance redressal", page("grievance")]]],
     ];
   const cols = [["Shop", shop.concat([["Offers", go(routeToPath("offers"), () => nav("offers"))]])], ...pageCols];
@@ -1103,7 +1107,7 @@ export function SiteFooter() {
       <div className="hm-wrap">
         <div className="ft-top">
           <div className="ft-brand">
-            <a className="ft-logo brand-chip" href="/" aria-label="369 Mart home" onClick={(e) => { e.preventDefault(); nav("home"); }}><Logo /></a>
+            <a className="ft-logo brand-chip" href="/" aria-label={`${shopName} home`} onClick={(e) => { e.preventDefault(); nav("home"); }}><Logo onDark /></a>
             {tagline && <p>{tagline}</p>}
             {/* Only the apps the shop has a link for. */}
             {(apps?.android || apps?.ios) && (
@@ -1121,7 +1125,7 @@ export function SiteFooter() {
           ))}
         </div>
         <div className="ft-bottom">
-          <span>© {new Date().getFullYear()} 369 Mart. All rights reserved.<BuildTag /></span>
+          <span>© {new Date().getFullYear()} {shopName}. All rights reserved.<BuildTag /></span>
           <button className="ft-top-btn" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><Icon n="chev" size={16} />Back to top</button>
         </div>
       </div>
@@ -1131,6 +1135,7 @@ export function SiteFooter() {
 
 /* ---------------- not found ---------------- */
 export function NotFoundView({ title = "Page not found", text = "The page you're looking for has moved or never existed." }) {
+  const { name: shopName } = useBrand();
   const nav = useContext(NavContext);
   const [q, setQ] = useState("");
   return (
@@ -1144,7 +1149,7 @@ export function NotFoundView({ title = "Page not found", text = "The page you're
       <p>{text}</p>
       <form className="sp-bar nf-search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) nav("search", q.trim()); }}>
         <Icon n="search" size={18} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 369 Mart" aria-label="Search" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${shopName}`} aria-label="Search" />
         <button className="ls-primary" type="submit">Search</button>
       </form>
       <button className="ls-ghost" onClick={() => nav("home")}><Icon n="home" size={16} />Back to home</button>

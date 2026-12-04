@@ -12,7 +12,7 @@ const KIND = {
 const BASE = {
   tech: {
     category: "Electronics",
-    soldBy: "369 Mart Express",
+    soldBy: "{shop} Express",
     origin: "India",
     manufacturer: "Brand's authorised manufacturer",
     address: "Unit 7, Electronics Cluster, Sriperumbudur, Tamil Nadu 602105",
@@ -26,9 +26,9 @@ const BASE = {
   },
   home: {
     category: "Home & kitchen",
-    soldBy: "369 Mart Express",
+    soldBy: "{shop} Express",
     origin: "India",
-    manufacturer: "369 Mart Home Goods",
+    manufacturer: "{shop} Home Goods",
     address: "Warehouse 3, Logistics Park, Kalamassery, Kerala 683104",
     features: [
       "Durable, everyday-use materials",
@@ -40,9 +40,9 @@ const BASE = {
   },
   care: {
     category: "Personal care",
-    soldBy: "369 Mart Retail",
+    soldBy: "{shop} Retail",
     origin: "India",
-    manufacturer: "369 Mart Personal Care Partners",
+    manufacturer: "{shop} Personal Care Partners",
     address: "Plot 22, KINFRA Park, Kakkanad, Kochi, Kerala 682042",
     features: ["Dermatologically tested", "Suitable for daily use", "Store in a cool, dry place"],
     returnable: false,
@@ -50,7 +50,7 @@ const BASE = {
   },
   office: {
     category: "Stationery",
-    soldBy: "369 Mart Express",
+    soldBy: "{shop} Express",
     origin: "India",
     manufacturer: "PaperNest Stationery Co.",
     address: "Industrial Estate, Aroor, Alappuzha, Kerala 688534",
@@ -60,7 +60,8 @@ const BASE = {
   },
 };
 
-export function getDetails(p) {
+/* shop: the shop's name (useBrand().name); "{shop}" in the samples above becomes it. */
+export function getDetails(p, shop = "369 Mart") {
   const kind = KIND[p.id?.[0]] || "tech";
   const b = BASE[kind];
   const h = hash(p.id);
@@ -86,9 +87,9 @@ export function getDetails(p) {
     features: p.features || b.features,
     info: p.info || [
       ["Brand", p.brand || p.unit],
-      ["Sold by", b.soldBy],
+      ["Sold by", b.soldBy.replace("{shop}", shop)],
       ["Country of origin", b.origin],
-      ["Manufacturer name", b.manufacturer],
+      ["Manufacturer name", b.manufacturer.replace("{shop}", shop)],
       ["Manufacturer address", b.address],
       ["Article ID", String(490000000 + (h % 9999999))],
       ["Item height", `${8 + (h % 20)} cm`],

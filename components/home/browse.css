@@ -360,7 +360,7 @@ html.ls-lock { overflow: hidden; }
 .ft-top { display: grid; grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr)); gap: 28px; padding: 40px 0 28px; }
 .ft-brand p { margin: 8px 0 16px; max-width: 260px; line-height: 1.5; }
 .ft-logo { text-decoration: none; }
-.ft-logo .brand-logo { height: 54px; }
+.ft-logo .brand-logo { height: 54px; max-width: 200px; }
 .ft-apps { display: flex; flex-wrap: wrap; gap: 8px; }
 .ft-apps a { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); color: #fff !important; text-decoration: none; transition: background-color 200ms, transform 200ms var(--hm-ease); }
 .ft-apps a:hover { background: rgba(255, 255, 255, 0.08); }

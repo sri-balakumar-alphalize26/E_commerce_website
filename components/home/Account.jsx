@@ -18,6 +18,7 @@
    - sign out: confirm dialog pops, then the page fades out
    ========================================================================== */
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { openChat } from "./support";
 import { Icon, OpenContext, QtyControl, Thumb, WishContext, money } from "./shared";
 import Logo from "@/components/Logo";
@@ -435,6 +436,7 @@ function HelpSec() {
   );
 }
 function AboutSec() {
+  const { name: shopName } = useBrand();
   const one = !useQuickOn();
   return (
     <div className="ac-stack">
@@ -446,26 +448,27 @@ function AboutSec() {
           ))}
         </div>
         <p className="ac-about-copy">{one
-          ? "369 Mart brings everyday electricals, electronics, home and office products to your door."
-          : "369 Mart brings everyday electricals from neighbourhood stores to your door in minutes, and ships electronics, home and office products from our warehouse through Express."}</p>
+          ? `${shopName} brings everyday electricals, electronics, home and office products to your door.`
+          : `${shopName} brings everyday electricals from neighbourhood stores to your door in minutes, and ships electronics, home and office products from our warehouse through Express.`}</p>
       </div>
     </div>
   );
 }
 const LEGAL = [
-  ["Terms of use", "The terms that apply when you browse, order and pay on 369 Mart.", "terms"],
+  ["Terms of use", "The terms that apply when you browse, order and pay on {shop}.", "terms"],
   ["Privacy policy", "What we collect, why, how long we keep it and how to ask us to delete it.", "privacy"],
   ["Cancellation & refund policy", "When orders can be cancelled and how refunds are processed.", "cancellation-policy"],
   ["Shipping policy", "Delivery areas, timelines and charges.", "shipping-policy"],
   ["Grievance officer", "How to raise a complaint and our response timelines.", "grievance"],
 ];
 function LegalSec() {
+  const { name: shopName } = useBrand();
   return (
     <div className="ac-card ac-legal">
       {LEGAL.map(([t, d, slug], i) => (
         <a key={t} href={"/page/" + slug} style={{ "--i": i }}>
           <span className="ac-legal-ic"><Icon n="legal" size={17} /></span>
-          <span><b>{t}</b><small>{d}</small></span>
+          <span><b>{t}</b><small>{d.replace("{shop}", shopName)}</small></span>
           <Icon n="right" size={16} className="ac-go" />
         </a>
       ))}
@@ -484,6 +487,7 @@ export default function AccountPage({
   orders = [], onBrowse, onReorder, onTrack, onSignOut,
   wallet = 0, walletOn = true, pointsOn = true, onWallet, onNav, onSection, onAddEmail, onAddPhone,
 }) {
+  const { name: shopName } = useBrand();
   const [user, setUser] = useState(initialUser);
   useEffect(() => { if (initialUser) setUser(initialUser); }, [initialUser?.name, initialUser?.email, initialUser?.emailVerified, initialUser?.needPhone, initialUser?.phone]); // eslint-disable-line
   const [section, setSection] = useState(ORDER.includes(initialSection) ? initialSection : "list");
@@ -596,7 +600,7 @@ export default function AccountPage({
         <div className="ac-modal-wrap" role="presentation" onClick={() => setConfirm(false)}>
           <div ref={confirmBox} className="ac-modal" role="dialog" aria-modal="true" aria-labelledby="ac-so" onClick={(e) => e.stopPropagation()}>
             <span className="ac-modal-ic"><Icon n="logout" size={24} /></span>
-            <h3 id="ac-so">Sign out of 369 Mart?</h3>
+            <h3 id="ac-so">Sign out of {shopName}?</h3>
             <p>Your cart stays saved on this device.</p>
             <div>
               <button className="ac-ghost" onClick={() => setConfirm(false)} autoFocus>Stay signed in</button>

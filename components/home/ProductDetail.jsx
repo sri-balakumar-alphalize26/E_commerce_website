@@ -21,6 +21,7 @@
    bars fill, price badge pops, wishlist heart bursts, share toast.
    ========================================================================== */
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import ProductArt from "./art";
 import { Icon, OpenContext, Rail, Thumb, WishContext, flyTo, flyToCart, money } from "./shared";
 import { Crumbs } from "./Browse";
@@ -708,6 +709,7 @@ export default function ProductDetail({
   optionsFailed = false, onRetryOptions, reviewInfo, info, about = [], aboutHtml = "", details = [], showcase = [],
   onBuyNow, trust = [], compare = [],
 }) {
+  const { name: shopName } = useBrand();
   /* Each other variant's first picture, fetched once the page has settled, so
      picking that variant shows its picture straight away. */
   useEffect(() => whenIdle(() => preload(
@@ -971,7 +973,7 @@ export default function ProductDetail({
                         <small className="pd-rev-meta">{fmtDate(mine.at)}{mine.verified && <> · <span className="pd-verified">Verified purchase</span></>}</small>
                         {mine.text && <p>{mine.text}</p>}
                         <ReviewMedia media={mine.media} own onOpen={setViewer} />
-                        {mine.reply && <p className="pd-reply"><b>Reply from 369 Mart</b>{mine.reply}</p>}
+                        {mine.reply && <p className="pd-reply"><b>Reply from {shopName}</b>{mine.reply}</p>}
                         {onEditReview && <button className="pd-helpful" onClick={onEditReview}>Edit in My reviews</button>}
                       </li>
                     )}
@@ -981,7 +983,7 @@ export default function ProductDetail({
                         <small className="pd-rev-meta">{r.name} · {r.when}{r.verified && <> · <span className="pd-verified">Verified purchase</span></>}</small>
                         {r.text && <p>{r.text}</p>}
                         <ReviewMedia media={r.media} onOpen={setViewer} />
-                        {r.reply && <p className="pd-reply"><b>Reply from 369 Mart</b>{r.reply}</p>}
+                        {r.reply && <p className="pd-reply"><b>Reply from {shopName}</b>{r.reply}</p>}
                         {r.id != null && (
                           <>
                             <button className={"pd-helpful" + (helpful.voted(r.id) ? " pd-voted" : "")} disabled={helpful.voted(r.id) || helpful.busy === r.id}

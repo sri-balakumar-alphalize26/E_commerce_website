@@ -15,6 +15,7 @@
            opens a real ticket and everything said after that is kept on it.
    ========================================================================== */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useBrand } from "@/lib/brandClient";
 import { Icon } from "./shared";
 import { BOT_NAME, ask, callAgent, greeting, tellAgent, ticketNow } from "./support";
 
@@ -102,6 +103,7 @@ function Msg({ m, onChip, onAction, onQuote, chips }) {
 }
 
 export default function SupportBot({ onNav, hidden = false, lift = 0 }) {
+  const { name: shopName } = useBrand();
   const [phase, setPhase] = useState("closed"); /* closed | open | closing */
   const [msgs, setMsgs] = useState([]);
   const [typing, setTyping] = useState(false);
@@ -332,12 +334,12 @@ export default function SupportBot({ onNav, hidden = false, lift = 0 }) {
       {isOpen && (
         <>
           <div className="sb-back" onClick={() => close()} />
-          <section ref={panel} className="sb-panel" role="dialog" aria-modal="false" aria-label="369 Mart support chat">
+          <section ref={panel} className="sb-panel" role="dialog" aria-modal="false" aria-label={`${shopName} support chat`}>
             <header className="sb-head">
               <span className={"sb-head-ava" + (agent && person ? " sb-is-agent" : "")}>{agent && person ? person[0] : <BotFace />}<i /></span>
               <span className="sb-head-txt">
-                <b>369 Mart Support</b>
-                <small key={agent ? "a" : "b"}>{agent ? (person ? `${person} · 369 Mart team` : "Waiting for our team") : `${BOT_NAME} · replies instantly`}</small>
+                <b>{shopName} Support</b>
+                <small key={agent ? "a" : "b"}>{agent ? (person ? `${person} · ${shopName} team` : "Waiting for our team") : `${BOT_NAME} · replies instantly`}</small>
               </span>
               <button className="sb-hbtn" onClick={restart} aria-label="Start a new chat" title="New chat"><Icon n="reorder" size={17} /></button>
               <button className="sb-hbtn" onClick={() => close()} aria-label="Close chat"><Icon n="chev" size={20} /></button>
