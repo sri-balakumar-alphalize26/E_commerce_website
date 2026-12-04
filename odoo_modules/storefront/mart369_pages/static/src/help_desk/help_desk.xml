@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- Help, Rules & About us (help_desk.js). The screen is drawn by the
+         component itself into this box - plain words for shop staff. -->
+    <t t-name="mart369_pages.HelpDesk">
+        <div class="o_action hd-root" t-ref="root"/>
+    </t>
+</templates>

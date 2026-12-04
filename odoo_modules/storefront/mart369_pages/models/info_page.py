@@ -92,12 +92,38 @@ class Mart369InfoPage(models.Model):
     def _mart369_footer_columns(self):
         """[{key, title, links: [{label, slug}]}] for the footer, in order."""
         out = []
-        pages = self.sudo().search([('column', '!=', 'none')])
+        hidden = self._mart369_hidden_slugs() if hasattr(self, '_mart369_hidden_slugs') else set()
+        pages = self.sudo().search([('column', '!=', 'none'), ('slug', 'not in', list(hidden))])
         for key, title in COLUMNS[:-1]:
             links = [{'label': _fill(self.env, p.name), 'slug': p.slug} for p in pages if p.column == key]
             if links:
                 out.append({'key': key, 'title': title, 'links': links})
         return out
+
+    @api.model
+    def _mart369_account_info(self):
+        """Account > Help, About us and Legal information, from these pages
+        (4 Dec 2026): the FAQs page's questions, the About page's summary and
+        text, and every page in the Policies column. Empty parts mean "use
+        the app's own words"."""
+        Page = self.sudo()
+        faq_page = Page.search([('kind', '=', 'faqs')], limit=1)
+        faqs = [[_fill(self.env, f.question), html2plaintext(_fill(self.env, f.answer or '', html=True)).strip()]
+                for f in faq_page.faq_ids] if faq_page else []
+        about = Page.search([('slug', '=', 'about')], limit=1)
+        hidden = self._mart369_hidden_slugs() if hasattr(self, '_mart369_hidden_slugs') else set()
+        legal = Page.search([('column', '=', 'policies'), ('slug', 'not in', list(hidden))])
+        return {
+            'faqs': [f for f in faqs if f[0]],
+            'about': {
+                'tagline': _fill(self.env, about.summary or '') if about else '',
+                'text': html2plaintext(_fill(self.env, _clean(about.body), html=True)).strip() if about else '',
+                # Up to 4 "number | words" boxes (help_desk.py); [] = no row.
+                'boxes': about._boxes(about.about_boxes) if about and 'about_boxes' in about._fields else None,
+            },
+            'legal': [{'title': _fill(self.env, p.name), 'summary': _fill(self.env, p.summary or ''),
+                       'slug': p.slug} for p in legal],
+        }
 
     def _mart369_serialize(self):
         """Everything the shop's page draws."""

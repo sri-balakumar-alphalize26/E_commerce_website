@@ -24,9 +24,17 @@ class Mart369PagesApi(http.Controller):
         categories and the page columns - all set in Odoo."""
         return self._json(dict(request.env['mart369.config']._mart369_footer(), ok=True))
 
+    @http.route('/369mart/account-info', **_GET)
+    def account_info(self, **kwargs):
+        """Account > Help, About us, Legal information - edited in Info pages."""
+        return self._json(dict(request.env['mart369.info.page']._mart369_account_info(), ok=True))
+
     @http.route('/369mart/pages/<string:slug>', **_GET)
     def page(self, slug, **kwargs):
-        page = request.env['mart369.info.page'].sudo().search([('slug', '=', slug)], limit=1)
+        Page = request.env['mart369.info.page'].sudo()
+        page = Page.search([('slug', '=', slug)], limit=1)
+        if page and slug in Page._mart369_hidden_slugs():
+            page = Page.browse()   # Returns / Warranty switched off
         if not page:
             return self._json({'ok': False, 'error': 'No such page.'}, status=404)
         return self._json(dict(page._mart369_serialize(), ok=True))

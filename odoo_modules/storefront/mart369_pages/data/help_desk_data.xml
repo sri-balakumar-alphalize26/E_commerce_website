@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Starter words where a part is still empty (never over the shop's own). -->
+    <function model="mart369.info.page" name="_mart369_seed_starter"/>
+
+    <!-- Daily: things in the Trash for 30 days are deleted for good. -->
+    <record id="ir_cron_mart369_pages_trash" model="ir.cron">
+        <field name="name">369 Mart: empty the Help / Rules Trash after 30 days</field>
+        <field name="model_id" ref="model_mart369_info_page"/>
+        <field name="state">code</field>
+        <field name="code">model._mart369_trash_gc()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

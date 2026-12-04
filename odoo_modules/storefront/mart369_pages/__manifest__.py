@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Pages',
-    'version': '19.0.1.1.1',
+    'version': '19.0.1.2.0',
     'summary': 'The shop footer\'s pages - Terms, Privacy, About, Help, Contact - edited in 369ai',
     'description': """
 Every page the shop's footer links to, kept in 369ai and drawn by the shop in
@@ -23,6 +23,8 @@ the pincodes the shop serves.
         'views/info_page_views.xml',
         'views/footer_views.xml',
         'data/info_pages.xml',
+        'views/help_desk_views.xml',
+        'data/help_desk_data.xml',
     ],
     'assets': {
         'web.assets_backend': [

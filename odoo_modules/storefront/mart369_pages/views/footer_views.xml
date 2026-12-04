@@ -45,7 +45,8 @@
               name="Footer"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_footer"
-              sequence="45"/>
+              sequence="130"
+              groups="base.group_system,website.group_website_designer"/>
 
     <!-- The catalogue's category list: tick the ones the footer lists. -->
     <record id="mart369_category_view_list_footer" model="ir.ui.view">

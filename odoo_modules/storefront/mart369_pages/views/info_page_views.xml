@@ -90,6 +90,7 @@
               name="Info pages"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_info_pages"
-              sequence="40"/>
+              sequence="120"
+              groups="base.group_system,website.group_website_designer"/>
 
 </odoo>

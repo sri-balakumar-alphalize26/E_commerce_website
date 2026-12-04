@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Help, Rules & About us: the plain-words screen (static/src/help_desk). -->
+    <record id="action_mart369_help_desk" model="ir.actions.client">
+        <field name="name">Help, Rules &amp; About us</field>
+        <field name="tag">mart369_pages.help_desk</field>
+    </record>
+
+    <menuitem id="menu_mart369_help_desk"
+              name="Help, Rules &amp; About us"
+              parent="mart369.menu_mart369_pages"
+              action="action_mart369_help_desk"
+              sequence="110"
+              groups="base.group_system,website.group_website_designer"/>
+</odoo>
