@@ -36,6 +36,7 @@ import { Layout } from "@web/search/layout";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 import { Icon } from "@mart369/ui/icon";
 import { Search } from "@mart369/ui/search";
+import { useLeaveGuard } from "@mart369/ui/leave_guard";
 import { Pill } from "@mart369/ui/pill";
 import { Empty } from "@mart369/ui/empty";
 import { Tabs } from "@mart369/ui/tabs";
@@ -100,6 +101,14 @@ export class ProductDesk extends Component {
         // What the sticky bar says about the product being edited; the
         // editor keeps it up to date as boxes change.
         this.formStatus = useState({ name: "", dirty: false });
+        /* Leaving (back, breadcrumb, another menu) with a product half
+           edited: Save / Leave without saving / Stay here (4 Dec 2026). */
+        useLeaveGuard({
+            isDirty: () => !!this.state.form && this.formStatus.dirty,
+            save: () => this.save(),
+            discard: () => this.closeForm(),
+            text: "What you typed on this product hasn't been saved. Save it before you leave?",
+        });
 
         // Ctrl/Cmd+S saves, like every other editor people already know.
         useExternalListener(window, "keydown", (ev) => {

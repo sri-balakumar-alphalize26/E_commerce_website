@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
+<t t-name="mart369_cart.LeaveDeliveryDialog">
+    <Dialog size="'sm'" title="'Unsaved changes'">
+        <p class="mb-0">You changed delivery settings and haven't saved them yet. Save before you leave?</p>
+        <t t-set-slot="footer">
+            <button class="btn btn-primary" t-on-click="() => this.pick(this.props.onSave)">Save</button>
+            <button class="btn btn-secondary" t-on-click="() => this.pick(this.props.onDiscard)">Leave without saving</button>
+            <button class="btn btn-secondary" t-on-click="() => this.pick(this.props.onStay)">Stay here</button>
+        </t>
+    </Dialog>
+</t>
+
 <t t-name="mart369_cart.DeliverySettings">
     <Layout display="{ controlPanel: {} }" className="'o_mart369_delivery_settings h-100'">
         <div class="mart-builder pe dz">

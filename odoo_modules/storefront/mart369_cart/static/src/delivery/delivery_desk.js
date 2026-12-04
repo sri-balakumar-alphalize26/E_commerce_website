@@ -45,6 +45,7 @@ import { Layout } from "@web/search/layout";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 import { Switch } from "@mart369/ui/switch";
 import { Icon } from "@mart369/ui/icon";
+import { useLeaveGuard } from "@mart369/ui/leave_guard";
 
 const M = {
     rule: "mart369.delivery.rule",
@@ -833,6 +834,22 @@ export class DeliveryDesk extends Component {
         this.action = useService("action");
         this.notification = useService("notification");
         this.dialog = useService("dialog");
+        /* A fee card changed but not saved: ask before leaving (4 Dec 2026). */
+        useLeaveGuard({
+            isDirty: () => (this.state.rules || []).some((r) => this.dirty(r)),
+            save: async () => {
+                for (const rule of (this.state.rules || []).filter((r) => this.dirty(r))) {
+                    await this.saveRule(rule);
+                }
+            },
+            discard: () => {
+                this.state.drafts = Object.fromEntries((this.state.rules || []).map((r) => [r.id, {
+                    label: r.label, eta: r.eta, min_order: r.minOrder,
+                    free_above: r.freeAbove, fee: r.fee, active: r.active,
+                }]));
+            },
+            text: "A delivery fee was changed and not saved. Save it before you leave?",
+        });
 
         this.TABS = TABS;
 

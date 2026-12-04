@@ -21,8 +21,40 @@ Nothing is sudo'd. Writing the company needs Odoo's own settings right, and a
 designer without it is told so rather than quietly lifted over it.
 """
 
+import base64
+import io
+import logging
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+
+_logger = logging.getLogger(__name__)
+
+SHOP_NAME_DEFAULT = '369 Mart'
+SHOP_NAME_MAX = 40
+
+
+def _dark_logo(data_b64):
+    """A copy of the logo for dark backgrounds: faint pixels (alpha < 48)
+    dropped, alpha 48..200 stretched to 0..255, cropped to what is left, PNG.
+    base64 in, base64 out; False when it cannot be made."""
+    if not data_b64:
+        return False
+    try:
+        from PIL import Image
+        img = Image.open(io.BytesIO(base64.b64decode(data_b64))).convert('RGBA')
+        alpha = img.getchannel('A').point(
+            lambda a: 0 if a < 48 else (255 if a >= 200 else int((a - 48) * 255 / 152)))
+        img.putalpha(alpha)
+        box = alpha.getbbox()
+        if box:
+            img = img.crop(box)
+        out = io.BytesIO()
+        img.save(out, format='PNG')
+        return base64.b64encode(out.getvalue())
+    except Exception:  # a picture PIL cannot read: no dark copy, never an error
+        _logger.warning('369 Mart: could not make the dark copy of the shop logo', exc_info=True)
+        return False
 
 STORE_FIELDS = {
     # console key: res.company field
@@ -60,6 +92,13 @@ class Mart369Config(models.Model):
         help="The logo the storefront and every page sent by link (WhatsApp "
              "product page, sign and pay page, payment pages) show. Empty: "
              "the logo that ships with the shop.")
+    shop_logo_dark = fields.Image(
+        string='Shop logo for dark backgrounds', max_width=1024, max_height=1024,
+        help="Made from the shop logo on every upload: faint edges dropped and "
+             "trimmed, for the sign-in panel and the footer.")
+    shop_name = fields.Char(
+        string='Shop name', default=SHOP_NAME_DEFAULT,
+        help="The name customers see. The company name on invoices stays separate.")
     alert_low_stock = fields.Boolean(
         string='Alert on low stock', default=True,
         help="The console's bell says how many products are at or below the "
@@ -89,6 +128,7 @@ class Mart369Config(models.Model):
         config = self._get()
         store = {key: company[field] or '' for key, field in STORE_FIELDS.items()}
         store['logo'] = config._mart369_logo_url()
+        store['shopName'] = config.shop_name or SHOP_NAME_DEFAULT
         return {
             'store': store,
             'alerts': {key: bool(config[field]) for key, field in ALERT_FIELDS.items()},
@@ -108,6 +148,34 @@ class Mart369Config(models.Model):
         return '/369mart/logo?v=%s' % stamp
 
     @api.model
+    def _mart369_brand(self):
+        """The shop's name and logo addresses for every screen and message.
+        The version follows the settings' last change, so it moves whenever the
+        name or the logo does. Never raises."""
+        try:
+            config = self.sudo()._get()
+            stamp = str(int(config.write_date.timestamp())) if config.write_date else '0'
+            name = (config.shop_name or '').strip() or SHOP_NAME_DEFAULT
+        except Exception:
+            _logger.warning('369 Mart: could not read the shop name', exc_info=True)
+            stamp, name = '0', SHOP_NAME_DEFAULT
+        return {
+            'name': name,
+            'logo_url': '/369mart/logo?v=%s' % stamp,
+            'logo_dark_url': '/369mart/logo-dark?v=%s' % stamp,
+            'version': stamp,
+        }
+
+    @api.model
+    def _mart369_save_shop_name(self, value):
+        name = ' '.join((value or '').split()) if isinstance(value, str) else ''
+        if not name:
+            raise UserError(_('The shop needs a name customers can see.'))
+        if len(name) > SHOP_NAME_MAX:
+            raise UserError(_('Please keep the shop name to %s letters or fewer.') % SHOP_NAME_MAX)
+        self._get().write({'shop_name': name})
+
+    @api.model
     def _mart369_save_logo(self, value):
         """value: a data URL from the console ("data:image/png;base64,..."),
         '' or None to go back to the shop's own logo, or the current
@@ -116,7 +184,7 @@ class Mart369Config(models.Model):
             return
         config = self._get()
         if not value:
-            config.write({'shop_logo': False})
+            config.write({'shop_logo': False, 'shop_logo_dark': False})
             return
         if not isinstance(value, str) or not value.startswith('data:image/') or ';base64,' not in value:
             raise UserError(_('The logo must be a PNG, JPG or WebP picture.'))
@@ -126,6 +194,8 @@ class Mart369Config(models.Model):
         if len(data) > 4 * 1024 * 1024:
             raise UserError(_('The logo is too big - please use one under 3 MB.'))
         config.write({'shop_logo': data})
+        # From the stored (resized) logo, so both copies match.
+        config.write({'shop_logo_dark': _dark_logo(config.shop_logo)})
 
     # -------------------------------------------------------------- writing
 
@@ -148,6 +218,8 @@ class Mart369Config(models.Model):
                 raise UserError(_('The store needs a name.'))
             if vals:
                 self.env.company.write(vals)
+            if 'shopName' in values:
+                self._mart369_save_shop_name(values['shopName'])
             if 'logo' in values:
                 self._mart369_save_logo(values['logo'])
             return True

@@ -15,7 +15,9 @@
  */
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
-import { useService } from "@web/core/utils/hooks";
+import { useBus, useService } from "@web/core/utils/hooks";
+import { useSetupAction } from "@web/search/action_hook";
+import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
 import { Layout } from "@web/search/layout";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
@@ -63,6 +65,24 @@ export function draftOf(page) {
     };
 }
 
+/** Leaving with changes not saved: Save, Leave without saving, or Stay. */
+export class LeaveDeliveryDialog extends Component {
+    static template = "mart369_cart.LeaveDeliveryDialog";
+    static components = { Dialog };
+    static props = {
+        close: { type: Function },
+        onSave: { type: Function },
+        onDiscard: { type: Function },
+        onStay: { type: Function, optional: true },
+    };
+
+    pick(fn) {
+        // The choice first, then close: closing alone means "Stay".
+        fn?.();
+        this.props.close();
+    }
+}
+
 export class DeliverySettings extends Component {
     static template = "mart369_cart.DeliverySettings";
     static components = { Layout, Switch, Icon };
@@ -72,6 +92,26 @@ export class DeliverySettings extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
+        this.dialog = useService("dialog");
+        /* Leaving with changes not saved (4 Dec 2026) - back, the breadcrumb,
+           another menu: ask Save / Leave without saving / Stay. Asked on the
+           action hook and on the web client's own "anything not saved?" call;
+           confirmLeave opens one pop-up however often it is asked. Closing or
+           reloading the browser tab gets the browser's own "Leave site?". */
+        useBus(this.env.bus, "CLEAR-UNCOMMITTED-CHANGES", (ev) => {
+            if (Array.isArray(ev.detail)) {
+                ev.detail.push(() => this.confirmLeave());
+            }
+        });
+        useSetupAction({
+            beforeLeave: () => this.confirmLeave(),
+            beforeUnload: (ev) => {
+                if (this.dirty) {
+                    ev.preventDefault();
+                    ev.returnValue = "";
+                }
+            },
+        });
         this.NONE = NONE;
         this.STATE_TONE = STATE_TONE;
         this.STATE_WORD = STATE_WORD;
@@ -104,6 +144,43 @@ export class DeliverySettings extends Component {
 
     get dirty() {
         return !!this.state.draft && JSON.stringify(this.state.draft) !== this.state.base;
+    }
+
+    /** true: go on leaving. false: stay here. */
+    confirmLeave() {
+        if (!this.dirty) {
+            return true;
+        }
+        if (this._leaving) {
+            return this._leaving;
+        }
+        const leaving = new Promise((resolve) => {
+            let answered = false;
+            let chosen = false;
+            const answer = (go) => {
+                if (!answered) {
+                    answered = true;
+                    resolve(go);
+                }
+            };
+            this.dialog.add(LeaveDeliveryDialog, {
+                onSave: async () => {
+                    chosen = true;
+                    await this.save();
+                    // A failed save stays, with the error shown.
+                    answer(!this.dirty);
+                },
+                onDiscard: () => {
+                    chosen = true;
+                    this.discard();
+                    answer(true);
+                },
+                onStay: () => answer(false),
+            }, { onClose: () => { if (!chosen) { answer(false); } } });
+        });
+        this._leaving = leaving;
+        leaving.finally(() => { if (this._leaving === leaving) { this._leaving = null; } });
+        return leaving;
     }
 
     get todos() {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="mart369.LeaveDialog">
+        <Dialog size="'sm'" title="'Unsaved changes'">
+            <p class="mb-0" t-esc="props.text or 'You changed something here and haven\'t saved it yet. Save it before you leave?'"/>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="() => this.pick(this.props.onSave)">Save</button>
+                <button class="btn btn-secondary" t-on-click="() => this.pick(this.props.onDiscard)">Leave without saving</button>
+                <button class="btn btn-secondary" t-on-click="() => this.pick(this.props.onStay)">Stay here</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
