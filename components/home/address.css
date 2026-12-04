@@ -24,7 +24,7 @@
 .af-pre-field > span { top: 13px; font-size: 11px; font-weight: 600; }
 
 /* the areas India Post knows for this pincode, one tap each */
-.af-areas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; animation: hm-rise 260ms var(--hm-ease) both; }
+.af-areas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; animation: hm-rise 240ms cubic-bezier(0.2, 0, 0, 1) both; }
 .af-areas small { flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--hm-muted); }
 .af-areas button {
   min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #d5dee5; background: #fff;
@@ -37,27 +37,27 @@
    The box wears the same border, height and raised label as the inputs. */
 .af-pick-btn {
   width: 100%; height: 50px; display: flex; align-items: center; gap: 8px; padding: 19px 12px 5px; text-align: left;
-  border: 1.5px solid #d5dee5; border-radius: 11px; background: #fff; font: inherit; font-size: 15px; color: var(--hm-ink);
-  cursor: pointer; outline: none; transition: border-color 200ms, box-shadow 200ms;
+  border: 1px solid #c9d4dc; border-radius: 10px; background: #fff; font: inherit; font-size: 15px; color: var(--hm-ink);
+  cursor: pointer; outline: none; transition: border-color 200ms cubic-bezier(0.2, 0, 0, 1), box-shadow 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 .af-pick-btn:hover:not(:disabled) { border-color: #b9cad6; }
-.af-pick-btn:focus-visible, .af-pick.af-open .af-pick-btn { border-color: var(--hm-blue); box-shadow: 0 0 0 4px rgba(10, 120, 171, 0.12); }
+.af-pick-btn:focus-visible, .af-pick.af-open .af-pick-btn { border-color: var(--hm-blue); box-shadow: inset 0 0 0 0.5px var(--hm-blue), 0 0 0 4px rgba(10, 120, 171, 0.12); }
 .af-pick-btn:disabled { cursor: progress; background: var(--hm-soft); color: var(--hm-muted); }
 .af-pick-val { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .af-pick-val.af-ph { color: #5f6e7a; }
 .af-pick-hint { flex: none; font-size: 13px; font-weight: 600; color: var(--hm-muted); font-variant-numeric: tabular-nums; }
-.af-pick-chev { flex: none; margin-top: -14px; color: #5f6e7a; transition: transform 220ms var(--hm-ease); }
+.af-pick-chev { flex: none; margin-top: -14px; color: #5f6e7a; transition: transform 220ms cubic-bezier(0.2, 0, 0, 1); }
 .af-pick.af-open .af-pick-chev { transform: rotate(180deg); color: var(--hm-blue); }
 .af-pick > span { top: 13px; font-size: 11px; font-weight: 600; }
 .af-pick.af-open > span { color: var(--hm-blue); }
-.af-pick.co-err .af-pick-btn { border-color: var(--co-red, #c8433a); animation: co-wiggle 360ms var(--hm-ease); }
+.af-pick.co-err .af-pick-btn { border-color: var(--co-red, #c8433a); }
 
 /* the panel: portalled to <body>, fixed under (or over) its box */
 .af-pop {
   position: fixed; z-index: 1300; display: flex; flex-direction: column; overflow: hidden;
   background: #fff; border: 1px solid #dfe7ed; border-radius: 14px;
-  box-shadow: 0 22px 44px -18px rgba(19, 33, 43, 0.35), 0 4px 12px -6px rgba(19, 33, 43, 0.12);
-  transform-origin: top center; animation: af-pop-in 180ms var(--hm-ease) both;
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.08), 0 1px 2px rgba(16, 24, 40, 0.06);
+  transform-origin: top center; animation: af-pop-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 .af-pop.af-up { transform-origin: bottom center; }
 @keyframes af-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
@@ -68,10 +68,10 @@
 .af-pop-list ul { margin: 0; padding: 0; list-style: none; }
 .af-pop-group {
   position: sticky; top: 0; z-index: 1; display: block; padding: 10px 10px 6px; background: #fff;
-  font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hm-muted);
+  font-size: 12px; font-weight: 500; color: var(--hm-muted);
 }
 .af-pop-list [role="option"] {
-  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px;
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px;
   font-size: 14.5px; color: var(--hm-ink); cursor: pointer;
 }
 .af-pop-list [role="option"] > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -83,7 +83,7 @@
 .af-pop-empty { padding: 18px 12px; font-size: 13.5px; color: var(--hm-muted); text-align: center; }
 
 /* "Dindigul, Tamil Nadu" under the pincode once the shop has found it */
-.af-hint { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--hm-muted); animation: hm-rise 260ms var(--hm-ease) both; }
+.af-hint { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--hm-muted); animation: hm-rise 240ms cubic-bezier(0.2, 0, 0, 1) both; }
 .af-hint.af-good { color: var(--co-green, #1a7f3c); }
 .af-spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: af-spin 700ms linear infinite; }
 @keyframes af-spin { to { transform: rotate(360deg); } }
@@ -107,12 +107,12 @@
 .ac-addr-edit { padding: 4px 16px 16px; }
 
 /* The pincode and the map pin are far apart: a warning, never a block */
-.af-mismatch { display: grid; gap: 3px; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff7e6; border: 1px solid #f5d38a; color: #7a4b00; font-size: 13px; line-height: 1.45; animation: hm-rise 260ms var(--hm-ease) both; }
+.af-mismatch { display: grid; gap: 3px; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff7e6; border: 1px solid #f5d38a; color: #7a4b00; font-size: 13px; line-height: 1.45; animation: hm-rise 240ms cubic-bezier(0.2, 0, 0, 1) both; }
 .af-mismatch b { font-size: 13.5px; }
 @media (prefers-reduced-motion: reduce) { .af-mismatch { animation: none; } }
 
 /* "Location on map": the row, and the picker that opens in its place */
-.af-spot-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px dashed var(--hm-line, #dfe5ea); border-radius: 14px; }
+.af-spot-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--hm-line, #dfe5ea); border-radius: 12px; }
 .af-spot-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #eef3f6; color: var(--hm-muted, #64757f); }
 .af-spot-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .af-spot-ic.af-spot-on { background: #e7f6ec; color: var(--co-green, #1a7f3c); }

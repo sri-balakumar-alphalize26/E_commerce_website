@@ -21,7 +21,8 @@ img { max-width: 100%; }
 
 .lg-hdr { background: #fff; border-bottom: 1px solid #e7ecf0; padding: 14px 20px; }
 /* The logo picture (components/Logo.jsx): each place sets its height. */
-.brand-logo { display: block; width: auto; max-width: none; }
+.brand-logo { display: block; width: auto; max-width: none; mix-blend-mode: multiply; border: 0; border-radius: 0; box-shadow: none; background: none; }
+/* The logo picture carries its own white ground: multiply lets the page colour show through, so it never sits in a white box. */
 /* On a dark background the logo sits on white - its "MART" is navy. */
 .brand-chip { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 12px; background: #fff; }
 .lg-logo { display: inline-flex; text-decoration: none; }

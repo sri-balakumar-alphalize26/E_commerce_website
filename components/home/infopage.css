@@ -2,7 +2,7 @@
 .ip-page { padding: 8px 0 32px; }
 .ip-grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
 .ip-main { background: #fff; border: 1px solid #e3eaef; border-radius: 16px; padding: 24px 28px; min-width: 0; }
-.ip-main h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.02em; }
+.ip-main h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: 0; }
 .ip-sum { margin: 0 0 16px; color: #5f7385; font-size: 15px; }
 .ip-rich { font-size: 15px; line-height: 1.65; color: #13212b; overflow-wrap: anywhere; }
 .ip-rich h2 { font-size: 18px; margin: 20px 0 6px; }
@@ -14,7 +14,7 @@
 .ip-side button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 14px; color: #13212b; text-align: left; cursor: pointer; }
 .ip-side button:hover { background: #f2f6f9; }
 .ip-side button:focus-visible, .ip-faq > button:focus-visible, .ip-link:focus-visible, .ip-card:focus-visible, .ip-tablewrap:focus-visible { outline: 2px solid #0a78ab; outline-offset: 2px; }
-.ip-side button.ip-on { background: #e8f3f9; color: #0a78ab; font-weight: 700; }
+.ip-side button.ip-on { background: #e8f3f9; color: #0a78ab; font-weight: 600; }
 .ip-search { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; padding: 0 12px; height: 44px; border: 1px solid #d6e1e9; border-radius: 12px; color: #5f7385; }
 .ip-search input { flex: 1; border: 0; outline: none; font: inherit; font-size: 15px; background: none; min-width: 0; }
 .ip-faq { border-bottom: 1px solid #edf1f4; }
