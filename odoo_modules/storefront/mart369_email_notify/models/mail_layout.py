@@ -24,14 +24,18 @@ SUN = '#ffd34d'
 # headline, a short line and a big picture. Emoji, not images or SVG: they
 # show in every mail app without "load images".
 BANNERS = {
-    'placed': ('Thanks, your order is confirmed!', 'We are getting it ready.', '🛍️'),
-    'packed': ('Your order is packed', 'Waiting for a rider.', '📦'),
-    'shipped': ('Your order has shipped', 'It has left the store.', '🚚'),
-    'out': ('Your order is on the way', 'The rider has left the store.', '🛵'),
-    'delivered': ('Your order was delivered!', 'Thank you for shopping with us.', '🏠'),
-    'cancelled': ('Your order was cancelled', 'Any money paid goes back to you.', '❌'),
+    'placed': ('Order confirmed', "We'll let you know when it's packed.", '🛍️'),
+    'packed': ('Your order is packed', 'A rider will pick it up soon.', '📦'),
+    'shipped': ('Your order has shipped', 'It is on its way to your area.', '🚚'),
+    'out': ('Out for delivery', 'Your rider is on the way.', '🛵'),
+    'delivered': ('Delivered', 'Thank you for shopping with 369 Mart.', '🏠'),
+    'cancelled': ('Order cancelled', 'Any money you paid is on its way back.', '❌'),
 }
-F = 'font-family:Arial,Helvetica,sans-serif;'
+# The same clean system font the big shops use, with safe fallbacks.
+F = ("font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',"
+     "Arial,sans-serif;")
+BLUE = '#0a6d9c'
+SOFT = '#f6f8fa'
 SHOP = '369 Mart'
 
 STEPS = ('Placed', 'Packed', 'Out', 'Delivered')
@@ -53,18 +57,42 @@ def banner(state, sub_line=None):
     colour = RED if state == 'cancelled' else GREEN
     return ('<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" '
             'style="background:%s"><tr><td style="padding:22px">'
-            '<div style="%sfont-size:22px;font-weight:bold;color:#ffffff;line-height:1.2">%s</div>'
-            '<div style="%sfont-size:14px;color:#ffffff;opacity:0.92;margin-top:4px">%s</div></td>'
+            '<div style="%sfont-size:22px;font-weight:600;color:#ffffff;line-height:1.25">%s</div>'
+            '<div style="%sfont-size:14px;color:#ffffff;margin-top:6px">%s</div></td>'
             '<td align="right" width="80" style="padding:16px 22px 16px 0;font-size:48px;'
             'line-height:1">%s</td></tr></table>'
             % (colour, F, escape(head), F, escape(sub_line or line), icon))
 
 
-def bar():
-    """The dark green top bar of the order e-mails."""
+def bar(logo_url=''):
+    """The top of the order e-mails: the 369 Mart logo on white (its "MART"
+    is navy, so it needs a light ground). With no logo address, or where the
+    mail app holds back pictures, the alt text and the text badge stand in."""
+    mark = ('<img src="%s" alt="%s" height="40" style="display:block;height:40px;width:auto;'
+            'border:0;outline:none;text-decoration:none">' % (escape(logo_url, quote=True), SHOP)
+            if logo_url else badge())
     return ('<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" '
-            'style="background:%s"><tr><td style="%spadding:12px 22px;color:#ffffff;'
-            'font-size:17px;font-weight:bold">%s</td></tr></table>' % (DARK, F, SHOP))
+            'style="background:#ffffff;border-bottom:1px solid %s"><tr><td style="padding:14px 22px">'
+            '%s</td></tr></table>' % (LINE, mark))
+
+
+def summary(ref, eta='', label='Arriving'):
+    """A light box with the order number and, when known, the delivery time."""
+    cells = ('<td style="%sfont-size:13px;color:%s;padding:12px 14px">Order number<br>'
+             '<span style="font-size:15px;color:%s;font-weight:600">#%s</span></td>'
+             % (F, MUTE, INK, escape(ref)))
+    if eta:
+        cells += ('<td style="%sfont-size:13px;color:%s;padding:12px 14px">%s<br>'
+                  '<span style="font-size:15px;color:%s;font-weight:600">%s</span></td>'
+                  % (F, MUTE, escape(label), INK, escape(eta)))
+    return ('<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" '
+            'style="background:%s;border-radius:8px;margin:14px 0 18px"><tr>%s</tr></table>'
+            % (SOFT, cells))
+
+
+def heading(text):
+    return ('<p style="%sfont-size:16px;font-weight:600;color:%s;margin:4px 0 6px">%s</p>'
+            % (F, INK, escape(text)))
 
 
 def page(inner, footer=True, top=''):
@@ -124,17 +152,17 @@ def items(rows, total):
         out.append('<tr><td style="padding:7px 0;border-bottom:1px solid %s">%s%s</td>'
                    '<td align="right" style="padding:7px 0;border-bottom:1px solid %s;'
                    'white-space:nowrap">%s</td></tr>' % (LINE, escape(name), q, LINE, escape(price)))
-    out.append('<tr><td style="padding:10px 0 0;font-weight:bold">Total</td><td align="right" '
-               'style="padding:10px 0 0;font-weight:bold;font-size:16px;white-space:nowrap">%s</td></tr>'
+    out.append('<tr><td style="padding:12px 0 0;font-weight:600">Order total</td><td align="right" '
+               'style="padding:12px 0 0;font-weight:600;font-size:16px;white-space:nowrap">%s</td></tr>'
                % escape(total))
     return ('<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" '
             'style="%sfont-size:14px;color:%s;margin-top:6px">%s</table>' % (F, INK, ''.join(out)))
 
 
 def button(text, url, colour=GREEN, ink='#ffffff'):
-    return ('<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 4px">'
-            '<tr><td style="background:%s;border-radius:22px"><a href="%s" style="%sdisplay:inline-block;'
-            'padding:12px 24px;color:%s;font-weight:bold;font-size:15px;text-decoration:none">%s</a>'
+    return ('<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 4px">'
+            '<tr><td style="background:%s;border-radius:8px"><a href="%s" style="%sdisplay:inline-block;'
+            'padding:12px 28px;color:%s;font-weight:600;font-size:15px;text-decoration:none">%s</a>'
             '</td></tr></table>' % (colour, escape(url, quote=True), F, ink, escape(text)))
 
 

@@ -67,12 +67,12 @@ export function toPreview(text) {
 /** The e-mail's coloured band per step - the same as mail_layout.BANNERS:
  *  [headline, line, picture, steps done]. */
 export const MAIL_BANNERS = {
-    placed: [_t("Thanks, your order is confirmed!"), _t("We are getting it ready."), "\u{1F6CD}️", 1],
-    packed: [_t("Your order is packed"), _t("Waiting for a rider."), "\u{1F4E6}", 2],
-    shipped: [_t("Your order has shipped"), _t("It has left the store."), "\u{1F69A}", 3],
-    out: [_t("Your order is on the way"), _t("The rider has left the store."), "\u{1F6F5}", 3],
-    delivered: [_t("Your order was delivered!"), _t("Your invoice is attached."), "\u{1F3E0}", 4],
-    cancelled: [_t("Your order was cancelled"), _t("Any money paid goes back to you."), "❌", 0],
+    placed: [_t("Order confirmed"), _t("We'll let you know when it's packed."), "\u{1F6CD}️", 1],
+    packed: [_t("Your order is packed"), _t("A rider will pick it up soon."), "\u{1F4E6}", 2],
+    shipped: [_t("Your order has shipped"), _t("It is on its way to your area."), "\u{1F69A}", 3],
+    out: [_t("Out for delivery"), _t("Your rider is on the way."), "\u{1F6F5}", 3],
+    delivered: [_t("Delivered"), _t("Your invoice is attached."), "\u{1F3E0}", 4],
+    cancelled: [_t("Order cancelled"), _t("Any money you paid is on its way back."), "❌", 0],
 };
 
 /** The step line under the band. */

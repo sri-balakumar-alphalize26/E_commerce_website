@@ -49,7 +49,7 @@
                         <div t-if="msgSubject" class="st-mail">
                             <div class="st-mail-subject" t-esc="msgPreview(msgGroup, 'subjects', step[0])"/>
                             <div class="st-mail-sheet">
-                                <div class="st-mail-bar">369 Mart</div>
+                                <div class="st-mail-bar"><img src="/web/binary/company_logo" alt="369 Mart"/></div>
                                 <t t-set="band" t-value="MAIL_BANNERS[step[0]]"/>
                                 <div t-attf-class="st-mail-band {{ step[0] === 'cancelled' ? 'st-mail-red' : '' }}">
                                     <div>
@@ -66,10 +66,17 @@
                                     </div>
                                 </div>
                                 <div class="st-mail-body">
-                                    <small>Order #1042</small>
                                     <p>Hi Alex,</p>
                                     <p class="st-mail-text" t-esc="msgPreview(msgGroup, 'texts', step[0])"/>
-                                    <span class="st-mail-btn" t-esc="step[0] === 'delivered' or step[0] === 'cancelled' ? 'Shop again' : 'Track live'"/>
+                                    <div class="st-mail-sum">
+                                        <span>Order number<b>#1042</b></span>
+                                        <span t-if="step[0] !== 'delivered' and step[0] !== 'cancelled'">Arriving<b>Mon, 7 Dec</b></span>
+                                    </div>
+                                    <div class="st-mail-items"><b>Items in this order</b>
+                                        <span>Milk 1L × 2<em>1.700 ر.ع.</em></span>
+                                        <span class="st-mail-tot">Order total<em>1.700 ر.ع.</em></span>
+                                    </div>
+                                    <span class="st-mail-btn" t-esc="step[0] === 'delivered' or step[0] === 'cancelled' ? 'Shop again' : 'Track your order'"/>
                                 </div>
                             </div>
                         </div>

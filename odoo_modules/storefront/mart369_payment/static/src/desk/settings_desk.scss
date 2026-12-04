@@ -219,7 +219,14 @@
     .st-mail { background: #f2f5f9; border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
     .st-mail-subject { font-weight: 700; font-size: 13.5px; word-break: break-word; }
     .st-mail-sheet { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
-    .st-mail-bar { background: #0f5f2c; color: #fff; font-weight: 800; font-size: 14px; padding: 9px 14px; }
+    .st-mail-bar { background: #fff; border-bottom: 1px solid #e4e9ef; padding: 8px 14px; }
+    .st-mail-bar img { display: block; height: 28px; width: auto; }
+    .st-mail-sum { display: flex; gap: 18px; background: #f6f8fa; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 11.5px; color: #6a7686; }
+    .st-mail-sum b, .st-mail-items b { display: block; color: #17202b; font-weight: 600; font-size: 12.5px; }
+    .st-mail-items { font-size: 12px; }
+    .st-mail-items span { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #e4e9ef; }
+    .st-mail-items em { font-style: normal; white-space: nowrap; }
+    .st-mail-tot { font-weight: 600; border-bottom: 0 !important; }
     .st-mail-band { display: flex; align-items: center; gap: 10px; padding: 14px; color: #fff; background: linear-gradient(120deg, #16803c, #2fa45a); }
     .st-mail-band b { display: block; font-size: 15px; line-height: 1.2; }
     .st-mail-band span { font-size: 12px; opacity: 0.92; }
@@ -234,7 +241,7 @@
     .st-mail-body small { color: #6a7686; }
     .st-mail-body p { margin: 6px 0; }
     .st-mail-text { white-space: pre-wrap; word-break: break-word; }
-    .st-mail-btn { display: inline-block; margin-top: 6px; background: #ffd34d; color: #17202b; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 700; }
+    .st-mail-btn { display: inline-block; margin-top: 8px; background: #ffd34d; color: #17202b; border-radius: 6px; padding: 6px 14px; font-size: 12px; font-weight: 600; }
     .st-chip-default { margin-left: auto; background: #fff; border-color: var(--st-line); color: inherit; }
     .st-chip-default:disabled { opacity: 0.45; cursor: default; }
     .st-msg-add { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--st-muted); }

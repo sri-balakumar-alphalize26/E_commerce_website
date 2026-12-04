@@ -1,6 +1,6 @@
 {
     'name': '369 Mart: Order e-mails',
-    'version': '19.0.1.5.2',
+    'version': '19.0.1.5.3',
     'category': 'Website',
     'summary': 'Website orders also tell the customer by e-mail, step by step',
     'description': """

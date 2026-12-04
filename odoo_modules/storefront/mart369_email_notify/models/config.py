@@ -14,12 +14,28 @@ from odoo.addons.mart369_support.models.whatsapp import MESSAGES
 MAIL_STATES = ('placed', 'packed', 'shipped', 'out', 'delivered', 'cancelled')
 
 SUBJECTS = {
-    'placed': "Order #%(ref)s is confirmed",
-    'packed': "Order #%(ref)s is packed",
-    'shipped': "Order #%(ref)s has been shipped",
-    'out': "Order #%(ref)s is out for delivery",
-    'delivered': "Order #%(ref)s has been delivered",
-    'cancelled': "Order #%(ref)s was cancelled",
+    'placed': "Your 369 Mart order #%(ref)s is confirmed",
+    'packed': "Your order #%(ref)s is packed",
+    'shipped': "Your order #%(ref)s has shipped",
+    'out': "Out for delivery: your order #%(ref)s",
+    'delivered': "Delivered: your order #%(ref)s",
+    'cancelled': "Your order #%(ref)s has been cancelled",
+}
+
+# E-mail words of their own (4 Dec 2026), written like the big shops'
+# order mails: short and warm. The order number, delivery time, items and
+# Track button sit in their own places below, so the words don't repeat
+# them or paste a link. WhatsApp keeps its own short MESSAGES.
+MAIL_TEXTS = {
+    'placed': "Thanks for your order. We've received it and the store is getting it ready. "
+              "We'll e-mail you again when it's packed.",
+    'packed': "Good news: your order is packed and waiting for a rider. "
+              "We'll let you know as soon as it's on the way.",
+    'shipped': "Your order has left the store and is on its way to your area.",
+    'out': "Your rider is on the way with your order. Please keep your delivery code ready.",
+    'delivered': "Your order has been delivered. We hope you enjoy it.\n"
+                 "If anything isn't right, just reply to this e-mail and we'll help.",
+    'cancelled': "Your order has been cancelled. If you paid for it, the money is on its way back to you.",
 }
 
 SAMPLE = {'ref': 'X', 'eta': '', 'link': '', 'items': ''}
@@ -66,7 +82,7 @@ class Mart369Config(models.Model):
     def _mart369_mail_text(self, state):
         field = 'mart369_mail_text_%s' % state
         custom = self[field] if field in self._fields else ''
-        return (custom or '').strip() or MESSAGES.get(state, '')
+        return (custom or '').strip() or MAIL_TEXTS.get(state, '')
 
     @api.model
     def _mart369_admin_settings_groups(self):
@@ -83,7 +99,7 @@ class Mart369Config(models.Model):
             # The shop's own wording, for the screen's Default button.
             'defaults': {
                 'subjects': {s: SUBJECTS.get(s, '') for s in MAIL_STATES},
-                'texts': {s: MESSAGES.get(s, '') for s in MAIL_STATES},
+                'texts': {s: MAIL_TEXTS.get(s, '') for s in MAIL_STATES},
             },
         }
         return groups
@@ -151,7 +167,7 @@ class Mart369Config(models.Model):
                 if text:
                     self._mart369_mail_checked(_('wording'), state, text)
                 vals['mart369_mail_text_%s' % state] = (
-                    text if text != MESSAGES.get(state, '') else False)
+                    text if text not in (MAIL_TEXTS.get(state, ''), MESSAGES.get(state, '')) else False)
         if vals:
             config.write(vals)
         return True

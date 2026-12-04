@@ -117,30 +117,32 @@ class Mart369Mail(models.AbstractModel):
         """Design 4 in shop green: title, the shop's wording, the step line,
         the items and total, and a button (mail_layout.py)."""
         ref = order.mart369_ref or ''
+        track = (self.env['ir.config_parameter'].sudo().get_param(LINK_PARAM) or DEFAULT_LINK)
+        parts = urlsplit(track)
+        site = '%s://%s' % (parts.scheme, parts.netloc) if parts.netloc else ''
+        # The delivery time is already a phrase ("Arrives by Mon, 7 Dec",
+        # "Arriving in 10-20 mins"): shown as it is, never with a second "Arriving".
+        eta = (order.mart369_eta or '').strip() if state not in ('delivered', 'cancelled') else ''
         if state in L.BANNERS:
-            line = None
-            if state == 'delivered' and invoice:
-                line = 'Your invoice is attached.'
-            elif state not in ('delivered', 'cancelled') and order.mart369_eta:
-                line = 'Arriving %s' % order.mart369_eta
-            top = L.bar() + L.banner(state, line)
-            inner = L.para('Order #%s' % ref, muted=True)
+            line = 'Your invoice is attached.' if state == 'delivered' and invoice else None
+            top = L.bar('%s/369mart/logo' % site if site else '') + L.banner(state, line)
+            inner = ''
         else:
             top = ''
             inner = L.title('Order #%s' % ref)
-        inner += L.steps(state)
-        inner += L.para('Hi %s,' % (order.partner_id.name or '').split(' ')[0])
+        name = (order.partner_id.name or '').split(' ')[0]
+        inner += L.para('Hi %s,' % name if name else 'Hello,')
         inner += L.para(text)
+        inner += L.steps(state)
+        inner += L.summary(ref, eta, 'Delivery' if eta and not eta.lower().startswith('arriv') else 'Arriving')
         rows, total = self._mart369_item_rows(order)
         if rows:
+            inner += L.heading('Items in this order')
             inner += L.items(rows, total)
         if link:
-            inner += L.button('Track live', link, L.SUN, L.INK)
+            inner += L.button('Track your order', link, L.SUN, L.INK)
         elif state == 'delivered':
-            track = (self.env['ir.config_parameter'].sudo().get_param(LINK_PARAM)
-                     or DEFAULT_LINK)
-            parts = urlsplit(track)
-            shop = '%s://%s/' % (parts.scheme, parts.netloc) if parts.netloc else ''
+            shop = site + '/' if site else ''
             if shop:
                 inner += L.button('Shop again', shop, L.SUN, L.INK)
         return L.page(inner, top=top)

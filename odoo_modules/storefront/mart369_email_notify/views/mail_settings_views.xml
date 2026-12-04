@@ -30,20 +30,20 @@
                         </group>
                     </group>
                     <group string="Subjects">
-                        <field name="mart369_mail_subject_placed" string="Placed" placeholder="Order #%%(ref)s is confirmed" readonly="not mart369_mail_on_placed"/>
-                        <field name="mart369_mail_subject_packed" string="Packed" placeholder="Order #%%(ref)s is packed" readonly="not mart369_mail_on_packed"/>
-                        <field name="mart369_mail_subject_shipped" string="Shipped" placeholder="Order #%%(ref)s has been shipped" readonly="not mart369_mail_on_shipped"/>
-                        <field name="mart369_mail_subject_out" string="Out for delivery" placeholder="Order #%%(ref)s is out for delivery" readonly="not mart369_mail_on_out"/>
-                        <field name="mart369_mail_subject_delivered" string="Delivered" placeholder="Order #%%(ref)s has been delivered" readonly="not mart369_mail_on_delivered"/>
-                        <field name="mart369_mail_subject_cancelled" string="Cancelled" placeholder="Order #%%(ref)s was cancelled" readonly="not mart369_mail_on_cancelled"/>
+                        <field name="mart369_mail_subject_placed" string="Placed" placeholder="Your 369 Mart order #%%(ref)s is confirmed" readonly="not mart369_mail_on_placed"/>
+                        <field name="mart369_mail_subject_packed" string="Packed" placeholder="Your order #%%(ref)s is packed" readonly="not mart369_mail_on_packed"/>
+                        <field name="mart369_mail_subject_shipped" string="Shipped" placeholder="Your order #%%(ref)s has shipped" readonly="not mart369_mail_on_shipped"/>
+                        <field name="mart369_mail_subject_out" string="Out for delivery" placeholder="Out for delivery: your order #%%(ref)s" readonly="not mart369_mail_on_out"/>
+                        <field name="mart369_mail_subject_delivered" string="Delivered" placeholder="Delivered: your order #%%(ref)s" readonly="not mart369_mail_on_delivered"/>
+                        <field name="mart369_mail_subject_cancelled" string="Cancelled" placeholder="Your order #%%(ref)s has been cancelled" readonly="not mart369_mail_on_cancelled"/>
                     </group>
                     <group string="Words">
-                        <field name="mart369_mail_text_placed" string="Placed" placeholder="Order #%%(ref)s is confirmed (%%(items)s). %%(eta)s Track it: %%(link)s" readonly="not mart369_mail_on_placed"/>
-                        <field name="mart369_mail_text_packed" string="Packed" placeholder="Order #%%(ref)s is packed and waiting for a rider (%%(items)s). %%(link)s" readonly="not mart369_mail_on_packed"/>
-                        <field name="mart369_mail_text_shipped" string="Shipped" placeholder="Order #%%(ref)s has been shipped (%%(items)s). %%(link)s" readonly="not mart369_mail_on_shipped"/>
-                        <field name="mart369_mail_text_out" string="Out for delivery" placeholder="Order #%%(ref)s is out for delivery (%%(items)s). %%(eta)s %%(link)s" readonly="not mart369_mail_on_out"/>
-                        <field name="mart369_mail_text_delivered" string="Delivered" placeholder="Order #%%(ref)s has been delivered (%%(items)s). Thank you for shopping with 369 Mart." readonly="not mart369_mail_on_delivered"/>
-                        <field name="mart369_mail_text_cancelled" string="Cancelled" placeholder="Order #%%(ref)s was cancelled (%%(items)s). Any refund is on its way." readonly="not mart369_mail_on_cancelled"/>
+                        <field name="mart369_mail_text_placed" string="Placed" placeholder="Thanks for your order. We&apos;ve received it and the store is getting it ready. We&apos;ll e-mail you again when it&apos;s packed." readonly="not mart369_mail_on_placed"/>
+                        <field name="mart369_mail_text_packed" string="Packed" placeholder="Good news: your order is packed and waiting for a rider. We&apos;ll let you know as soon as it&apos;s on the way." readonly="not mart369_mail_on_packed"/>
+                        <field name="mart369_mail_text_shipped" string="Shipped" placeholder="Your order has left the store and is on its way to your area." readonly="not mart369_mail_on_shipped"/>
+                        <field name="mart369_mail_text_out" string="Out for delivery" placeholder="Your rider is on the way with your order. Please keep your delivery code ready." readonly="not mart369_mail_on_out"/>
+                        <field name="mart369_mail_text_delivered" string="Delivered" placeholder="Your order has been delivered. We hope you enjoy it. If anything isn&apos;t right, just reply to this e-mail and we&apos;ll help." readonly="not mart369_mail_on_delivered"/>
+                        <field name="mart369_mail_text_cancelled" string="Cancelled" placeholder="Your order has been cancelled. If you paid for it, the money is on its way back to you." readonly="not mart369_mail_on_cancelled"/>
                     </group>
                 </sheet>
             </form>

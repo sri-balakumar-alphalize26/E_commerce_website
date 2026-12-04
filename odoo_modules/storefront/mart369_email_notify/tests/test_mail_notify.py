@@ -44,7 +44,7 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         to, subject, text, __ = placed[0]
         self.assertEqual(to, self.partner.email)
         self.assertIn(order.mart369_ref, subject)
-        self.assertIn(order.mart369_ref, text)
+        self.assertIn(order.mart369_ref, self.bodies[-1])   # in the summary box, not the words
 
     def test_switch_off_silences_one_step(self):
         self.config.mart369_mail_on_placed = False
@@ -73,11 +73,21 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         name = order.order_line[:1].product_id.with_context(display_default_code=False).display_name
         self.assertIn(name, text)
 
-    def test_default_wording_names_the_items(self):
+    def test_default_wording_and_layout(self):
+        """E-mail words of their own: no link pasted in, the items in their
+        own list, the order number in the summary box, the logo on top."""
         order = self._place()
         self._pay(order)
-        text = [s[2] for s in self.sent if 'confirmed' in s[1]][-1]
-        self.assertIn('(%s)' % order._mart369_items_line(), text)
+        to, subject, text, __ = [s for s in self.sent if 'confirmed' in s[1]][-1]
+        self.assertIn('Thanks for your order', text)
+        self.assertNotIn('http', text)
+        body = self.bodies[-1]
+        self.assertIn('Items in this order', body)
+        self.assertIn('Order number', body)
+        self.assertIn('/369mart/logo', body)
+        self.assertNotIn('Arriving Arriv', body)
+        name = order.order_line[:1].product_id.with_context(display_default_code=False).display_name
+        self.assertIn(name, body)
 
     def test_order_without_website_reference_is_skipped(self):
         order = self._place()
@@ -92,7 +102,7 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
                                                'mimetype': 'application/pdf'}):
             self.env['mart369.mail']._mart369_notify(order, 'delivered')
         __, subject, __, attachments = self.sent[-1]
-        self.assertIn('delivered', subject)
+        self.assertIn('delivered', subject.lower())
         self.assertEqual(attachments[0]['filename'], 'INV.pdf')
 
     def test_body_has_steps_items_and_button(self):
@@ -102,11 +112,11 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         body = self.bodies[-1]
         self.assertIn(order.mart369_ref, body)
         self.assertIn('Packed', body)              # the step line
-        self.assertIn('Total', body)
+        self.assertIn('Order total', body)
         self.assertIn(order.order_line[:1].product_id.display_name, body)
-        self.assertIn('Track live', body)
+        self.assertIn('Track your order', body)
         Mail._mart369_notify(order, 'cancelled')
-        self.assertNotIn('Track live', self.bodies[-1])
+        self.assertNotIn('Track your order', self.bodies[-1])
         self.assertNotIn('>Packed<', self.bodies[-1])
 
     def test_background_queue_sends(self):
