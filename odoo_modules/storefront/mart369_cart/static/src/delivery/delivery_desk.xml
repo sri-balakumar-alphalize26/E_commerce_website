@@ -78,6 +78,11 @@
 
             <div class="pe-toolbar dv-toolbar">
                 <div class="mart-tabs" role="tablist">
+                    <!-- Delivery settings is its own page (Quick and Express
+                         on or off, fees, slots); this opens it from here. -->
+                    <button type="button" class="dv-settings-tab" t-on-click="() => this.openSettings()">
+                        <Icon n="'gear'" size="15"/>Settings
+                    </button>
                     <button t-foreach="TABS" t-as="tab" t-key="tab.key" role="tab"
                             t-att-aria-selected="state.tab === tab.key ? 'true' : 'false'"
                             t-attf-class="{{ state.tab === tab.key ? 'mart-on' : '' }}"

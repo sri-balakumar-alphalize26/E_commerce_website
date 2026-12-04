@@ -915,6 +915,11 @@ export class DeliveryDesk extends Component {
         this.state.tab = tab;
     }
 
+    /** The Settings button before the tabs: the Delivery settings page. */
+    openSettings() {
+        this.action.doAction("mart369_cart.action_mart369_delivery_settings");
+    }
+
     tabCount(tab) {
         return this.state.counts?.[tab.key === "fees" ? "rules" : tab.key] ?? 0;
     }
