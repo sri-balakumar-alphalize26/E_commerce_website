@@ -25,6 +25,7 @@ import { EARN_WHEN, pointsText, pointsWhy } from "./points";
 import { api } from "@/lib/api";
 import { AddEmailBox, AddPhoneBox, ContactModal } from "@/components/signin/AddContact";
 import { useAction, useResource } from "@/lib/useFetch";
+import { useDialog } from "@/lib/useDialog";
 
 const PRIORITY_FEE = 49;
 
@@ -36,6 +37,31 @@ function instructionLine(instructions) {
   const said = Object.entries(INSTRUCTION_WORDS).filter(([k]) => instructions[k]).map(([, w]) => w);
   const note = (instructions.note || "").trim();
   return [...said, note].filter(Boolean).join(" · ");
+}
+/* A gateway's code in plain words. Anything not listed keeps the shop's own
+   message, or a general line. */
+const PAY_WORDS = {
+  declined: "Your bank declined this payment.",
+  insufficient_funds: "There wasn't enough money in the account.",
+  expired: "The payment request ran out of time.",
+  timeout: "The payment request ran out of time.",
+  cancelled: "The payment was cancelled.",
+  canceled: "The payment was cancelled.",
+  authentication_failed: "Your bank couldn't confirm it was you.",
+  invalid_vpa: "That UPI ID wasn't found. Please check it.",
+  limit_exceeded: "This is over your bank's daily limit.",
+  card_expired: "This card has expired.",
+  network: "We lost touch with your bank. Please try again.",
+};
+function payMessage(r) {
+  const code = String(r?.code || r?.reason || r?.state_code || "").toLowerCase();
+  if (PAY_WORDS[code]) return PAY_WORDS[code];
+  return r?.error || r?.message || "Your payment didn't go through. No money was taken for this try.";
+}
+/* Where checkout was, kept for a refresh: per basket, for this tab only. */
+const keepKey = (cart) => "369mart.checkout.at." + JSON.stringify(Object.keys(cart || {}).sort().map((k) => [k, cart[k]]));
+function readKept(cart) {
+  try { return JSON.parse(sessionStorage.getItem(keepKey(cart)) || "null"); } catch (e) { return null; }
 }
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -68,9 +94,9 @@ function useClockSlots() {
 }
 
 function useSlots() {
-  const { data } = useResource("/slots");
+  const { data, reload } = useResource("/slots");
   const clock = useClockSlots();
-  return useMemo(() => {
+  const out = useMemo(() => {
     /* Until the shop answers: the clock chips, so the step is not empty on
        the first paint. Once it has answered, only the slots set up in the
        backend (13 Nov 2026) - none when the company has slots switched off
@@ -78,8 +104,9 @@ function useSlots() {
        Picking a slot is optional either way. */
     if (!data) return { ...clock, off: false };
     if (data.on === false) return { quick: [], all: [], off: true };
-    return { quick: data.quick || [], all: data.all || [], off: false };
+    return { quick: data.quick || [], all: data.all || [], off: false, fromShop: true };
   }, [data, clock]);
+  return useMemo(() => ({ ...out, reload }), [out]); // eslint-disable-line
 }
 
 /* ---------------- building blocks ---------------- */
@@ -265,9 +292,9 @@ function ShopContact() {
 
 /* A step that failed says so beside the button, instead of the button just
    coming back as if nothing happened. */
-function StepError({ error, step, onRetry, onEditCart, busy }) {
+function StepError({ error, step, onRetry, onEditCart, busy, onClose = null, what: said = "" }) {
   if (!error) return null;
-  const what = step === 3 ? "We couldn't start your payment." : "We couldn't move on to payment.";
+  const what = said || (step === 3 ? "We couldn't start your payment." : "We couldn't move on to payment.");
   return (
     <div className="co-steperr" role="alert">
       <Icon n="info" size={16} />
@@ -276,15 +303,16 @@ function StepError({ error, step, onRetry, onEditCart, busy }) {
         {error.message && error.message !== what ? error.message : "Please try again in a moment."}
         <span className="co-steperr-acts">
           <button className="co-link" onClick={onRetry} disabled={busy}>Try again</button>
-          <button className="co-link" onClick={onEditCart}>Edit cart</button>
+          {onEditCart && <button className="co-link" onClick={onEditCart}>Edit cart</button>}
         </span>
       </span>
+      {onClose && <button type="button" className="co-steperr-x" onClick={onClose} aria-label="Close message"><Icon n="x" size={16} /></button>}
     </div>
   );
 }
 
 /* ---------------- 3 payment ---------------- */
-function PaymentStep({ payable, pay, setPay, wallet, walletOn = true, walletUse, setWalletUse, walletBal, offered, optionsPending, codLimit, cards = [], upis = [] }) {
+function PaymentStep({ busy = false, payable, pay, setPay, wallet, walletOn = true, walletUse, setWalletUse, walletBal, offered, optionsPending, codLimit, cards = [], upis = [] }) {
   const set = (patch) => setPay((p) => ({ ...p, ...patch }));
 
   /* Only what the shop can actually take. It used to offer all four and find
@@ -302,9 +330,10 @@ function PaymentStep({ payable, pay, setPay, wallet, walletOn = true, walletUse,
     <>
       {walletOn && <label className={"co-wallet" + (walletUse ? " co-on" : "")}>
         <span className="co-wallet-ic"><Icon n="wallet" size={20} /></span>
-        <span className="co-wallet-txt"><b>369 Wallet</b><small>Balance <Amount value={walletUse ? Math.max(0, walletBal - wallet.used) : walletBal} /></small></span>
+        <span className="co-wallet-txt"><b>369 Wallet</b><small>Balance <Amount value={walletUse ? Math.max(0, walletBal - wallet.used) : walletBal} /></small>
+          {walletBal <= 0 && <small className="co-wallet-why">Nothing in your wallet to use yet</small>}</span>
         {walletUse && wallet.used > 0 && <em key={wallet.used} className="co-wallet-used">−{money(wallet.used)}</em>}
-        <input type="checkbox" checked={walletUse} disabled={walletBal <= 0} onChange={(e) => setWalletUse(e.target.checked)} />
+        <input type="checkbox" checked={walletUse} disabled={walletBal <= 0 || busy} onChange={(e) => setWalletUse(e.target.checked)} />
         <i className="co-switch" aria-hidden="true" />
       </label>}
 
@@ -441,14 +470,28 @@ function PaySheet({ job, amount, onDone, onFail, onCancel, onRetry, onChangeMeth
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true; /* StrictMode re-runs effects: restore the flag the cleanup cleared */
-    document.documentElement.classList.add("ls-lock");
-    return () => { alive.current = false; document.documentElement.classList.remove("ls-lock"); };
+    return () => { alive.current = false; };
   }, []);
+  /* Cash and wallet orders are already written by now: nothing to call off. */
+  const cancellable = job.method !== "cod" && job.method !== "wallet";
+  /* Focus, Tab, scroll lock. Escape only calls off a payment still waiting
+     and only one that can be called off; on a result it closes the result. */
+  const sheet = useDialog(true, () => {
+    if (state === "working" && cancellable) giveUp();
+    else if (state === "failed") onCancel?.();
+  });
+  /* Leaving the page mid-payment: the browser asks first. */
+  useEffect(() => {
+    if (state !== "working") return undefined;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ""; return ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [state]);
 
   const finish = (r) => {
     if (!alive.current) return;
     if (r.ok) { setState("success"); setTimeout(() => alive.current && onDone(r), reduced() ? 200 : 1300); }
-    else { setError(r.error || "Payment could not be completed."); setState("failed"); onFail?.(); }
+    else { setError(payMessage(r)); setState("failed"); onFail?.(); }
   };
 
   /* The payment is the shop's to settle: it was started before this sheet
@@ -488,7 +531,7 @@ function PaySheet({ job, amount, onDone, onFail, onCancel, onRetry, onChangeMeth
   /* portalled to .hm-page: the animated page wrapper would otherwise trap the fixed sheet under the header */
   return createPortal(
     <div className="co-sheet-wrap">
-      <div className={"co-sheet co-sheet-" + state} role="dialog" aria-modal="true" aria-label="Payment">
+      <div ref={sheet} className={"co-sheet co-sheet-" + state} role="dialog" aria-modal="true" aria-label="Payment">
         {state === "success" ? (
           <div className="co-result" key="ok">
             <span className="co-burst" aria-hidden="true">{Array.from({ length: 10 }, (_, k) => <i key={k} style={{ "--k": k }} />)}</span>
@@ -528,14 +571,18 @@ function PaySheet({ job, amount, onDone, onFail, onCancel, onRetry, onChangeMeth
             <h3>{redirect < 2 ? `Redirecting to ${bank?.name || "your bank"}` : "Waiting for your bank"}</h3>
             <p>Log in and authorise {money(amount)} on your bank's secure page.</p>
             <div className="co-steps3">{["Connecting", "Secure page", "Authorising"].map((l, k) => <span key={l} className={k <= redirect ? "co-on" : ""}><i />{l}</span>)}</div>
+            {job.url && <p><a className="co-link" href={job.url} target="_blank" rel="noopener noreferrer">Open your bank's page</a></p>}
             <p className="co-hint"><Icon n="lock" size={12} />256-bit encrypted</p>
+            <button className="co-cancel" onClick={giveUp}>Cancel payment</button>
           </div>
         ) : (
           <div className="co-placing" key="placing">
             <span className="co-bag" aria-hidden="true"><Icon n={job.method === "wallet" ? "wallet" : "bag"} size={34} /></span>
             <h3>{job.method === "wallet" ? "Paying from 369 Wallet" : "Placing your order"}</h3>
-            <p>Confirming items with the store…</p>
+            <p>{job.method === "card" ? "Confirm the payment on your bank's page…" : "Confirming items with the store…"}</p>
+            {job.url && <p><a className="co-link" href={job.url} target="_blank" rel="noopener noreferrer">Open your bank's page</a></p>}
             <span className="co-bar"><i /></span>
+            {cancellable && <button className="co-cancel" onClick={giveUp}>Cancel payment</button>}
           </div>
         )}
       </div>
@@ -557,8 +604,14 @@ export default function CheckoutPage({
   const { rules, coupons, quickOn } = useRules();
   const one = !quickOn;
   const slots = useSlots();
-  const [step, setStep] = useState(address ? 2 : 1);
-  const [slot, setSlot] = useState({ quick: "now", all: "std" });
+  /* After a refresh: back on the same step, slot and way of paying, and the
+     same draft order (rewritten, never a second one). */
+  const kept = useRef(undefined);
+  if (kept.current === undefined) kept.current = typeof window !== "undefined" ? readKept(cart) : null;
+  const k0 = kept.current || {};
+  const [step, setStep] = useState(address ? (k0.step === 3 && k0.ref ? 3 : 2) : 1);
+  const [slot, setSlot] = useState(k0.slot || { quick: "now", all: "std" });
+  const [slotNote, setSlotNote] = useState("");
   /* The extra a slot costs is a line on the bill, so the shop adds it, not
      this page: it is handed the number and works out the total. Which number
      comes from the chosen chip, which is the operator's to set - not a
@@ -578,15 +631,31 @@ export default function CheckoutPage({
      the operator's, not this file's. Keep the pick on a chip that exists, or
      "std" would stay selected against a list that no longer has it and the
      step would show nothing chosen. */
+  const slotsSeen = useRef(null);
   useEffect(() => {
-    setSlot((s) => ({
-      quick: slots.quick.some((c) => c.key === s.quick) ? s.quick : slots.quick[0]?.key || s.quick,
-      all: slots.all.some((c) => c.key === s.all) ? s.all : slots.all[0]?.key || s.all,
-    }));
+    const before = slotsSeen.current;
+    slotsSeen.current = slots;
+    setSlot((s) => {
+      const next = {
+        quick: slots.quick.some((c) => c.key === s.quick) ? s.quick : slots.quick[0]?.key || s.quick,
+        all: slots.all.some((c) => c.key === s.all) ? s.all : slots.all[0]?.key || s.all,
+      };
+      /* A slot the customer had that the shop no longer offers (it filled
+         up): say so, and which one was picked instead. */
+      if (before?.fromShop && slots.fromShop) {
+        ["quick", "all"].forEach((g) => {
+          if (next[g] === s[g]) return;
+          const was = before[g].find((c) => c.key === s[g]);
+          const now = slots[g].find((c) => c.key === next[g]);
+          if (was) setSlotNote(now ? `Your slot ${was.label} is full, we picked ${now.label}.` : `Your slot ${was.label} is full. We'll deliver as soon as we can.`);
+        });
+      }
+      return next;
+    });
   }, [slots]);
   const [walletUse, setWalletUse] = useState(false);
   const [pay, setPay] = useState({
-    method: "", upiApp: "gpay", useVpa: false, vpa: "", cardId: "", bank: "",
+    method: k0.method || "", upiApp: "gpay", useVpa: false, vpa: "", cardId: "", bank: k0.bank || "",
   });
   const { data: methods, reload: reloadMethods } = useRemote("/payment/methods");
   const savedPay = useMemo(() => ({ cards: methods?.cards || [], upis: methods?.upis || [] }), [methods]);
@@ -598,6 +667,7 @@ export default function CheckoutPage({
   const place = useAction();
   const [attempt, setAttempt] = useState(0);
   const [nudge, setNudge] = useState(0);
+  const [payWhy, setPayWhy] = useState("");
   const [summaryOpen, setSummaryOpen] = useState(false);
   /* An account made with an e-mail has no mobile number yet. The order needs
      one (updates and the delivery code go to WhatsApp), so it is asked for
@@ -628,6 +698,11 @@ export default function CheckoutPage({
     if (onContactAdded) onContactAdded(r); else if (r?.merged) window.location.reload();
   };
 
+  /* The shop decides a coupon no longer applies (as in the cart): it is not
+     sent with the order, and the page says so with a way to take it off. */
+  const couponGone = bill.priced && coupon && !bill.couponValid ? coupon : null;
+  const couponSent = coupon && !couponGone ? coupon : "";
+
   const gross = bill.total;
   const walletUsed = walletUse && walletOn ? Math.min(walletBalance, gross) : 0;
   const payable = gross - walletUsed;
@@ -645,9 +720,16 @@ export default function CheckoutPage({
      change the slot rewrites it rather than making a second one.
 
      The reference is the app's, and that is what makes paying twice safe. */
-  const ref = useRef(null);
-  const [ordered, setOrdered] = useState(null);
-  const { data: options, loading: optionsLoading } = useResource(`/payment/options?amount=${Math.round(payable)}&order_ref=${encodeURIComponent(ordered || "")}`, { enabled: !!ordered });
+  const ref = useRef(k0.ref || null);
+  const [ordered, setOrdered] = useState(k0.ref || null);
+  /* Keep where checkout is, for a refresh. */
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(keepKey(cart), JSON.stringify({ step, slot, method: pay.method, bank: pay.bank, ref: ordered || null }));
+    } catch (e) {}
+  }, [cart, step, slot, pay.method, pay.bank, ordered]);
+  /* The exact amount: rounding moved a basket across the cash ceiling. */
+  const { data: options, loading: optionsLoading } = useResource(`/payment/options?amount=${encodeURIComponent(payable)}&order_ref=${encodeURIComponent(ordered || "")}`, { enabled: !!ordered });
 
   /* Which ways of paying the shop can take for this amount, from the shop.
      A ceiling is part of it - cash on delivery drops off a large basket by
@@ -683,7 +765,7 @@ export default function CheckoutPage({
     ref: ref.current,
     items: cart,
     address_id: address?.id,
-    coupon: coupon || "",
+    coupon: couponSent,
     usePoints: !!points,
     mode: bill.groups.quick.length ? "quick" : "all",
     /* No chips for that storefront (slots off, or none set up): no slot. */
@@ -717,12 +799,23 @@ export default function CheckoutPage({
      meanwhile, or they were used at the store today). */
   /* A code typed at checkout after the order was written: write the same
      draft again with it, so the order and the bill agree. */
-  const couponSeen = useRef(coupon);
+  /* Its own message and its own retry: a failed re-save is not a payment
+     that failed to start, and trying again only re-saves. */
+  const [resaveErr, setResaveErr] = useState(null);
+  const [resaving, setResaving] = useState(false);
+  const resave = () => {
+    if (!ordered) return;
+    setResaveErr(null); setResaving(true);
+    api("/orders", { method: "POST", body: orderBody(usePoints) })
+      .catch((e) => setResaveErr(e?.message ? e : { message: "Please try again in a moment." }))
+      .finally(() => setResaving(false));
+  };
+  const couponSeen = useRef(couponSent);
   useEffect(() => {
-    if (couponSeen.current === coupon) return;
-    couponSeen.current = coupon;
-    if (ordered) place.run(() => api("/orders", { method: "POST", body: orderBody(usePoints) }));
-  }, [coupon]); // eslint-disable-line
+    if (couponSeen.current === couponSent) return;
+    couponSeen.current = couponSent;
+    resave();
+  }, [couponSent]); // eslint-disable-line
   const [pointsBusy, setPointsBusy] = useState(false);
   const [pointsErr, setPointsErr] = useState("");
   const togglePoints = async (on) => {
@@ -745,16 +838,34 @@ export default function CheckoutPage({
      two lines a free order, and let the browser claim a balance it did not
      have to drag the remainder under the cash-on-delivery ceiling. */
   const paying = useRef(false);
-  const startPay = () => {
-    if (!methodReady) { setNudge((n) => n + 1); return; }
+  const startPay = async () => {
+    setPayWhy("");
+    if (!methodReady) { setNudge((n) => n + 1); setPayWhy(hint || "Choose how you'd like to pay"); return; }
+    if (resaveErr || resaving) { setPayWhy("Your order is still being updated. Please wait a moment or try again."); return; }
     /* Same reason as draftOrder: a double tap here was a second /payment/pay,
        and each one debits the wallet. */
     if (paying.current) return;
     const method = wallet.covers ? "wallet" : pay.method;
     const saved = cards.find((c) => c.id === pay.cardId);
-    const token = method === "card" ? saved : method === "upi" && pay.useVpa ? upis.find((u) => u.vpa === pay.vpa) : null;
+    const token = method === "card" ? saved : method === "upi" && pay.useVpa ? savedPay.upis.find((u) => u.vpa === pay.vpa) : null;
 
     paying.current = true;
+    /* The slot may have filled while the customer chose how to pay: ask the
+       shop once more before any money moves. */
+    if (slots.fromShop && slots.reload) {
+      try {
+        const fresh = await api("/slots", { fresh: true });
+        const g = bill.groups.all.length ? "all" : "quick";
+        const list = fresh?.on === false ? [] : fresh?.[g] || [];
+        const had = slots[g].find((c) => c.key === slot[g]);
+        if (had && list.length && !list.some((c) => c.key === slot[g])) {
+          paying.current = false;
+          slots.reload();
+          setStep(2);
+          return;
+        }
+      } catch (e) { /* can't reach the shop: the order step will say if the slot is gone */ }
+    }
     place.run(async () => {
       const started = await api("/payment/pay", {
         method: "POST",
@@ -765,8 +876,11 @@ export default function CheckoutPage({
           token_id: token ? Number(token.id) : undefined,
         },
       });
+      /* A bank or card page to finish on, if the shop sent one. */
+      const url = (method === "card" || method === "netbanking") ? started.redirect || started.redirect_url || started.url || "" : "";
+      if (url) { try { window.open(url, "_blank", "noopener"); } catch (e) {} }
       setJob({
-        method, reference: started.reference,
+        method, reference: started.reference, url,
         upiApp: pay.useVpa ? null : pay.upiApp, vpa: pay.useVpa ? pay.vpa : "", bank: pay.bank,
         cardLabel: saved ? `${BRAND_LABEL[saved.brand] || "Card"} •••• ${saved.last4}` : "",
       });
@@ -784,6 +898,7 @@ export default function CheckoutPage({
        and loads the order itself. */
     const placedRef = ref.current;
     ref.current = null;
+    try { sessionStorage.removeItem(keepKey(cart)); } catch (e) {}
     let answer = null;
     try {
       const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -840,6 +955,7 @@ export default function CheckoutPage({
               selected={address} onSelect={onSelectAddress} onContinue={() => setStep(2)} busy={addrBusy} />
           </Step>
           <Step n={2} icon="clock" title={slots.off ? "Delivery" : "Delivery slot"} open={step === 2} done={step > 2} summary={step > 2 ? slotLabel : ""} onEdit={() => setStep(2)}>
+            {slotNote && <p className="co-notice" role="status"><Icon n="info" size={15} /><span>{slotNote}</span><button type="button" className="co-link" onClick={() => setSlotNote("")}>OK</button></p>}
             <SlotStep bill={bill} slots={slots} slot={slot} setSlot={setSlot} busy={place.busy} onContinue={toPayment} one={one} />
           </Step>
           <Step n={3} icon="card" title="Payment" open={step === 3} done={false}>
@@ -866,7 +982,9 @@ export default function CheckoutPage({
                   </span>
                 </p>
               )}
-              <PaymentStep payable={payable} pay={pay} setPay={setPay} wallet={wallet} walletOn={walletOn} walletUse={walletUse} setWalletUse={setWalletUse} walletBal={walletBalance} offered={offered} optionsPending={!options} codLimit={options?.codLimit || 0} cards={cards} upis={savedPay.upis} />
+              {payWhy && <p className="co-notice" role="alert"><Icon n="info" size={15} /><span>{payWhy}</span></p>}
+              {slotNote && step === 3 && <p className="co-notice" role="status"><Icon n="info" size={15} /><span>{slotNote}</span></p>}
+              <PaymentStep busy={place.busy || !!job} payable={payable} pay={pay} setPay={setPay} wallet={wallet} walletOn={walletOn} walletUse={walletUse} setWalletUse={setWalletUse} walletBal={walletBalance} offered={offered} optionsPending={!options} codLimit={options?.codLimit || 0} cards={cards} upis={savedPay.upis} />
             </div>
           </Step>
         </div>
@@ -880,10 +998,15 @@ export default function CheckoutPage({
             </button>
             <div className="co-collapse"><div inert={!summaryOpen}>
               <ul className="co-lines">
-                {bill.lines.map((l) => <li key={l.p.id}><span className="co-line-img"><Thumb p={l.p} /></span><span className="co-line-name">{l.p.name}<small>{l.qty} × {money(l.p.price)}</small></span><b>{money(l.p.price * l.qty)}</b></li>)}
+                {bill.lines.map((l) => <li key={l.p.id}><span className="co-line-img"><Thumb p={l.p} /></span><span className="co-line-name">{l.p.name}<small>{l.qty} × {money(bill.prices?.[l.p.id] ?? l.p.price)}</small></span><b>{money((bill.prices?.[l.p.id] ?? l.p.price) * l.qty)}</b></li>)}
               </ul>
             </div></div>
-            <dl className="co-bill">
+            {!bill.priced && (
+              <p className="co-small co-muted" role="status">
+                {bill.error ? <>We couldn't reach the shop for a total. <button type="button" className="co-link" onClick={bill.retry}>Try again</button></> : "Working out your total…"}
+              </p>
+            )}
+            {bill.priced && <dl className="co-bill">
               <div><dt>MRP total</dt><dd><Amount value={bill.mrp} /></dd></div>
               {bill.mrp > bill.items && <div className="co-green"><dt>Product discount</dt><dd><Amount value={bill.mrp - bill.items} prefix="−" /></dd></div>}
               <div><dt>Delivery</dt><dd>{bill.fees - priority > 0 ? <Amount value={bill.fees - priority} /> : <span className="co-free">FREE</span>}</dd></div>
@@ -892,25 +1015,37 @@ export default function CheckoutPage({
               {bill.points?.off > 0 && <div className="co-green"><dt>Loyalty points</dt><dd><Amount value={bill.points.off} prefix="−" /></dd></div>}
               {walletUsed > 0 && <div className="co-green co-rowin"><dt>369 Wallet</dt><dd><Amount value={walletUsed} prefix="−" /></dd></div>}
               <div className="co-total"><dt>{pay.method === "cod" && !wallet.covers ? "To pay on delivery" : "To pay"}</dt><dd><Amount value={payable} /></dd></div>
-            </dl>
+            </dl>}
             {bill.points?.earn > 0 && <p className="co-earn" key={bill.points.earn}><Icon n="coin" size={15} />You'll earn {pointsText(bill.points.earn)} points {EARN_WHEN[bill.points.earnOn] || EARN_WHEN.delivered}</p>}
             {bill.saved > 0 && <p className="co-saving" key={bill.saved}><Icon n="gift" size={15} />You're saving {money(bill.saved)} on this order</p>}
             <StepError error={place.error} step={step} busy={place.busy} onRetry={() => { place.clearError(); cta.go(); }} onEditCart={onBack} />
+            <StepError error={resaveErr} what="We couldn't update your order." busy={resaving} onRetry={resave} onEditCart={null} />
             <button className={"co-primary co-paybtn" + (step === 3 && !methodReady ? " co-soft" : "")} disabled={step === 1 && (!address || addrBusy) || bill.blocked || !bill.priced || !!job || place.busy || cannotPay} onClick={cta.go}>
               {job ? <i className="co-spin co-spin-w" /> : <>{step === 3 && <Icon n="lock" size={15} />}{cta.label}</>}
             </button>
             {step === 3 && hint && <p className="co-hintline" key={hint}>{hint}</p>}
-            {!coupon && <CouponCodeBox cart={cart} addressId={address?.id} slotFee={priority} onApply={(c) => setCoupon(c)} className="co-codebox" />}
+            {couponGone && (
+              <p className="co-coupon-gone" role="status">
+                <span>Coupon {couponGone} no longer applies to this order.</span>
+                <button className="co-link" onClick={() => setCoupon(null)} disabled={place.busy || !!job}>Remove</button>
+              </p>
+            )}
+            {(!coupon || couponGone) && <CouponCodeBox cart={cart} addressId={address?.id} slotFee={priority} onApply={(c) => setCoupon(c)} className="co-codebox" />}
             {coupon && bill.couponOff > 0 && <p className="co-muted co-small">{coupon} applied · <button className="co-link" onClick={() => setCoupon(null)} disabled={place.busy || !!job}>Remove</button></p>}
-            {coupons.length > 0 && !coupon && <p className="co-muted co-small">Or <button className="co-link" onClick={onBack}>pick one from the list in the cart</button></p>}
+            {coupons.length > 0 && (!coupon || couponGone) && <p className="co-muted co-small">Or <button className="co-link" onClick={onBack}>pick one from the list in the cart</button></p>}
             <p className="co-trust"><Icon n="shield" size={14} />Payments are encrypted and processed by a PCI DSS compliant gateway.</p>
           </section>
         </aside>
       </div>
 
-      <div className="co-mbar-err"><StepError error={place.error} step={step} busy={place.busy} onRetry={() => { place.clearError(); cta.go(); }} onEditCart={onBack} /></div>
+      {(place.error || resaveErr) && (
+        <div className="co-mbar-err">
+          <StepError error={place.error} step={step} busy={place.busy} onRetry={() => { place.clearError(); cta.go(); }} onEditCart={onBack} onClose={place.clearError} />
+          <StepError error={resaveErr} what="We couldn't update your order." busy={resaving} onRetry={resave} onEditCart={null} onClose={() => setResaveErr(null)} />
+        </div>
+      )}
       <div className="co-mbar">
-        <div><small>{step === 3 ? "To pay" : "Total"}</small><Amount value={step === 3 ? payable : gross} /></div>
+        <div><small>{step === 3 ? "To pay" : "Total"}</small>{bill.priced ? <Amount value={step === 3 ? payable : gross} /> : <span className="ct-amt ct-amt-wait">…</span>}</div>
         <button className="co-primary" disabled={(step === 1 && (!address || addrBusy)) || bill.blocked || !bill.priced || !!job || place.busy || cannotPay} onClick={cta.go}>{job || place.busy ? <i className="co-spin co-spin-w" /> : cta.label}</button>
       </div>
 
@@ -932,7 +1067,11 @@ export default function CheckoutPage({
         <PaySheet key={attempt} job={job} amount={payable}
           onDone={() => placed()}
           onCancel={() => setJob(null)}
-          onRetry={() => { setJob(null); setTimeout(startPay, 60); }}
+          onRetry={() => {
+            setJob(null); place.clearError();
+            if (!methodReady) { setStep(3); setNudge((n) => n + 1); setPayWhy(hint || "Choose how you'd like to pay"); return; }
+            setTimeout(startPay, 60);
+          }}
           onChangeMethod={() => { setJob(null); setStep(3); }} />
       )}
     </div>

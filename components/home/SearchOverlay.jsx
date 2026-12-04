@@ -8,7 +8,7 @@
    ========================================================================== */
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ProductArt from "./art";
-import { Icon, OpenContext, QtyControl, SEARCH_WORDS, Thumb, money } from "./shared";
+import { Icon, OpenContext, QtyControl, SEARCH_WORDS, Thumb, maxOf, money } from "./shared";
 import { useResource } from "@/lib/useFetch";
 import { useQuickOn } from "@/lib/delivery";
 import { api } from "@/lib/api";
@@ -73,21 +73,33 @@ export default function SearchOverlay({ open, onClose, products, picks, cart, se
 
   /* rolling placeholder */
   useEffect(() => {
-    if (phase === "closed") return;
+    if (phase === "closed" || reducedMotion()) return;
     const t = setInterval(() => setWord((w) => w + 1), 2600);
     return () => clearInterval(t);
   }, [phase]);
 
+  /* Where the panel sits: over the search bar, or a full sheet on small
+     screens (and when the bar is folded away). Measured again on resize. */
+  const measure = () => {
+    let bar = document.querySelector(triggerSelector)?.getBoundingClientRect() || null;
+    if (bar && !bar.width) bar = null;
+    const vw = document.documentElement.clientWidth;
+    if (!bar || vw < 600) return { sheet: true, bar };
+    const w = Math.min(Math.max(720, bar.width + 24), vw - 32);
+    return { sheet: false, bar, x: Math.min(Math.max(16, bar.left - 12), vw - 16 - w), y: Math.max(8, bar.top - 10), w };
+  };
+  useEffect(() => {
+    if (phase !== "open") return undefined;
+    const again = () => setPlace(measure());
+    window.addEventListener("resize", again);
+    window.addEventListener("orientationchange", again);
+    return () => { window.removeEventListener("resize", again); window.removeEventListener("orientationchange", again); };
+  }, [phase]); // eslint-disable-line
+
   /* open/close requests from the parent */
   useEffect(() => {
     if (open && phase === "closed") {
-      const bar = document.querySelector(triggerSelector)?.getBoundingClientRect() || null;
-      const vw = document.documentElement.clientWidth;
-      if (!bar || vw < 600) setPlace({ sheet: true, bar });
-      else {
-        const w = Math.min(Math.max(720, bar.width + 24), vw - 32);
-        setPlace({ sheet: false, bar, x: Math.min(Math.max(16, bar.left - 12), vw - 16 - w), y: Math.max(8, bar.top - 10), w });
-      }
+      setPlace(measure());
       setQ(initialQuery); /* on the results page the current term is prefilled and selected */
       setPhase("open");
     }
@@ -246,11 +258,11 @@ export default function SearchOverlay({ open, onClose, products, picks, cart, se
                   <article key={p.id} className="sr-pick" style={{ "--i": i }}>
                     <div className="sr-pick-img"><Thumb p={p} />
                       <div className="sr-pick-cta">
-                        {p.stock === 0 ? <span className="sr-sold">Sold out</span> : <QtyControl qty={cart[p.id] || 0} id={p.id} name={p.name} onChange={(n) => setQty(p.id, n)} />}
+                        {p.stock === 0 ? <span className="sr-sold">Sold out</span> : p.price == null ? null : <QtyControl qty={cart[p.id] || 0} id={p.id} name={p.name} max={maxOf(p)} onChange={(n) => setQty(p.id, n)} />}
                       </div>
                     </div>
-                    <b>{p.name}</b>
-                    <span className="sr-price">{money(p.price)}{p.mrp ? <s>{money(p.mrp)}</s> : null}</span>
+                    <b>{openProduct ? <button type="button" className="sr-open" onClick={(e) => { const r = e.currentTarget.closest(".sr-pick")?.querySelector(".sr-pick-img")?.getBoundingClientRect(); close(); openProduct(p, r); }}>{p.name}</button> : p.name}</b>
+                    <span className="sr-price">{p.price == null ? <span className="hm-ask">Price on request</span> : <bdi dir="ltr">{money(p.price)}</bdi>}{p.mrp && p.price != null ? <s><bdi dir="ltr">{money(p.mrp)}</bdi></s> : null}</span>
                   </article>
                 ))}
               </div>
@@ -279,11 +291,11 @@ export default function SearchOverlay({ open, onClose, products, picks, cart, se
                     }}>
                     <span className="sr-row-img"><Thumb p={p} /></span>
                     <span className="sr-row-txt">
-                      <b><Highlight text={p.name} q={term} /></b>
+                      <b>{openProduct ? <button type="button" className="sr-open" onClick={(e) => { const r = e.currentTarget.closest(".sr-row")?.querySelector(".sr-row-img")?.getBoundingClientRect(); remember(term); close(); openProduct(p, r); }}><Highlight text={p.name} q={term} /></button> : <Highlight text={p.name} q={term} />}</b>
                       <small>{p.unit}{p.delivery ? ` · ${p.delivery}` : p.stock === 0 || one ? "" : " · Quick"}{p.stock === 0 ? " · out of stock" : ""}</small>
                     </span>
-                    <span className="sr-row-price">{money(p.price)}</span>
-                    {p.stock === 0 ? <span className="sr-sold">Sold out</span> : <QtyControl qty={cart[p.id] || 0} id={p.id} name={p.name} onChange={(n) => { remember(term); setQty(p.id, n); }} />}
+                    <span className="sr-row-price">{p.price == null ? <span className="hm-ask">Price on request</span> : <bdi dir="ltr">{money(p.price)}</bdi>}</span>
+                    {p.stock === 0 ? <span className="sr-sold">Sold out</span> : p.price == null ? null : <QtyControl qty={cart[p.id] || 0} id={p.id} name={p.name} max={maxOf(p)} onChange={(n) => { remember(term); setQty(p.id, n); }} />}
                   </li>
                 ))}
               </ul>

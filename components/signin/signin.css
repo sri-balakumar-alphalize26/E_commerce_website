@@ -208,7 +208,7 @@ input.si-input::placeholder, .si-input input::placeholder { color: #9aabb8; }
   position: relative; overflow: hidden; height: 52px; border: 0; border-radius: 14px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   font: inherit; font-size: 16px; font-weight: 700; color: #fff;
-  background: linear-gradient(180deg, #0c86be, var(--si-blue-d));
+  background: linear-gradient(180deg, #0a6f9f, var(--si-blue-d));
   box-shadow: 0 10px 20px -12px rgba(8, 101, 143, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: transform 160ms var(--si-ease), box-shadow 200ms, filter 200ms, opacity 200ms;
 }
@@ -220,16 +220,26 @@ input.si-input::placeholder, .si-input input::placeholder { color: #9aabb8; }
 .si-btn:hover:not(:disabled) { filter: brightness(1.06); }
 .si-btn:active:not(:disabled) { transform: scale(0.985); }
 .si-btn:disabled { cursor: not-allowed; background: #c9d7e0; box-shadow: none; color: #f6f9fb; }
-.si-btn:disabled:has(.si-spin) { background: linear-gradient(180deg, #0c86be, var(--si-blue-d)); color: #fff; }
+.si-btn:disabled:has(.si-spin) { background: linear-gradient(180deg, #0a6f9f, var(--si-blue-d)); color: #fff; }
 .si-spin {
   width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.35); border-top-color: #fff;
   animation: si-spin 700ms linear infinite;
 }
 
-.si-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--si-blue); cursor: pointer; font-size: inherit; }
-.si-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* A text button: soft blue behind it on hover, never an underline. The
+   negative margin keeps the words exactly where they sat before the padding. */
+.si-link {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 8px 10px; margin: -8px -10px; border: 0; border-radius: 8px;
+  background: none; font: inherit; font-weight: 700; color: var(--si-blue); cursor: pointer; font-size: inherit; text-decoration: none;
+  transition: background-color 150ms, color 150ms;
+}
+.si-link:hover:not(:disabled) { background: #eaf3f9; color: var(--si-navy); }
+.si-link:active:not(:disabled) { background: #dbeaf4; }
+.si-link:focus-visible { outline: 2px solid var(--si-blue); outline-offset: 2px; }
 .si-right { font-size: 13px; }
-.si-link:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+.si-link:disabled { opacity: 0.5; cursor: default; background: none; }
+/* inside a sentence ("Didn't get it? Send a new code") it stays in the line */
+p .si-link { display: inline; min-height: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; }
 
 /* Mobile-number sign in */
 .si-cc {
@@ -430,7 +440,7 @@ input.si-input::placeholder, .si-input input::placeholder { color: #9aabb8; }
 }
 .sp-panel {
   display: flex; flex-direction: column; gap: 18px; padding: 32px 28px 28px; color: #fff;
-  background: linear-gradient(180deg, #0c86be, #08658f);
+  background: linear-gradient(180deg, #0a6f9f, #08658f);
 }
 .sp-logo { align-self: flex-start; display: inline-flex; padding: 6px 10px; border-radius: 12px; background: #fff; }
 .sp-logo img { display: block; width: 110px; height: auto; }

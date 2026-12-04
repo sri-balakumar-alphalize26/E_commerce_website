@@ -179,6 +179,7 @@ function OrderNotes({ ref_, notes, onSaved }) {
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [askDel, setAskDel] = useState(null); // the note waiting on "Delete this note?"
   const run = async (path, opts, after) => {
     setBusy(true); setError("");
     try { const r = await api(path, opts); after?.(); onSaved(r.notes || []); }
@@ -218,12 +219,16 @@ function OrderNotes({ ref_, notes, onSaved }) {
                 )}
                 {n.mine && (
                   <button type="button" aria-label="Delete note" disabled={busy}
-                    onClick={() => run(`${base}/${n.id}`, { method: "DELETE" })}><Icon n="trash" size={13} /></button>
+                    onClick={() => setAskDel(n)}><Icon n="trash" size={13} /></button>
                 )}
               </small>
             </li>
           ))}
         </ul>
+      )}
+      {askDel && (
+        <Confirm danger title="Delete this note?" text="The note is removed for everyone on the team." confirmLabel="Delete note" cancelLabel="Keep it"
+          onCancel={() => setAskDel(null)} onConfirm={() => { const n = askDel; setAskDel(null); run(`${base}/${n.id}`, { method: "DELETE" }); }} />
       )}
     </section>
   );
@@ -712,6 +717,7 @@ export default function OrdersSection({ openId, setOpenId, query = "", flash, on
   const [term, setTerm] = useState(query);
   const [q, setQ] = useState(query);
   const [sel, setSel] = useState([]);
+  const [askMove, setAskMove] = useState(false);
   const [deliver, setDeliver] = useState(null); // the order waiting on a code
   const [limit, setLimit] = useState(PAGE);
 
@@ -869,6 +875,14 @@ export default function OrdersSection({ openId, setOpenId, query = "", flash, on
   };
 
   const pick = (next) => { setTab(next); setLimit(PAGE); setSel([]); };
+  /* A ticked order that a filter or search has hidden must not ride along in
+     "Move all on" or the slips: new filters start a fresh selection, and
+     anything that leaves the list drops out of it. */
+  useEffect(() => { setSel([]); }, [mode, when, pay, q, sort]);
+  const rowKey = rows.map((o) => o.ref).join(",");
+  useEffect(() => {
+    setSel((s) => { const keep = s.filter((r) => rows.some((o) => o.ref === r)); return keep.length === s.length ? s : keep; });
+  }, [rowKey]); // eslint-disable-line
   const shownSel = rows.filter((o) => sel.includes(o.ref));
   const allShown = rows.length > 0 && rows.every((o) => sel.includes(o.ref));
 
@@ -902,7 +916,7 @@ export default function OrdersSection({ openId, setOpenId, query = "", flash, on
 
         <div className={"ad-bulk" + (sel.length ? " ad-show" : "")}>
           <span><b>{sel.length}</b> selected</span>
-          <button className="ad-btn ad-sm" onClick={bulkAdvance}
+          <button className="ad-btn ad-sm" onClick={() => setAskMove(true)}
             disabled={act.busy || !shownSel.some((o) => o.next && !needsCode(o))}>Move all on</button>
           {/* PDFs for the ticked orders: one slip per order to go in the bag,
               and one picklist for walking the store once. */}
@@ -914,6 +928,15 @@ export default function OrdersSection({ openId, setOpenId, query = "", flash, on
             <Icon n="printer" size={14} />Picklist</a>
           <button className="ad-link" onClick={() => setSel([])}>Clear</button>
         </div>
+        {askMove && (() => {
+          const n = shownSel.filter((o) => o.next && !needsCode(o)).length;
+          return (
+            <Confirm title={`Move ${n} order${n === 1 ? "" : "s"} on to the next step?`}
+              text={`Each ticked order moves one step on (for example Packed to Out for delivery). ${sel.length > n ? "Orders at the door or with no next step are left as they are." : ""}`}
+              confirmLabel="Move them on" cancelLabel="Not now"
+              onCancel={() => setAskMove(false)} onConfirm={() => { setAskMove(false); bulkAdvance(); }} />
+          );
+        })()}
 
         {/* Only take the list away when there is nothing left to show. A
             failed poll on a screen that already has orders on it keeps the
@@ -949,6 +972,8 @@ export default function OrdersSection({ openId, setOpenId, query = "", flash, on
             {g.rows.map((o, i) => (
               <li key={o.ref} style={{ "--i": i % PAGE }}
                 className={"ad-order ad-order2" + (sel.includes(o.ref) ? " ad-selected" : "") + (o.late ? " ad-order-late" : "")}
+                tabIndex={0} aria-label={`Open order #${o.ref}, ${o.customer.name}`}
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpenId(o.ref); } }}
                 onClick={(e) => { if (!e.target.closest("button,input,select,a")) setOpenId(o.ref); }}>
                 <input type="checkbox" checked={sel.includes(o.ref)} aria-label={`Select ${o.ref}`}
                   onChange={(e) => setSel((s) => (e.target.checked ? [...s, o.ref] : s.filter((x) => x !== o.ref)))} />

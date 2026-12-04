@@ -68,6 +68,8 @@ function Areas({ rows }) {
       <label className="ip-search"><Icon n="pin" size={17} />
         <input value={pin} inputMode="numeric" onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Your pincode" aria-label="Your pincode" />
       </label>
+      {/* Scrolls sideways on narrow phones instead of squeezing the columns. */}
+      <div className="ip-tablewrap" tabIndex={0} role="region" aria-label="Delivery areas">
       <table>
         <thead><tr><th>Area</th><th>Pincode</th><th>Delivery</th></tr></thead>
         <tbody>
@@ -81,6 +83,7 @@ function Areas({ rows }) {
           {!shown.length && <tr><td colSpan={3}>We don&apos;t deliver to {pin} yet.</td></tr>}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

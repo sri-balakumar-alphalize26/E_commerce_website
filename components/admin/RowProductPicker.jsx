@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { ProductCard, useRailScroll } from "@/components/home/shared";
 import { api } from "@/lib/api";
 import { money, setCurrency } from "@/lib/money";
-import { Confirm, Icon } from "./AdminUI";
+import { Confirm, Icon, lockAdmin } from "./AdminUI";
 
 export const PICK_MAX = 12;
 
@@ -99,9 +99,9 @@ export default function RowProductPicker({ row, initial = [], elsewhere = {}, on
   useEffect(() => {
     const k = (e) => { if (e.key === "Escape" && !asking) tryClose(); };
     window.addEventListener("keydown", k);
-    document.documentElement.classList.add("ad-lock");
-    return () => { window.removeEventListener("keydown", k); document.documentElement.classList.remove("ad-lock"); };
+    return () => window.removeEventListener("keydown", k);
   }); // eslint-disable-line
+  useEffect(() => lockAdmin(), []);
 
   /* The flat category list as a tree: top level, then what sits under each. */
   const tree = useMemo(() => {

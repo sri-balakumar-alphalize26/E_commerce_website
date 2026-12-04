@@ -9,6 +9,7 @@
    ========================================================================== */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useDialog } from "@/lib/useDialog";
 import { CodeInput, PhoneInput, Spinner } from "./SignIn";
 import { cleanMobile, fetchMobileRule, mobileError, mobileHint } from "@/lib/phoneRule";
 
@@ -233,15 +234,22 @@ export function AddEmailBox({ onDone, onSkip, skipLabel = "Not now", title = "Ad
    with an animation or transform, a fixed backdrop only covers that page's
    column, not the header and sides. */
 export function ContactModal({ onClose, label, children }) {
-  useEffect(() => {
-    const k = (e) => e.key === "Escape" && onClose?.();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  /* A stray tap beside the box, or Escape, must not throw away a code that
+     was just sent or a request on its way: then only the cross closes it. */
+  const settled = () => {
+    const box = ref.current;
+    if (!box) return true;
+    if (box.querySelector(".si-resend")) return false;              /* a code was sent */
+    if (box.querySelector(".si-spin")) return false; /* busy */
+    if ([...box.querySelectorAll("input")].some((i) => i.type !== "checkbox" && i.value)) return false; /* typed */
+    return true;
+  };
+  const softClose = () => { if (settled()) onClose?.(); };
+  const ref = useDialog(true, softClose);
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="si-modal-wrap" role="presentation" onClick={onClose}>
-      <div className="si-modal" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+    <div className="si-modal-wrap" role="presentation" onClick={softClose}>
+      <div ref={ref} className="si-modal" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="si-modal-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         {children}
       </div>

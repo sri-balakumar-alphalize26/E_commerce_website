@@ -12,8 +12,9 @@
    ========================================================================== */
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon, OpenContext, Thumb, money, useFlying } from "./shared";
-import { Amount } from "./Cart";
+import { Amount, maxQty, useBill, useRules } from "./Cart";
 import { useQuickOn } from "@/lib/delivery";
+import { useDialog } from "@/lib/useDialog";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const inset = (from, box, r) => {
@@ -44,7 +45,10 @@ function Row({ p, qty, setQty, i, onOpen }) {
         <div className="mc-step" role="group" aria-label={`${p.name} quantity`}>
           <button onClick={() => change(qty - 1)} aria-label={qty === 1 ? "Remove" : "Remove one"}>{qty === 1 ? <Icon n="trash" size={13} /> : "−"}</button>
           <span key={qty}>{qty}</span>
-          <button onClick={() => change(qty + 1)} disabled={qty >= 12} aria-label="Add one">+</button>
+          {(() => {
+            const max = maxQty(p), full = qty >= max, why = max < 12 ? `Only ${max} left` : "Most you can order";
+            return <button onClick={() => change(qty + 1)} disabled={full} aria-label={full ? why : "Add one"} title={full ? why : undefined}>+</button>;
+          })()}
         </div>
         <span className="mc-price"><Amount value={p.price * qty} /></span>
       </div>
@@ -52,15 +56,26 @@ function Row({ p, qty, setQty, i, onOpen }) {
   );
 }
 
-function FreeCheck({ total, threshold, open }) {
-  const [checking, setChecking] = useState(true);
-  useEffect(() => {
-    if (!open) return;
-    setChecking(true);
-    const t = setTimeout(() => setChecking(false), reduced() ? 0 : 650);
-    return () => clearTimeout(t);
-  }, [open]);
-  const left = Math.max(0, threshold - total);
+/* Free delivery by the shop's own rules and the shop's own bill for this
+   basket, the same numbers the cart page shows. The scooter only drives while
+   that answer is actually on its way. If the shop can't be reached, the
+   page's own threshold (`fallback`) is used, as before. */
+function FreeCheck({ lines, total, fallback }) {
+  const quickOn = useQuickOn();
+  const { rules } = useRules();
+  const cart = {}, byId = {};
+  lines.forEach((l) => { cart[l.p.id] = l.qty; byId[l.p.id] = l.p; });
+  const bill = useBill({ cart, byId, rules });
+  const fg = quickOn ? "quick" : "all";
+  const rule = rules?.[fg];
+  let threshold = fallback, have = total, checking = false;
+  if (rule && !bill.error) {
+    if (!bill.priced) checking = true;
+    else if (!bill.groups[fg].length || !(rule.freeAbove > 0)) return null;
+    else { threshold = rule.freeAbove; have = bill.sub[fg]; }
+  } else if (!rules && !bill.error) checking = true;
+  if (!checking && !(threshold > 0)) return null;
+  const left = Math.max(0, threshold - have);
   return (
     <div className={"mc-free" + (checking ? " mc-checking" : left ? "" : " mc-free-ok")}>
       {checking ? (
@@ -71,7 +86,7 @@ function FreeCheck({ total, threshold, open }) {
       ) : left ? (
         <>
           <span className="mc-free-ic"><Icon n="scooter" size={16} /></span>
-          <span className="mc-free-txt">Add <b><Amount value={left} /></b> more for <b>free delivery</b><i className="mc-bar"><em style={{ width: Math.min(100, (total / threshold) * 100) + "%" }} /></i></span>
+          <span className="mc-free-txt">Add <b><Amount value={left} /></b> more for <b>free delivery</b><i className="mc-bar"><em style={{ width: Math.min(100, (have / threshold) * 100) + "%" }} /></i></span>
         </>
       ) : (
         <>
@@ -88,6 +103,7 @@ export default function MiniCart({ lines, count, total, freeAt = 499, setQty, on
   const pill = useRef(null);
   const panel = useRef(null);
   const back = useRef(null);
+  const dialog = useDialog(phase === "open", () => close());
   const fromRect = useRef(null);
   const anim = useRef([]);
   const openProduct = useContext(OpenContext);
@@ -157,13 +173,6 @@ export default function MiniCart({ lines, count, total, freeAt = 499, setQty, on
     a.onfinish = done;
   };
 
-  useEffect(() => {
-    if (phase !== "open") return;
-    const k = (e) => { if (e.key === "Escape") close(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }); // eslint-disable-line
-
   const thumbs = lines.slice(-3).reverse();
   const isOpen = phase !== "closed";
 
@@ -184,7 +193,7 @@ export default function MiniCart({ lines, count, total, freeAt = 499, setQty, on
       {isOpen && (
         <>
           <div className="mc-back" ref={back} onClick={() => close()} />
-          <section ref={panel} className="mc-panel" role="dialog" aria-modal="true" aria-label="Your cart">
+          <section ref={(el) => { panel.current = el; dialog.current = el; }} className="mc-panel" role="dialog" aria-modal="true" aria-label="Your cart">
             <i className="mc-bg" aria-hidden="true" />
             <header className="mc-head">
               <span className="mc-head-ic"><Icon n="bag" size={17} /></span>
@@ -197,7 +206,7 @@ export default function MiniCart({ lines, count, total, freeAt = 499, setQty, on
                 <Row key={l.p.id} p={l.p} qty={l.qty} setQty={setQty} i={i} onOpen={(p) => close(() => openProduct?.(p, null))} />
               ))}
             </ul>
-            {freeAt > 0 && <FreeCheck total={total} threshold={freeAt} open={phase === "open"} />}
+            <FreeCheck lines={lines} total={total} fallback={freeAt} />
             <div className="mc-sub"><span>Subtotal</span><b><Amount value={total} /></b></div>
             <div className="mc-actions">
               <button className="mc-view" onClick={() => close(onViewCart)}>View cart</button>

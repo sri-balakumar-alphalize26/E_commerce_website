@@ -30,6 +30,7 @@ import {
 import { testPush, usePush } from "@/lib/push";
 import { api } from "@/lib/api";
 import Lightbox, { ReviewMedia, reviewMediaSrc } from "./Lightbox";
+import { useDialog } from "@/lib/useDialog";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,15 +55,11 @@ async function copyText(text) {
 export function Sheet({ title, onClose, children, foot, wide, className = "" }) {
   const [out, setOut] = useState(false);
   const close = () => { if (reduced()) return onClose(); setOut(true); setTimeout(onClose, 260); };
-  useEffect(() => {
-    const k = (e) => e.key === "Escape" && close();
-    window.addEventListener("keydown", k);
-    document.documentElement.classList.add("ls-lock");
-    return () => { window.removeEventListener("keydown", k); document.documentElement.classList.remove("ls-lock"); };
-  }); // eslint-disable-line
+  /* Focus inside, Tab kept inside, Escape closes, counted scroll lock. */
+  const box = useDialog(true, close);
   return createPortal(
     <div className={"ot-sheet-wrap ax-sheet-wrap" + (out ? " ot-out" : "")} onClick={close}>
-      <section className={"ot-sheet " + (wide ? "ot-wide " : "") + className} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <section ref={box} className={"ot-sheet " + (wide ? "ot-wide " : "") + className} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <span className="ot-grab" />
         <header><h3>{title}</h3><button className="ot-x" onClick={close} aria-label="Close"><Icon n="x" size={16} /></button></header>
         <div className="ot-sheet-body">{typeof children === "function" ? children(close) : children}</div>
@@ -136,14 +133,20 @@ const KIND_META = {
 };
 
 export function WalletSec({ onNav }) {
-  const { data, loading } = useRemote("/wallet");
+  const { data, loading, error, reload } = useRemote("/wallet");
   const log = useMemo(() => data?.ledger || [], [data]);
+  /* Never a 0 that was not read from the shop: "…" while loading, a message if it failed. */
+  const known = !!data;
+  const failed = !known && !loading && !!error;
   const balance = data?.balance ?? 0;
   const [tab, setTab] = useState("all");
+  const [shown, setShown] = useState(20);
+  useEffect(() => setShown(20), [tab]);
   const sum = (kinds) => log.filter((t) => kinds.includes(t.kind)).reduce((s, t) => s + t.amount, 0);
+  const statText = (kinds) => (known ? money(sum(kinds)) : "…");
   const list = log.filter((t) => tab === "all" || (tab === "refund" ? t.kind === "refund" || t.kind === "reward" : t.kind === tab));
   const groups = [];
-  list.forEach((t) => {
+  list.slice(0, shown).forEach((t) => {
     const m = new Date(t.at).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
     const g = groups[groups.length - 1];
     if (g && g.m === m) g.items.push(t); else groups.push({ m, items: [t] });
@@ -156,12 +159,12 @@ export function WalletSec({ onNav }) {
         <span className="ax-wallet-deco" aria-hidden="true"><i /><i /><i /></span>
         <div className="ax-wallet-top">
           <span className="ax-wallet-ic"><Icon n="wallet" size={22} /></span>
-          <span><small>369 Wallet balance</small><b className="ax-wallet-amt">{loading ? <i className="ax-wait">…</i> : <Amount value={balance} />}</b></span>
+          <span><small>369 Wallet balance</small><b className="ax-wallet-amt" aria-busy={!known}>{known ? <Amount value={balance} /> : <i className="ax-wait">{failed ? "—" : "…"}</i>}</b></span>
         </div>
         <div className="ax-wallet-stats">
-          <span style={{ "--i": 0 }}><small>Added</small><b>{money(sum(["add"]))}</b></span>
-          <span style={{ "--i": 1 }}><small>Refunds & rewards</small><b>{money(sum(["refund", "reward"]))}</b></span>
-          <span style={{ "--i": 2 }}><small>Spent</small><b>{money(sum(["spend"]))}</b></span>
+          <span style={{ "--i": 0 }}><small>Added</small><b>{statText(["add"])}</b></span>
+          <span style={{ "--i": 1 }}><small>Refunds & rewards</small><b>{statText(["refund", "reward"])}</b></span>
+          <span style={{ "--i": 2 }}><small>Spent</small><b>{statText(["spend"])}</b></span>
         </div>
         <p className="ax-wallet-note"><Icon n="bolt" size={13} className="hm-fill" />Refunds to wallet are instant. Use your balance at checkout.</p>
         {/* Adding money is a payment, and payments are the last thing to move
@@ -171,7 +174,14 @@ export function WalletSec({ onNav }) {
 
       <Tabs value={tab} onChange={setTab} tabs={[["all", "All"], ["add", "Added"], ["spend", "Spent"], ["refund", "Refunds"]]} />
       <div className="ac-card ax-txns" key={tab}>
-        {!list.length && !loading && (
+        {failed && (
+          <div className="ac-empty" role="alert"><span className="ac-empty-art"><Icon n="wallet" size={30} /></span><h3>We couldn't load your wallet</h3><p>Check your connection and try again.</p>
+            <button type="button" className="ac-primary" onClick={() => reload()}>Try again</button></div>
+        )}
+        {!known && !failed && (
+          <div className="ac-loading-rows" aria-hidden="true">{[0, 1, 2].map((k) => <span key={k} className="ac-skel" />)}</div>
+        )}
+        {known && !list.length && (
           <div className="ac-empty"><span className="ac-empty-art"><Icon n="wallet" size={30} /></span><h3>Nothing here yet</h3><p>Wallet activity will show up in this tab.</p></div>
         )}
         {groups.map((g) => (
@@ -192,6 +202,9 @@ export function WalletSec({ onNav }) {
             })}
           </div>
         ))}
+        {list.length > shown && (
+          <button type="button" className="ac-showmore" onClick={() => setShown((n) => n + 20)}>Show more ({list.length - shown} more)</button>
+        )}
       </div>
 
     </div>
@@ -837,22 +850,30 @@ function NoteRow({ n, unread, now, i, onOpen, onDismiss }) {
     ref.current.style.transform = `translateX(${dx}px)`;
     ref.current.style.opacity = String(1 - Math.min(0.6, Math.abs(dx) / 300));
   };
-  const up = () => {
+  const swiped = useRef(false);
+  const up = (e) => {
     const d = drag.current; drag.current = null; if (!d) return;
     ref.current.style.transition = ""; ref.current.style.opacity = "";
+    swiped.current = d.lock === "x";
     if (d.lock === "x" && Math.abs(d.dx) > 90) { ref.current.style.transform = ""; dismiss(d.dx > 0 ? 1 : -1); return; }
     ref.current.style.transform = "";
-    if (d.lock === null) onOpen();
+    /* A tap on the row's edge, outside its button, still opens it. */
+    if (d.lock === null && !e.target.closest?.(".ax-note-open, .ax-note-x")) onOpen();
   };
   return (
     <div className={"ax-note-wrap" + (gone ? " ax-gone" : "")} style={{ "--i": i, "--dir": gone || -1 }}>
       <span className="ax-note-under" aria-hidden="true"><Icon n="trash" size={18} /></span>
-      <div ref={ref} className={"ax-note ax-t-" + n.type + (unread ? " ax-unread" : "")} role="button" tabIndex={0}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; if (ref.current) { ref.current.style.transform = ""; ref.current.style.opacity = ""; } }}
-        onKeyDown={(e) => { if (e.key === "Enter") onOpen(); if (e.key === "Delete" || e.key === "Backspace") dismiss(); }}>
-        <span className="ax-note-ic"><Icon n={NOTE_IC[n.type]} size={18} /></span>
-        <span className="ax-note-txt"><b>{n.title}</b><small>{n.text}</small><em>{now ? ago(n.at, now) : fmtDate(n.at)}</em></span>
-        <i className="ax-dot" aria-label={unread ? "Unread" : undefined} />
+      <div ref={ref} className={"ax-note ax-t-" + n.type + (unread ? " ax-unread" : "")}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; if (ref.current) { ref.current.style.transform = ""; ref.current.style.opacity = ""; } }}>
+        {/* A real button: Enter and Space open it; Delete clears it (with Undo). */}
+        <button type="button" className="ax-note-open"
+          onClick={() => { if (swiped.current) { swiped.current = false; return; } onOpen(); }}
+          onKeyDown={(e) => { if (e.key === "Delete") { e.preventDefault(); dismiss(); } }}>
+          <span className="ax-note-ic"><Icon n={NOTE_IC[n.type]} size={18} /></span>
+          <span className="ax-note-txt"><b>{n.title}</b><small>{n.text}</small><em>{now ? ago(n.at, now) : fmtDate(n.at)}</em></span>
+          {unread && <span className="ac-sr">Unread</span>}
+        </button>
+        <i className="ax-dot" aria-hidden="true" />
         <button className="ax-note-x" onClick={(e) => { e.stopPropagation(); dismiss(); }} aria-label="Dismiss notification"><Icon n="x" size={14} /></button>
       </div>
     </div>
@@ -914,7 +935,22 @@ export function NotifsSec({ orders, onNav, goSection }) {
   const [tab, setTab] = useState("all");
   const [saved, setSaved] = useState(0);
   const now = useNow();
-  const list = all.filter((n) => tab === "all" || n.type === tab);
+  /* Cleared rows wait 5 s before the shop is told, so Undo can bring them back. */
+  const [hidden, setHidden] = useState([]);
+  const [undo, setUndo] = useState(null); // { id, timer }
+  const [markMsg, setMarkMsg] = useState("");
+  const commit = (u) => { if (!u) return; clearTimeout(u.timer); send("/notifications/dismiss", { method: "POST", body: { ids: [u.id] } }); };
+  const clearNote = (id) => {
+    commit(undo);
+    setHidden((h) => [...h, id]);
+    const timer = setTimeout(() => { setUndo(null); send("/notifications/dismiss", { method: "POST", body: { ids: [id] } }); }, 5000);
+    setUndo({ id, timer });
+  };
+  const undoClear = () => { if (!undo) return; clearTimeout(undo.timer); setHidden((h) => h.filter((x) => x !== undo.id)); setUndo(null); };
+  const undoRef = useRef(null);
+  undoRef.current = undo;
+  useEffect(() => () => commit(undoRef.current), []); // eslint-disable-line
+  const list = all.filter((n) => !hidden.includes(n.id) && (tab === "all" || n.type === tab));
   const count = (t) => all.filter((n) => n.type === t && !st.read.includes(n.id)).length;
   const today = now ? new Date(now).toDateString() : null;
   const sections = [
@@ -932,7 +968,8 @@ export function NotifsSec({ orders, onNav, goSection }) {
     <div className="ac-stack">
       <div className="ax-notehead">
         <Tabs value={tab} onChange={setTab} tabs={[["all", "All", unread], ["order", "Orders", count("order")], ["offer", "Offers", count("offer")], ["wallet", "Wallet", count("wallet")]]} />
-        <button className="ac-link ax-markall" disabled={!unread} onClick={() => send("/notifications/read", { method: "POST", body: { all: true } })}><Icon n="check" size={14} />Mark all as read</button>
+        <button className="ac-link ax-markall" disabled={!unread} onClick={async () => { const ok = await send("/notifications/read", { method: "POST", body: { all: true } }); setMarkMsg(ok ? "All marked as read" : "We couldn't mark them as read. Please try again."); }}><Icon n="check" size={14} />Mark all as read</button>
+        {markMsg && <small className="ac-sr" role="status">{markMsg}</small>}
       </div>
       <div className="ac-card ax-notes" key={tab}>
         {!list.length && <div className="ac-empty"><span className="ac-empty-art"><Icon n="bell" size={30} /></span><h3>You're all caught up</h3><p>New updates will show up here.</p></div>}
@@ -941,11 +978,14 @@ export function NotifsSec({ orders, onNav, goSection }) {
             <p className="ax-month">{label}</p>
             {l.map((n) => (
               <NoteRow key={n.id} n={n} i={row++} now={now} unread={!st.read.includes(n.id)} onOpen={() => open(n)}
-                onDismiss={() => send("/notifications/dismiss", { method: "POST", body: { ids: [n.id] } })} />
+                onDismiss={() => clearNote(n.id)} />
             ))}
           </div>
         ))}
         {!!list.length && <p className="ax-fine ax-center ax-swipehint">Swipe a notification sideways to clear it.</p>}
+      </div>
+      <div className={"ot-toast ax-toast ac-undo-toast" + (undo ? " ot-show" : "")} role="status" aria-live="polite">
+        {undo && <>Notification cleared <button type="button" onClick={undoClear}>Undo</button></>}
       </div>
 
       <section className="ac-card ax-block" style={{ "--i": 1 }}>
@@ -981,6 +1021,7 @@ export function ReferSec({ user, flash }) {
   const { data, send } = useRemote("/referrals");
   const refs = useMemo(() => data?.referrals || [], [data]);
   const [copied, setCopied] = useState(false);
+  const [copyFail, setCopyFail] = useState(false);
   const [reminded, setReminded] = useState({});
   const [invite, setInvite] = useState("");
   const [freshId, setFreshId] = useState(null);
@@ -989,16 +1030,21 @@ export function ReferSec({ user, flash }) {
   /* The shop's setting. It was a 100 written in here, so moving the setting
      moved the totals and left the promise beside them saying something else. */
   const reward = data?.reward ?? 0;
+  /* Until the shop says what a referral pays, no amount is promised. */
+  const rewardKnown = data?.reward != null;
+  const each = rewardKnown ? money(reward) : "a reward";
   const message = `Shop computer parts at 369 Mart with my code ${code} - fast delivery: ${link}`;
   const ordered = refs.filter((r) => r.status === "ordered").length;
   const joined = refs.filter((r) => r.status !== "invited").length;
   const earned = data?.earned ?? 0;
   const pending = data?.pending ?? 0;
 
-  const copy = async () => { if (await copyText(code)) { setCopied(true); flash?.("Code copied"); setTimeout(() => setCopied(false), 1800); } };
+  const copyFailed = () => { setCopyFail(true); flash?.("Couldn't copy - press and hold the code to copy it"); };
+  const copy = async () => { if (!code) return; if (await copyText(code)) { setCopyFail(false); setCopied(true); flash?.("Code copied"); setTimeout(() => setCopied(false), 1800); } else copyFailed(); };
   const share = async () => {
+    if (!code) return;
     if (navigator.share) { try { await navigator.share({ title: "369 Mart", text: message, url: link }); return; } catch (e) { return; } }
-    if (await copyText(message)) flash?.("Invite message copied");
+    if (await copyText(message)) flash?.("Invite message copied"); else copyFailed();
   };
   const add = async (e) => {
     e.preventDefault();
@@ -1015,24 +1061,26 @@ export function ReferSec({ user, flash }) {
       <section className="ax-refer">
         <div className="ax-refer-copy">
           <small>Refer & earn</small>
-          <h3>Invite friends, earn {money(reward)} each</h3>
-          <p>Share your code. When a friend signs up with it and places their first order, {money(reward)} goes into your 369 Wallet.</p>
+          <h3>{rewardKnown ? <>Invite friends, earn {money(reward)} each</> : "Invite friends and earn"}</h3>
+          <p>Share your code. When a friend signs up with it and places their first order, {each} goes into your 369 Wallet.</p>
         </div>
         <span className="ax-giftbox" aria-hidden="true">
           <i className="ax-gift-lid" /><i className="ax-gift-body" /><i className="ax-gift-ribbon" />
           <b className="ax-gift-coin c1">★</b><b className="ax-gift-coin c2">★</b><b className="ax-gift-coin c3">★</b>
         </span>
         <div className="ax-code">
-          <span className="ax-code-box" aria-label={`Your code ${code}`}>
-            {code.split("").map((ch, i) => <i key={i} style={{ "--i": i }}>{ch}</i>)}
+          <span className="ax-code-box" aria-label={code ? `Your code ${code}` : "Loading your code"} style={copyFail ? { userSelect: "all" } : undefined}>
+            {code ? code.split("").map((ch, i) => <i key={i} style={{ "--i": i }}>{ch}</i>) : <i>…</i>}
           </span>
-          <button className={"ax-copy ax-copy-lg" + (copied ? " ax-copied" : "")} onClick={copy}><span>{copied ? <><Icon n="check" size={15} />Copied</> : "Copy code"}</span></button>
+          <button className={"ax-copy ax-copy-lg" + (copied ? " ax-copied" : "")} onClick={copy} disabled={!code}><span>{copied ? <><Icon n="check" size={15} />Copied</> : "Copy code"}</span></button>
         </div>
         <div className="ax-share">
-          <a className="ax-share-wa" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><Icon n="chat" size={17} />WhatsApp</a>
-          <button onClick={async () => { if (await copyText(link)) flash?.("Link copied"); }}><Icon n="note" size={17} />Copy link</button>
-          <button onClick={share}><Icon n="share" size={17} />More</button>
+          {code ? <a className="ax-share-wa" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><Icon n="chat" size={17} />WhatsApp</a>
+            : <button className="ax-share-wa" disabled><Icon n="chat" size={17} />WhatsApp</button>}
+          <button disabled={!link} onClick={async () => { if (await copyText(link)) flash?.("Link copied"); else copyFailed(); }}><Icon n="note" size={17} />Copy link</button>
+          <button disabled={!code} onClick={share}><Icon n="share" size={17} />More</button>
         </div>
+        {copyFail && <p className="ax-fine" role="alert">Couldn't copy. Press and hold your code to copy it yourself.</p>}
       </section>
 
       <section className="ac-card ax-block" style={{ "--i": 1 }}>
@@ -1045,14 +1093,14 @@ export function ReferSec({ user, flash }) {
             nothing in the shop pays - a progress bar towards nothing. */}
         <div className="ax-goal" style={{ "--p": Math.min(1, joined / REFER_GOAL) }}>
           <div className="ax-goal-bar"><i />{Array.from({ length: REFER_GOAL }, (_, k) => <b key={k} className={k < joined ? "ax-hit" : ""} style={{ "--k": k, left: `${((k + 1) / REFER_GOAL) * 100}%` }}>{k + 1}</b>)}</div>
-          <p>{joined ? <>{joined} friend{joined > 1 ? "s have" : " has"} joined with your code. {money(reward)} for each first order.</> : <>Nobody has used your code yet. {money(reward)} lands in your wallet for each friend's first order.</>}</p>
+          <p>{joined ? <>{joined} friend{joined > 1 ? "s have" : " has"} joined with your code. {rewardKnown ? `${money(reward)} for each first order.` : ""}</> : <>Nobody has used your code yet.{rewardKnown ? ` ${money(reward)} lands in your wallet for each friend's first order.` : ""}</>}</p>
         </div>
       </section>
 
       <section className="ac-card ax-block" style={{ "--i": 2 }}>
         <div className="ac-card-head"><div><h3>How it works</h3></div></div>
         <ol className="ax-steps">
-          {[["share", "Share your code", "Send it on WhatsApp or anywhere"], ["user", "Friend orders", "They sign up with your code and place a first order"], ["wallet", "You earn", `${money(reward)} lands in your wallet`]].map(([ic, t, d], k) => (
+          {[["share", "Share your code", "Send it on WhatsApp or anywhere"], ["user", "Friend orders", "They sign up with your code and place a first order"], ["wallet", "You earn", rewardKnown ? `${money(reward)} lands in your wallet` : "A reward lands in your wallet"]].map(([ic, t, d], k) => (
             <li key={t} style={{ "--k": k }}><span><Icon n={ic} size={19} /></span><b>{t}</b><small>{d}</small></li>
           ))}
         </ol>

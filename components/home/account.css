@@ -103,7 +103,7 @@
 .ac-field { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid transparent; background: #f6f9fb; animation: ac-rise 420ms var(--hm-ease) backwards; animation-delay: calc(80ms + var(--i) * 60ms); transition: border-color 220ms, background-color 220ms, box-shadow 240ms; }
 .ac-field-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--hm-muted); }
 .ac-field input { border: 0; outline: 0; background: transparent; font: inherit; font-size: 15.5px; font-weight: 600; color: var(--hm-ink); padding: 0; }
-.ac-field input::placeholder { color: #9aabb8; font-weight: 500; }
+.ac-field input::placeholder { color: #66757f; font-weight: 500; }
 .ac-editing { background: #fff; border-color: var(--ac-line); }
 .ac-editing:focus-within { border-color: var(--hm-blue); box-shadow: 0 0 0 4px rgba(10, 120, 171, 0.12); }
 .ac-field input:focus-visible { outline: none; }
@@ -122,6 +122,8 @@
 .ac-wish:hover { box-shadow: 0 14px 26px -20px rgba(19, 33, 43, 0.55); }
 .ac-leaving { opacity: 0; transform: scale(0.85); }
 .ac-wish-img { position: relative; aspect-ratio: 1.15; background: linear-gradient(180deg, #f7f9fa 55%, #e9eef1); padding: 12%; }
+.ac-wish-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px; }
+.ac-wish-open:focus-visible { outline: 3px solid var(--hm-blue); outline-offset: 2px; }
 .ac-wish-img img, .ac-wish-img .hm-art { width: 100%; height: 100%; object-fit: contain; transition: transform 420ms var(--hm-ease); }
 .ac-wish:hover .ac-wish-img img, .ac-wish:hover .ac-wish-img .hm-art { transform: scale(1.06); }
 .ac-wish-heart { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: #fff; display: grid; place-items: center; color: #e23d4b !important; box-shadow: 0 3px 10px -4px rgba(19, 33, 43, 0.4); transition: transform 240ms var(--hm-spring); }
@@ -312,3 +314,22 @@
 
 /* An order placed in the WhatsApp chat, shown with the website ones. */
 .ac-wa { margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: #e3f6ea; color: #1d8a4c; font-size: 11px; font-weight: 700; font-style: normal; vertical-align: middle; white-space: nowrap; }
+
+/* ---------- shared helpers (fixes) ---------- */
+.ac-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ac-showmore { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 1.5px solid #d5dee5; border-radius: 12px; background: #fff; font: inherit; font-size: 14px; font-weight: 700; color: var(--hm-blue-d, #08658f); cursor: pointer; }
+.ac-showmore:hover { background: #f6f9fb; }
+.ac-showmore:focus-visible { outline: 3px solid var(--hm-blue); outline-offset: 2px; }
+.ac-loading-rows { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.ac-skel { display: block; height: 48px; border-radius: 12px; background: linear-gradient(90deg, #eef2f5 25%, #f7f9fa 50%, #eef2f5 75%); background-size: 200% 100%; animation: ac-skel 1.2s linear infinite; }
+@keyframes ac-skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ac-skel { animation: none; } }
+.ac-wait-retry { text-align: center; }
+.ac-ask { font-size: 13.5px; font-weight: 700; color: var(--hm-ink); }
+/* Notification row: the opening part is a real button. */
+.ax-note-open { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ax-note-open:focus-visible { outline: 2px solid var(--hm-blue); outline-offset: 4px; border-radius: 8px; }
+.ac-undo-toast { display: flex; align-items: center; gap: 12px; }
+.ac-undo-toast.ot-show { pointer-events: auto; }
+.ac-undo-toast button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.ac-undo-toast button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

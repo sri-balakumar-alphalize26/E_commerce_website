@@ -4,8 +4,9 @@
    Icon set (admin extras + storefront icons), status pill, drawer, confirm,
    toolbar bits, switch, avatar, empty state, toast.
    ========================================================================== */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useDialog } from "@/lib/useDialog";
 import { Icon as HomeIcon } from "../home/shared";
 import { STATUS, initials } from "./adminData";
 
@@ -234,6 +235,22 @@ export function Empty({ icon = "box", title, text, action, onAction }) {
   );
 }
 
+/* The admin page's own scroll lock, counted: closing one of two open layers
+   keeps the page locked until the last one closes. */
+let adLocks = 0;
+export function lockAdmin() {
+  if (typeof document === "undefined") return () => {};
+  adLocks += 1;
+  document.documentElement.classList.add("ad-lock");
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    adLocks = Math.max(0, adLocks - 1);
+    if (!adLocks) document.documentElement.classList.remove("ad-lock");
+  };
+}
+
 /* right-side drawer (bottom sheet on phones) */
 /* `lead` is drawn before the title - an avatar, say - and `sub` may be a node,
    for a header that needs more than one line under the name. */
@@ -244,16 +261,14 @@ export function Drawer({ title, sub, lead, onClose, children, foot, wide }) {
      over 240ms. Unmounting at 220 tore the drawer out with the last frame
      still to play. */
   const close = () => { setOut(true); setTimeout(onClose, 240); };
-  useEffect(() => {
-    const k = (e) => e.key === "Escape" && close();
-    window.addEventListener("keydown", k);
-    document.documentElement.classList.add("ad-lock");
-    return () => { window.removeEventListener("keydown", k); document.documentElement.classList.remove("ad-lock"); };
-  }); // eslint-disable-line
+  /* Focus inside, Tab kept inside, Escape closes (only the top layer: a
+     Confirm over the drawer closes alone), focus goes back after. */
+  const box = useDialog(true, close, { lock: false });
+  useEffect(() => lockAdmin(), []);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className={"ad-drawer-wrap" + (out ? " ad-out" : "")} onClick={close}>
-      <section className={"ad-drawer" + (wide ? " ad-drawer-wide" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <section ref={box} className={"ad-drawer" + (wide ? " ad-drawer-wide" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header>
           {lead}
           <div className="ad-drawer-title"><h3>{title}</h3>{sub && <small>{sub}</small>}</div>
@@ -268,12 +283,15 @@ export function Drawer({ title, sub, lead, onClose, children, foot, wide }) {
 }
 
 export function Confirm({ title, text, danger, confirmLabel = "Confirm", cancelLabel = "Cancel", onCancel, onConfirm }) {
+  const id = useId();
+  const box = useDialog(true, onCancel, { lock: false });
+  useEffect(() => lockAdmin(), []);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="ad-modal-wrap" onClick={onCancel}>
-      <div className="ad-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div ref={box} className="ad-modal" role="dialog" aria-modal="true" aria-labelledby={id + "t"} aria-describedby={text ? id + "d" : undefined} onClick={(e) => e.stopPropagation()}>
         <span className={"ad-modal-ic" + (danger ? " ad-danger-ic" : "")}><Icon n={danger ? "trash" : "check"} size={22} /></span>
-        <h3>{title}</h3><p>{text}</p>
+        <h3 id={id + "t"}>{title}</h3><p id={id + "d"}>{text}</p>
         <div>
           <button className="ad-btn" onClick={onCancel} autoFocus>{cancelLabel}</button>
           <button className={"ad-btn " + (danger ? "ad-danger" : "ad-primary")} onClick={onConfirm}>{confirmLabel}</button>
@@ -294,6 +312,8 @@ export function Lightbox({ items, start = 0, onClose }) {
   const [i, setI] = useState(start);
   const count = items.length;
   const go = (d) => setI((n) => (n + d + count) % count);
+  /* Its own layer, so a Drawer under it does not pull Tab back; it handles Esc itself. */
+  const box = useDialog(true, onClose, { lock: false, escape: false });
   useEffect(() => {
     const k = (e) => {
       if (e.key === "Escape") { e.stopPropagation(); onClose(); }
@@ -306,7 +326,7 @@ export function Lightbox({ items, start = 0, onClose }) {
   if (typeof document === "undefined" || !count) return null;
   const item = items[Math.min(i, count - 1)];
   return createPortal(
-    <div className="ad-lightbox" role="dialog" aria-modal="true" aria-label={item.label || "Customer media"} onClick={onClose}>
+    <div ref={box} className="ad-lightbox" role="dialog" aria-modal="true" aria-label={item.label || "Customer media"} onClick={onClose}>
       <button className="ad-lightbox-x" onClick={onClose} aria-label="Close" autoFocus><Icon n="x" size={20} /></button>
       {count > 1 && <span className="ad-lightbox-count">{i + 1} / {count}</span>}
       <figure className="ad-lightbox-stage" onClick={(e) => e.stopPropagation()}>

@@ -20,6 +20,7 @@ export default function Pick({
   label, value, options, groups, onChange, placeholder = "Select",
   searchLabel = "Search", emptyText = "Nothing matches", error, disabled, className = "",
 }) {
+  const errId = useId();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -91,7 +92,7 @@ export default function Pick({
   return (
     <div ref={box} className={"co-field af-pick" + (open ? " af-open" : "") + (error ? " co-err" : "") + (className ? " " + className : "")}>
       <button ref={btn} type="button" className="af-pick-btn" disabled={disabled}
-        aria-haspopup="listbox" aria-expanded={open} aria-invalid={!!error}
+        aria-haspopup="listbox" aria-expanded={open} aria-invalid={!!error} aria-describedby={error ? errId : undefined}
         onClick={() => (open ? close() : setOpen(true))}
         onKeyDown={(e) => { if (!open && ["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) { e.preventDefault(); setOpen(true); } }}>
         <span className={"af-pick-val" + (current ? "" : " af-ph")}>{current ? current.label : placeholder}</span>
@@ -99,7 +100,7 @@ export default function Pick({
         <Icon n="chev" size={16} className="af-pick-chev" />
       </button>
       <span>{label}</span>
-      {error && <em key={error}>{error}</em>}
+      {error && <em key={error} id={errId}>{error}</em>}
       {open && pos && createPortal(
         <div ref={pop} className={"af-pop" + (pos.up ? " af-up" : "")} role="dialog" aria-label={label}
           onKeyDown={(e) => { if (e.target !== find.current) keys(e); }}

@@ -107,7 +107,7 @@ html.ad-lock { overflow: hidden; }
 .ad-btn:hover { border-color: #c5d5df; background: #fbfdfe; }
 .ad-btn:active { transform: scale(0.97); }
 .ad-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.ad-btn.ad-sm { height: 32px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; }
+.ad-btn.ad-sm { height: 36px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; }
 .ad-primary { border-color: transparent; background: linear-gradient(180deg, #0c86be, #096b99); color: #fff; box-shadow: 0 10px 18px -12px rgba(9, 107, 153, 0.9); }
 .ad-primary:hover { background: linear-gradient(180deg, #0f93cf, #0a78ab); border-color: transparent; }
 .ad-danger { border-color: transparent; background: linear-gradient(180deg, #d9534a, #b83a32); color: #fff; }
@@ -1545,3 +1545,11 @@ html.ad-lock { overflow: hidden; }
 .ds-qe .ds-box-h { flex: 1 1 320px; }
 .ds-qe-go { display: inline-flex; align-items: center; gap: 6px; }
 .ds-qe > .ad-hint { flex-basis: 100%; }
+/* Bigger tap areas without changing the look: the small round buttons get an
+   invisible 40px hit box. Rows that open by mouse open by keyboard too. */
+.ad-collapse, .ad-search button { position: relative; }
+.ad-collapse::after { content: ""; position: absolute; inset: -7px; }
+.ad-search button::after { content: ""; position: absolute; inset: -10px; }
+.ad-collapse:focus-visible, .ad-search button:focus-visible { outline: 2px solid var(--ad-blue); outline-offset: 2px; }
+.ad-order[tabindex]:focus-visible, .ad-row-click:focus-visible { outline: 2px solid var(--ad-blue); outline-offset: -2px; }
+.ad-row-click { cursor: pointer; }

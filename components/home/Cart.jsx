@@ -12,6 +12,8 @@ import { Icon, OpenContext, Rail, Thumb, money } from "./shared";
 import { useResource } from "@/lib/useFetch";
 import { api } from "@/lib/api";
 import { useQuickOn } from "@/lib/delivery";
+import { useCurrency } from "@/lib/money";
+import { useDialog } from "@/lib/useDialog";
 
 /* The delivery rules and the coupons are the shop's, not a copy of them kept
    here. Both pages that spend money ask for them, and so do the two that only
@@ -61,7 +63,10 @@ export function useBill({ cart, byId, rules, coupon = null, slotFee = 0, address
   const one = !useQuickOn();
   const shape = useMemo(() => computeBill({ cart, byId, modes: money?.modes, one }), [cart, byId, money, one]);
   const tick = useRef(0);
-  const key = JSON.stringify([cart, coupon || "", slotFee, addressId || "", !!usePoints]);
+  /* "Couldn't reach the shop" is not the end: ask again on a tap, and once
+     more on its own after a few seconds. */
+  const [again, setAgain] = useState(0);
+  const key = JSON.stringify([cart, coupon || "", slotFee, addressId || "", !!usePoints, again]);
 
   useEffect(() => {
     if (!shape.count) { setMoney(null); setError(null); return undefined; }
@@ -80,6 +85,12 @@ export function useBill({ cart, byId, rules, coupon = null, slotFee = 0, address
     return () => clearTimeout(timer);
   }, [key, shape.count]); // eslint-disable-line
 
+  useEffect(() => {
+    if (!error) return undefined;
+    const t = setTimeout(() => setAgain((n) => n + 1), 5000);
+    return () => clearTimeout(t);
+  }, [error]);
+
   const sub = money?.sub || { quick: 0, all: 0 };
   const feeFor = (g) => (shape.groups[g].length && rules?.[g] && sub[g] < rules[g].freeAbove ? rules[g].fee : 0);
   return {
@@ -88,7 +99,7 @@ export function useBill({ cart, byId, rules, coupon = null, slotFee = 0, address
     couponValid: false, blocked: false, coupons: [], unknown: [], points: null,
     modes: null, movedToExpress: 0, movedWhy: "", branch: "", sellers: {}, notes: {}, parts: [],
     ...(money || {}),
-    sub, feeFor, priced: !!money, error,
+    sub, feeFor, priced: !!money, error, retry: () => { setError(null); setAgain((n) => n + 1); },
   };
 }
 
@@ -96,29 +107,41 @@ export function useBill({ cart, byId, rules, coupon = null, slotFee = 0, address
 export function Amount({ value, prefix = "" }) {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
+  /* Count in the shop's smallest unit (3 decimals for rial, 2 for rupee), and
+     land exactly on the real value on the last frame. */
+  const cur = useCurrency();
+  const unit = Math.pow(10, cur ? cur.decimals : 2);
   useEffect(() => {
     const start = from.current, end = value, t0 = performance.now(), dur = 420;
     if (start === end) return;
     let raf;
     const tick = (t) => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      setShown(Math.round(start + (end - start) * e));
+      setShown(k < 1 ? Math.round((start + (end - start) * e) * unit) / unit : end);
       if (k < 1) raf = requestAnimationFrame(tick); else from.current = end;
     };
     raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); from.current = end; };
-  }, [value]);
+    return () => { cancelAnimationFrame(raf); from.current = end; setShown(end); };
+  }, [value]); // eslint-disable-line
   return <span className="ct-amt">{prefix}{money(shown)}</span>;
 }
 
-function Stepper({ qty, onChange, name }) {
+/* The most one order may take: 12, or fewer when the shop has fewer. */
+export function maxQty(p) {
+  const left = p?.low > 0 ? p.low : typeof p?.stock === "number" && p.stock > 0 ? p.stock : 12;
+  return Math.min(12, left);
+}
+
+function Stepper({ qty, onChange, name, max = 12 }) {
+  const full = qty >= max;
+  const why = max < 12 ? `Only ${max} left` : "Most you can order";
   return (
     <div className="ct-step" role="group" aria-label={`${name} quantity`}>
       <button onClick={() => onChange(qty - 1)} aria-label={qty === 1 ? "Remove item" : "Remove one"}>
         {qty === 1 ? <Icon n="trash" size={14} /> : "−"}
       </button>
       <span key={qty} className="ct-step-n">{qty}</span>
-      <button onClick={() => onChange(qty + 1)} aria-label="Add one" disabled={qty >= 12}>+</button>
+      <button onClick={() => onChange(qty + 1)} aria-label={full ? why : "Add one"} title={full ? why : undefined} disabled={full}>+</button>
     </div>
   );
 }
@@ -144,7 +167,7 @@ function LineItem({ p, qty, setQty, i, seller = null, note = null }) {
           </small>
         ) : null}
       </div>
-      <Stepper qty={qty} onChange={change} name={p.name} />
+      <Stepper qty={qty} onChange={change} name={p.name} max={maxQty(p)} />
       <div className="ct-line-price">
         <Amount value={p.price * qty} />
         {p.mrp ? <s>{money(p.mrp * qty)}</s> : null}
@@ -183,16 +206,11 @@ function DeliveryGroup({ group, lines, setQty, rules, onAddMore, sellers = null,
 }
 
 function CouponSheet({ open, onClose, coupons, offers, applied, onApply }) {
-  useEffect(() => {
-    if (!open) return;
-    const k = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [open, onClose]);
+  const ref = useDialog(open, onClose);
   return (
     <div className={"ct-sheet-wrap" + (open ? " ct-open" : "")} aria-hidden={!open}>
       <div className="ct-sheet-back" onClick={onClose} />
-      <aside className="ct-sheet" role="dialog" aria-modal="true" aria-label="Coupons">
+      <aside ref={ref} className="ct-sheet" role="dialog" aria-modal="true" aria-label="Coupons">
         <header>
           <h3>Apply coupon</h3>
           <button className="ct-x" onClick={onClose} aria-label="Close"><Icon n="x" size={18} /></button>
@@ -400,7 +418,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
           <section className="ct-card ct-bill">
             {saved > 0 && <div className="ct-saving" key={saved}><Icon n="gift" size={15} />You're saving <Amount value={saved} /> on this order</div>}
             <h2>Payment details</h2>
-            {!priced && <p className="ct-pending">{bill.error ? "We couldn't reach the shop for a total. Try again in a moment." : "Working out your total…"}</p>}
+            {!priced && <p className="ct-pending">{bill.error ? <>We couldn't reach the shop for a total. <button type="button" className="ct-link" onClick={bill.retry}>Try again</button></> : "Working out your total…"}</p>}
             {priced && <dl>
               <div><dt>MRP total</dt><dd><Amount value={mrp} /></dd></div>
               {mrp > items && <div className="ct-green"><dt>Product discount</dt><dd><Amount value={mrp - items} prefix="−" /></dd></div>}
@@ -457,8 +475,12 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
       </div>
 
       <div className="ct-mobile-pay">
-        <div className="ct-topay"><small>To pay</small><Amount value={total} /></div>
-        <button className="ct-primary" disabled={blocked || !!paying} onClick={() => pay("online")}>{paying ? <span className="ct-spin" /> : "Pay online"}</button>
+        {blocked && rules?.[fg] && <p className="ct-blocked ct-mobile-why">Add {money(rules[fg].minOrder - sub[fg])} more to your {one ? "order" : "Quick items"} to continue</p>}
+        <div className="ct-topay"><small>To pay</small>{priced ? <Amount value={total} /> : <span className="ct-amt ct-amt-wait">…</span>}</div>
+        <button className="ct-cod" disabled={blocked || !priced || !!paying} onClick={() => pay("cod")}>
+          {paying === "cod" ? <span className="ct-spin" /> : <><b>Pay cash</b><small>on delivery</small></>}
+        </button>
+        <button className="ct-primary" disabled={blocked || !priced || !!paying} onClick={() => pay("online")}>{paying === "online" ? <span className="ct-spin" /> : "Pay online"}</button>
       </div>
 
       <CouponSheet open={couponOpen} onClose={() => setCouponOpen(false)} coupons={coupons} offers={bill.coupons} applied={couponValid ? coupon : null} onApply={applyCoupon} />

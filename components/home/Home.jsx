@@ -12,7 +12,7 @@
    Pass real data through props (same shape as sampleData.js). Items with an
    `image` URL show the photo; items without one get a drawn placeholder.
    ========================================================================== */
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ProductArt from "./art";
 import { Icon, OpenContext, Rail, SEARCH_WORDS, Thumb, WishContext, flyTo, money, useInView, useRailScroll } from "./shared";
 import AccountPage from "./Account";
@@ -102,18 +102,60 @@ function ModeToggle({ mode, onMode, copy }) {
   );
 }
 
-function StoreHeader({ one = false, unread = 0, notes, onNav, count, mode, onMode, modeText, onCart, onAccount, address, onLoc, locOpen, onSearch, onHome, onOffers, onBuyAgain, route, query }) {
-  const [scrolled, setScrolled] = useState(false);
+/* The rolling word in the search box. Its own tiny piece so the tick does not
+   redraw the whole header, and it stands still for people who ask for less motion. */
+export function SearchHint() {
   const [w, setW] = useState(0);
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 4);
-    on(); window.addEventListener("scroll", on, { passive: true });
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (mq?.matches) return undefined;
     const t = setInterval(() => setW((i) => i + 1), 2600);
-    return () => { window.removeEventListener("scroll", on); clearInterval(t); };
+    return () => clearInterval(t);
   }, []);
   const cur = w % SEARCH_WORDS.length, prev = (cur - 1 + SEARCH_WORDS.length) % SEARCH_WORDS.length;
   return (
-    <header className={"hm-hdr" + (scrolled ? " hm-scrolled" : "")}>
+    <span className="hm-search-ph">Search for '
+      <span className="hm-roll">
+        {SEARCH_WORDS.map((word, i) => (
+          <span key={word} data-s={i === cur ? "in" : i === prev ? "out" : ""}>{word}'</span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function StoreHeader({ one = false, unread = 0, notes, onNav, count, mode, onMode, modeText, onCart, onAccount, address, onLoc, locOpen, onSearch, onHome, onOffers, onBuyAgain, route, query }) {
+  const [scrolled, setScrolled] = useState(false);
+  /* Phones: once the page is scrolled, only the logo row stays stuck at the
+     top; the mode switch and search row fold away (a search button stands in). */
+  const [compact, setCompact] = useState(false);
+  const hdr = useRef(null);
+  const before = useRef(0);
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 860px)");
+    const on = () => {
+      const y = window.scrollY;
+      setScrolled(y > 4);
+      setCompact((c) => {
+        if (!mq?.matches) return false;
+        if (!c && y > 220) { before.current = hdr.current?.offsetHeight || 0; return true; }
+        if (c && y < 60) return false;
+        return c;
+      });
+    };
+    on(); window.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on);
+    return () => { window.removeEventListener("scroll", on); window.removeEventListener("resize", on); };
+  }, []);
+  /* The header got shorter: move the page by the same amount so nothing under it jumps. */
+  useLayoutEffect(() => {
+    if (!compact || !before.current || !hdr.current) return;
+    const d = before.current - hdr.current.offsetHeight;
+    before.current = 0;
+    if (d > 0) window.scrollBy(0, -d);
+  }, [compact]);
+  return (
+    <header ref={hdr} className={"hm-hdr" + (scrolled ? " hm-scrolled" : "") + (compact ? " hm-compact" : "")}>
       <div className="hm-wrap hm-hdr-row">
         <a className="hm-logo" href="/" aria-label="369 Mart home" onClick={(e) => { if (onHome) { e.preventDefault(); onHome(); } }}>
           <Logo />
@@ -130,15 +172,10 @@ function StoreHeader({ one = false, unread = 0, notes, onNav, count, mode, onMod
         <button className="hm-search" onClick={onSearch} aria-label="Search products">
           <Icon n="search" size={18} />
           {query ? <span className="hm-search-q" key={query}>{query}</span> : (
-          <span className="hm-search-ph">Search for '
-            <span className="hm-roll">
-              {SEARCH_WORDS.map((word, i) => (
-                <span key={word} data-s={i === cur ? "in" : i === prev ? "out" : ""}>{word}'</span>
-              ))}
-            </span>
-          </span>)}
+          <SearchHint />)}
         </button>
         <nav className="hm-icons" aria-label="Account">
+          <button className="hm-iconbtn hm-search-mini" aria-label="Search products" onClick={onSearch}><Icon n="search" /></button>
           <button className={"hm-iconbtn hm-hide-sm" + (route === "offers" ? " hm-iconbtn-on" : "")} aria-label="Offers" title="Offers & coupons" onClick={onOffers}><Icon n="pct" /></button>
           <button className={"hm-iconbtn hm-hide-sm" + (route === "buyagain" ? " hm-iconbtn-on" : "")} aria-label="Buy again" title="Buy again" onClick={onBuyAgain}><Icon n="reorder" /></button>
           {notes && <Bell notes={notes} onGo={([v, p]) => v && onNav(v, p ?? null)} onSeeAll={() => onNav("account", "notifications")} />}
@@ -233,7 +270,20 @@ export function Banner({ b, i }) {
 
 export function BannerCarousel({ banners, autoplay = true }) {
   const { ref, edge, by } = useRailScroll();
-  const [paused, setPaused] = useState(false);
+  /* Held still while a finger, the mouse or the keyboard is on it, while the tab
+     is hidden, when the shopper asks for less motion, or after the pause button. */
+  const [why, setWhy] = useState({});
+  const flag = (k, v) => setWhy((s) => (s[k] === v ? s : { ...s, [k]: v }));
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const motion = () => flag("reduce", !!mq?.matches);
+    const vis = () => flag("hidden", document.hidden);
+    motion(); vis();
+    mq?.addEventListener?.("change", motion);
+    document.addEventListener("visibilitychange", vis);
+    return () => { mq?.removeEventListener?.("change", motion); document.removeEventListener("visibilitychange", vis); };
+  }, []);
+  const paused = Object.values(why).some(Boolean);
   useEffect(() => {
     if (!autoplay || paused) return;
     const t = setInterval(() => {
@@ -245,12 +295,22 @@ export function BannerCarousel({ banners, autoplay = true }) {
     return () => clearInterval(t);
   }, [autoplay, paused]); // eslint-disable-line
   return (
-    <section className="hm-banners" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-label="Offers">
+    <section className="hm-banners" aria-label="Offers"
+      onMouseEnter={() => flag("hover", true)} onMouseLeave={() => flag("hover", false)}
+      onTouchStart={() => flag("touch", true)} onTouchEnd={() => flag("touch", false)} onTouchCancel={() => flag("touch", false)}
+      onFocus={() => flag("focus", true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) flag("focus", false); }}>
       <div className="hm-banner-track" ref={ref}>
         {banners.map((b, i) => <Banner key={b.id} b={b} i={i} />)}
       </div>
       {!edge.start && <button className="hm-arrow hm-arrow-l" onClick={() => by(-1)} aria-label="Previous offers"><Icon n="left" size={18} /></button>}
       {!edge.end && <button className="hm-arrow hm-arrow-r" onClick={() => by(1)} aria-label="More offers"><Icon n="right" size={18} /></button>}
+      {autoplay && banners.length > 1 && !why.reduce && (
+        <button className="hm-banner-pause" onClick={() => flag("user", !why.user)} aria-label={why.user ? "Play the offers" : "Pause the offers"} aria-pressed={!!why.user}>
+          {why.user
+            ? <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor" /></svg>
+            : <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor" /></svg>}
+        </button>
+      )}
     </section>
   );
 }
@@ -992,7 +1052,12 @@ export default function Home({
       <main className="hm-wrap hm-main hm-view-home" key={"m" + mode}>
         {feedLoading && !sections.length ? (
           /* Nothing to show yet. A frame, not a guess. */
-          <div className="co-skel" aria-label="Loading the shop"><span /><span /><span /></div>
+          <div className="hm-skel" role="status" aria-label="Loading the shop">
+            <i className="hm-skel-banner" />
+            <div className="hm-skel-tiles">{Array.from({ length: 8 }, (_, k) => <i key={k} />)}</div>
+            <i className="hm-skel-head" />
+            <div className="hm-skel-rail">{Array.from({ length: 7 }, (_, k) => <i key={k} />)}</div>
+          </div>
         ) : feedError && !sections.length ? (
           /* Nothing kept either. Say so plainly and offer the one useful action. */
           <div className="ls-empty" role="alert">

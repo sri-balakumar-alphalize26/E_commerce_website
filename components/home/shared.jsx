@@ -13,6 +13,11 @@ import { modeOf, useBadgeState, useQuickOn, useSellersShown } from "@/lib/delive
    here keep working. What it prints is the shop's answer now, not a rupee
    sign glued to whatever number it was handed - see lib/money.js. */
 import { money } from "@/lib/money";
+import { api } from "@/lib/api";
+
+/* The most of one item a shopper can put in the basket: 12, or fewer when the
+   shop says only a few are left. */
+export const maxOf = (p) => Math.max(1, Math.min(12, p?.low || 12));
 export { money };
 export const SEARCH_WORDS = ["RTX 4060", "Mechanical keyboard", "1TB SSD", "Wi-Fi router", "27 inch monitor", "USB-C cable"];
 
@@ -259,7 +264,7 @@ function landed(tgt) {
   }
 }
 
-export function QtyControl({ qty, onChange, name, id }) {
+export function QtyControl({ qty, onChange, name, id, max = 12 }) {
   const btn = useRef(null);
   const [added, setAdded] = useState(false);
   const timer = useRef(0);
@@ -284,7 +289,7 @@ export function QtyControl({ qty, onChange, name, id }) {
     <div className="hm-stepper" role="group" aria-label={`${name} quantity`}>
       <button onClick={() => onChange(qty - 1)} aria-label="Remove one">−</button>
       <span key={qty} className="hm-stepper-n" aria-live="polite">{qty}</span>
-      <button onClick={() => onChange(Math.min(qty + 1, 12))} aria-label="Add one">+</button>
+      <button onClick={() => onChange(Math.min(qty + 1, max))} disabled={qty >= max} aria-label="Add one" title={qty >= max ? "Most you can order" : undefined}>+</button>
     </div>
   );
 }
@@ -329,18 +334,19 @@ export function Gallery({ p, eager = false }) {
   return (
     <div className="hm-gal" data-count={count}
       onKeyDown={(e) => { if (e.key === "ArrowRight") go(idx + 1, e); if (e.key === "ArrowLeft") go(idx - 1, e); }}>
-      <div className="hm-gal-track" ref={track} onScroll={onScroll} tabIndex={0} aria-roledescription="carousel" aria-label={`${p.name} images`}>
+      <div className="hm-gal-track" ref={track} onScroll={onScroll} aria-roledescription="carousel" aria-label={`${p.name} images`}>
         {imgs.map((src, k) => (
           <div className={"hm-gal-slide" + (k === idx ? " hm-cur" : "")} key={src + k} aria-roledescription="slide" aria-label={`${k + 1} of ${count}`}>
             <img src={small(k)} alt={k === 0 ? p.name : ""} loading={eager && k === 0 ? "eager" : "lazy"} decoding="async" draggable="false" />
           </div>
         ))}
       </div>
-      <button className="hm-gal-btn hm-gal-prev" onClick={(e) => go(idx - 1, e)} disabled={idx === 0} aria-label="Previous image"><Icon n="left" size={14} /></button>
-      <button className="hm-gal-btn hm-gal-next" onClick={(e) => go(idx + 1, e)} disabled={idx === count - 1} aria-label="Next image"><Icon n="right" size={14} /></button>
-      <div className="hm-gal-dots" role="tablist" aria-label="Choose image">
+      <button className="hm-gal-btn hm-gal-prev" onClick={(e) => go(idx - 1, e)} disabled={idx === 0} tabIndex={-1} aria-label="Previous image"><Icon n="left" size={14} /></button>
+      <button className="hm-gal-btn hm-gal-next" onClick={(e) => go(idx + 1, e)} disabled={idx === count - 1} tabIndex={-1} aria-label="Next image"><Icon n="right" size={14} /></button>
+      {/* Mouse and touch only: a keyboard opens the product by its name instead. */}
+      <div className="hm-gal-dots" aria-hidden="true">
         {imgs.map((_, k) => (
-          <button key={k} role="tab" aria-selected={k === idx} aria-label={`Image ${k + 1}`} className={k === idx ? "hm-on" : ""} onClick={(e) => go(k, e)} />
+          <button key={k} tabIndex={-1} aria-label={`Image ${k + 1}`} className={k === idx ? "hm-on" : ""} onClick={(e) => go(k, e)} />
         ))}
       </div>
     </div>
@@ -352,10 +358,31 @@ export function ProductCard({ p, qty, setQty, i }) {
   const [localLiked, setLocalLiked] = useState(false);
   const liked = wish ? wish.has(p.id) : localLiked;
   const setLiked = () => (wish ? wish.toggle(p.id) : setLocalLiked((v) => !v));
-  const [notified, setNotified] = useState(false);
+  const [notify, setNotify] = useState("idle"); /* idle | busy | done | error */
+  const notified = notify === "done";
   const open = useContext(OpenContext);
+  const priced = p.price != null && Number.isFinite(Number(p.price));
+  /* The same "tell me when it's back" the product page saves. With no number
+     on the account, the product page asks for one. */
+  const askAlert = async (e) => {
+    if (notify === "busy" || notified) return;
+    const card = e.currentTarget.closest(".hm-card");
+    setNotify("busy");
+    try {
+      await api("/stock-alert", { method: "POST", body: { product: String(p.id) } });
+      setNotify("done");
+    } catch (err) {
+      if (err?.data?.needPhone) {
+        setNotify("idle");
+        if (open) open(p, card?.querySelector(".hm-card-img")?.getBoundingClientRect());
+        else window.location.href = `/product/${p.id}`;
+        return;
+      }
+      setNotify("error");
+    }
+  };
   const oos = p.stock === 0;
-  const off = p.mrp ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
+  const off = p.mrp && priced ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
   /* The shop's answer for this customer: who sells it, Quick or Express.
      Until it arrives a quiet placeholder holds the place, so the badge never
      says Quick and then flips to Express, and "Sold by" never pushes in late. */
@@ -371,15 +398,16 @@ export function ProductCard({ p, qty, setQty, i }) {
       }}>
       <div className="hm-card-img">
         <Gallery p={p} eager={(i || 0) < 4} />
-        <button className={"hm-heart" + (liked ? " hm-liked" : "")} aria-pressed={liked} aria-label={liked ? "Remove from wishlist" : "Save to wishlist"} onClick={setLiked}>
+        <button className={"hm-heart" + (liked ? " hm-liked" : "")} aria-pressed={liked} aria-label={liked ? `Remove ${p.name} from wishlist` : `Save ${p.name}`} onClick={setLiked}>
           <Icon n="heart" size={18} />
         </button>
         <div className="hm-card-cta">
           {oos ? (
-            <button className={"hm-notify" + (notified ? " hm-done" : "")} onClick={() => setNotified(true)}>
-              <Icon n={notified ? "check" : "bell"} size={13} />{notified ? "We'll notify" : "Notify"}
+            <button className={"hm-notify" + (notified ? " hm-done" : "")} onClick={askAlert} disabled={notify === "busy"} aria-busy={notify === "busy"}
+              aria-label={notified ? `We'll message you when ${p.name} is back` : `Tell me when ${p.name} is back`}>
+              <Icon n={notified ? "check" : "bell"} size={13} />{notified ? "We'll notify" : notify === "busy" ? "Saving…" : notify === "error" ? "Try again" : "Notify"}
             </button>
-          ) : <QtyControl qty={qty} id={p.id} name={p.name} onChange={(n) => setQty(p.id, n)} />}
+          ) : priced ? <QtyControl qty={qty} id={p.id} name={p.name} max={maxOf(p)} onChange={(n) => setQty(p.id, n)} /> : null}
         </div>
         {off >= 10 && !oos && !p.tag && <span className="hm-off">{off}% OFF</span>}
         {p.tag && <span className="hm-off hm-new">{p.tag}</span>}
@@ -393,8 +421,8 @@ export function ProductCard({ p, qty, setQty, i }) {
           ? <div className="hm-seller" title={`Sold by ${badge.seller.name}`}>Sold by {badge.seller.name}</div>
           : !ready && sellersRoom ? <div className="hm-seller" aria-hidden="true"><span className="hm-wait hm-wait-seller" /></div> : null}
         <div className="hm-price">
-          <b>{money(p.price)}</b>
-          {p.mrp ? <s>{money(p.mrp)}</s> : null}
+          {priced ? <b><bdi dir="ltr">{money(p.price)}</bdi></b> : <span className="hm-ask">Price on request</span>}
+          {p.mrp && priced ? <s><bdi dir="ltr">{money(p.mrp)}</bdi></s> : null}
           {p.perUnit && <small>({p.perUnit})</small>}
         </div>
         <div className="hm-meta">

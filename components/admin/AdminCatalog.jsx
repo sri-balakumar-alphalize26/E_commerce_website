@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import { useResource } from "@/lib/useFetch";
-import { Avatar, Drawer, Empty, Icon, Search, Select, SortMenu, Switch, Tabs } from "./AdminUI";
+import { Avatar, Confirm, Drawer, Empty, Icon, Search, Select, SortMenu, Switch, Tabs } from "./AdminUI";
 import ProductEditor, { PhotoViewer } from "./ProductEditor";
 import AddressForm from "../home/AddressForm";
 import { PhoneInput } from "../signin/SignIn";
@@ -441,7 +441,9 @@ export function CustomersSection({ initialQ = "", onOpenTicket }) {
               <tbody>
                 {rows.map((c, i) => {
                   return (
-                    <tr key={c.id} style={{ "--i": i % 12 }} className={open?.id === c.id ? "ad-row-open" : ""} onClick={(e) => { if (!e.target.closest("button")) setOpen(c); }}>
+                    <tr key={c.id} style={{ "--i": i % 12 }} className={"ad-row-click" + (open?.id === c.id ? " ad-row-open" : "")} tabIndex={0} aria-label={`Open ${c.name}`}
+                      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(c); } }}
+                      onClick={(e) => { if (!e.target.closest("button")) setOpen(c); }}>
                       <td><span className="ad-cell-person"><Avatar name={c.name} size={32} tone="ad-a-blue" /><span><b>{c.name}</b><small>{c.joined ? `Joined ${dateYear(c.joined)}` : ""}</small>{!!c.tags?.length && <span className="ad-cust-rowtags">{c.tags.map((t) => <span key={t.id} className={"ad-pill ad-t-" + tagTone(t)}>{t.name}</span>)}</span>}</span></span></td>
                       <td><small>{c.email}<br />{c.phone}</small></td>
                       <td><small>{c.area || "—"}</small></td>
@@ -499,6 +501,7 @@ function CustomerTags({ userId, tags, onSaved }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [askTag, setAskTag] = useState(null); // the tag waiting on "Remove this tag?"
   const all = data?.tags || [];
   const on = new Set(tags.map((t) => t.id));
   const q = text.trim().toLowerCase();
@@ -529,7 +532,7 @@ function CustomerTags({ userId, tags, onSaved }) {
         {tags.map((t) => (
           <span key={t.id} className={"ad-pill ad-t-" + tagTone(t) + " ad-cust-tag"}>
             {t.name}
-            <button type="button" aria-label={`Remove ${t.name}`} disabled={busy} onClick={() => remove(t)}>×</button>
+            <button type="button" aria-label={`Remove ${t.name}`} disabled={busy} onClick={() => setAskTag(t)}>×</button>
           </span>
         ))}
         {!picking && <button type="button" className="ad-cust-tag-add" onClick={() => setPicking(true)}>+ Add tag</button>}
@@ -548,6 +551,10 @@ function CustomerTags({ userId, tags, onSaved }) {
           </ul>
         </div>
       )}
+      {askTag && (
+        <Confirm danger title={`Remove the tag “${askTag.name}”?`} text="It comes off this customer only. You can add it again later." confirmLabel="Remove tag" cancelLabel="Keep it"
+          onCancel={() => setAskTag(null)} onConfirm={() => { const t = askTag; setAskTag(null); remove(t); }} />
+      )}
     </section>
   );
 }
@@ -558,6 +565,7 @@ function CustomerNotes({ userId, notes, onSaved }) {
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(null); // {id, text} of the note being changed
   const [busy, setBusy] = useState(false);
+  const [askDel, setAskDel] = useState(null); // the note waiting on "Delete this note?"
   const [error, setError] = useState("");
   const run = async (path, opts, clear) => {
     setBusy(true); setError("");
@@ -608,7 +616,7 @@ function CustomerNotes({ userId, notes, onSaved }) {
                 )}
                 {n.mine && (
                   <button type="button" aria-label="Delete note" disabled={busy}
-                    onClick={() => run(`/admin/customers/${userId}/notes/${n.id}`, { method: "DELETE" })}>
+                    onClick={() => setAskDel(n)}>
                     <Icon n="trash" size={13} />
                   </button>
                 )}
@@ -616,6 +624,10 @@ function CustomerNotes({ userId, notes, onSaved }) {
             </li>
           ))}
         </ul>
+      )}
+      {askDel && (
+        <Confirm danger title="Delete this note?" text="The note is removed for everyone on the team." confirmLabel="Delete note" cancelLabel="Keep it"
+          onCancel={() => setAskDel(null)} onConfirm={() => { const n = askDel; setAskDel(null); run(`/admin/customers/${userId}/notes/${n.id}`, { method: "DELETE" }); }} />
       )}
     </section>
   );

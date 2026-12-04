@@ -46,7 +46,7 @@ function Row({ n, now, onOpen }) {
     <button className={"bl-row" + (n.read ? "" : " bl-unread")} onClick={onOpen}>
       <span className={"bl-ic bl-t-" + n.type}><Icon n={NOTE_IC[n.type] || "bell"} size={16} /></span>
       <span className="bl-txt"><b>{n.title}</b><small>{n.text}</small><em>{n.at ? ago(n.at, now) : ""}</em></span>
-      {!n.read && <i className="bl-dot" aria-label="Unread" />}
+      {!n.read && <><i className="bl-dot" aria-hidden="true" /><span className="bl-sr">Unread</span></>}
     </button>
   );
 }
@@ -59,10 +59,28 @@ export default function Bell({ notes, onGo, onSeeAll }) {
   const push = usePush(true);
   const wrap = useRef(null);
   const seen = useRef(null);
+  const [markMsg, setMarkMsg] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  /* On phones the panel and the new-message card sit just under the real header. */
+  const [top, setTop] = useState(null);
+  const measure = () => {
+    const h = wrap.current?.closest("header")?.getBoundingClientRect();
+    setTop(h && h.bottom > 0 ? Math.round(h.bottom) + 8 : null);
+  };
 
   useEffect(() => setOfferOff(offerHidden()), []);
 
   /* Close on a click elsewhere or Escape. */
+  /* "2m ago" stays true while the panel is open. */
+  useEffect(() => {
+    if (!open) { setMarkMsg(""); return undefined; }
+    setNow(Date.now());
+    measure();
+    const t = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, [open]); // eslint-disable-line
+  useEffect(() => { if (toast) measure(); }, [toast]); // eslint-disable-line
+
   useEffect(() => {
     if (!open) return;
     const away = (e) => { if (!wrap.current?.contains(e.target)) setOpen(false); };
@@ -103,7 +121,11 @@ export default function Bell({ notes, onGo, onSeeAll }) {
     setToast(null);
     onGo?.(n.go || []);
   };
-  const now = Date.now();
+  const markAll = async () => {
+    setMarkMsg("");
+    const ok = await send("/notifications/read", { method: "POST", body: { all: true } });
+    setMarkMsg(ok ? "All marked as read" : "Couldn't mark them as read. Please try again.");
+  };
   const list = all.slice(0, SHOWN);
 
   return (
@@ -115,13 +137,14 @@ export default function Bell({ notes, onGo, onSeeAll }) {
       </button>
 
       {open && (
-        <div className="bl-panel" role="dialog" aria-label="Notifications">
+        <div className="bl-panel" role="dialog" aria-label="Notifications" style={top ? { "--bl-top": top + "px" } : undefined}>
           <div className="bl-head">
             <b>Notifications</b>
-            <button className="bl-link" disabled={!unread} onClick={() => send("/notifications/read", { method: "POST", body: { all: true } })}>
+            <button className="bl-link" disabled={!unread} onClick={markAll}>
               <Icon n="check" size={14} />Mark all read
             </button>
           </div>
+          {markMsg && <p className={"bl-msg" + (markMsg.startsWith("Couldn") ? " bl-msg-err" : "")} role="status">{markMsg}</p>}
           {!offerOff && <PushOffer push={push} compact onClose={() => { hideOffer(); setOfferOff(true); }} />}
           <div className="bl-list">
             {list.length ? list.map((n) => <Row key={n.id} n={n} now={now} onOpen={() => go(n)} />) : (
@@ -133,11 +156,13 @@ export default function Bell({ notes, onGo, onSeeAll }) {
       )}
 
       {toast && (
-        <button className="bl-toast" onClick={() => go(toast)} role="status">
-          <span className={"bl-ic bl-t-" + toast.type}><Icon n={NOTE_IC[toast.type] || "bell"} size={16} /></span>
-          <span className="bl-txt"><b>{toast.title}</b><small>{toast.text}</small></span>
-          <span className="bl-toast-x" role="button" aria-label="Close" onClick={(e) => { e.stopPropagation(); setToast(null); }}><Icon n="x" size={14} /></span>
-        </button>
+        <div className="bl-toast" role="status" style={top ? { "--bl-top": top + "px" } : undefined}>
+          <button className="bl-toast-open" onClick={() => go(toast)}>
+            <span className={"bl-ic bl-t-" + toast.type}><Icon n={NOTE_IC[toast.type] || "bell"} size={16} /></span>
+            <span className="bl-txt"><b>{toast.title}</b><small>{toast.text}</small></span>
+          </button>
+          <button className="bl-toast-x" aria-label="Close" onClick={() => setToast(null)}><Icon n="x" size={14} /></button>
+        </div>
       )}
     </div>
   );

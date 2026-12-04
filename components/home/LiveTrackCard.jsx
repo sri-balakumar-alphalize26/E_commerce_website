@@ -68,7 +68,7 @@ export default function LiveTrackCard({ track, address }) {
     : !track.show_rider ? "Your parcel is on its way. The rider shows here on the last stretch."
     : !rider ? "Waiting for the rider's location…" : "";
 
-  if (failed || (!home && !rider && !shop)) return null;
+  if (!home && !rider && !shop) return null;
 
   const mapProps = {
     rider, home, shop, route, stale, follow,
@@ -83,17 +83,19 @@ export default function LiveTrackCard({ track, address }) {
   return (
     <div className={"ot-live" + (stale ? " ot-live-stale" : "")}>
       <div className="ot-live-stage">
-        {useBackup
+        {/* Both maps failed: the words and the arrival time below still show. */}
+        {failed ? <div className="ot-live-nomap" role="status"><Icon n="pin" size={18} />Map unavailable right now</div>
+          : useBackup
           ? <LiveMapLeaflet {...mapProps} onFail={() => setFailed(true)} />
           : <LiveMapGL {...mapProps} fixOn={track.fix_on} onFail={() => { glBroken = true; setUseBackup(true); }} />}
         <span className="ot-live-pill">
           {stale ? <><Icon n="info" size={13} />Signal lost — showing last known spot</>
             : moving ? <><i className="ot-live-dot" />Live · {track.label}</> : track.label}
         </span>
-        {!follow && (rider || home) && (
+        {!failed && !follow && (rider || home) && (
           <button className="ot-live-recentre" onClick={() => setFollow(true)}><Icon n="pin" size={14} />Re-centre</button>
         )}
-        {moving && straight && (rider || shop) && home && <span className="ot-live-approx">Straight line · approximate</span>}
+        {!failed && moving && straight && (rider || shop) && home && <span className="ot-live-approx">Straight line · approximate</span>}
       </div>
       <div className="ot-live-bar">
         <span><b>{track.label}</b>{eta && <small>{eta}</small>}</span>

@@ -40,7 +40,7 @@
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 }
 .hm-gal-dots button {
-  width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px; background: #b7c3cc;
+  position: relative; width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px; background: #b7c3cc;
   transition: width 320ms var(--hm-spring), background-color 240ms;
 }
 .hm-gal-dots button.hm-on { width: 16px; background: var(--hm-blue); }
@@ -78,7 +78,7 @@ html.sr-lock, html.lp-lock { overflow: hidden; }
 .sr-roll > span { grid-area: 1 / 1; line-height: 1.4em; opacity: 0; transform: translateY(90%); transition: transform 460ms var(--hm-ease), opacity 360ms; }
 .sr-roll > span[data-s="in"] { opacity: 1; transform: none; }
 .sr-roll > span[data-s="out"] { transform: translateY(-90%); }
-.sr-clear { flex: none; width: 24px; height: 24px; border: 0; border-radius: 50%; background: #e8eef3; color: var(--hm-ink) !important; display: grid; place-items: center; animation: hm-pop 260ms var(--hm-spring); }
+.sr-clear { position: relative; flex: none; width: 24px; height: 24px; border: 0; border-radius: 50%; background: #e8eef3; color: var(--hm-ink) !important; display: grid; place-items: center; animation: hm-pop 260ms var(--hm-spring); }
 .sr-esc { flex: none; border: 1px solid var(--hm-line); background: #fff; border-radius: 6px; padding: 6px 8px; font-size: 12px; font-weight: 600; color: var(--hm-muted) !important; }
 .sr-backbtn { display: none; flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; place-items: center; }
 .sr-sheet .sr-backbtn { display: grid; }
@@ -125,7 +125,7 @@ html.sr-lock, html.lp-lock { overflow: hidden; }
 .sr-row-txt b { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sr-row-txt mark { background: none; color: var(--hm-blue); font-weight: 700; }
 .sr-row-txt small { font-size: 12px; color: var(--hm-muted); }
-.sr-row-price { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
+.sr-row-price { flex: none; white-space: nowrap; unicode-bidi: isolate; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
 .sr-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 28px 12px; color: var(--hm-muted); text-align: center; animation: hm-rise 320ms var(--hm-ease); }
 .sr-empty b { color: var(--hm-ink); font-size: 15px; margin-top: 6px; }
 
@@ -159,6 +159,7 @@ html.sr-lock, html.lp-lock { overflow: hidden; }
 .lp-map-txt { position: absolute; left: 16px; bottom: 12px; display: flex; flex-direction: column; line-height: 1.2; }
 .lp-map-txt small { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
 .lp-map-txt b { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; animation: lp-roll 420ms var(--hm-ease) both; }
+.lp-x::after, .sr-clear::after, .hm-gal-dots button::after { content: ""; position: absolute; inset: -9px; }
 .lp-x { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.18); color: #fff !important; display: grid; place-items: center; }
 .lp-x:hover { background: rgba(255, 255, 255, 0.3); }
 
@@ -183,7 +184,9 @@ html.sr-lock, html.lp-lock { overflow: hidden; }
 .lp-pin-row:focus-within { border-color: var(--hm-blue); box-shadow: 0 0 0 3px rgba(10, 120, 171, 0.12); }
 .lp-pin-row input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0 12px; font: inherit; font-size: 15px; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
 .lp-pin-row input::placeholder { letter-spacing: 0; color: #9aabb8; }
-.lp-pin-row button { flex: none; min-width: 78px; border: 0; background: var(--hm-navy); color: #fff !important; font-weight: 700; font-size: 13.5px; display: grid; place-items: center; }
+.lp-pin-row button { flex: none; min-width: 78px; border: 0; background: var(--hm-navy); color: #fff !important; font-weight: 700; font-size: 13.5px; display: grid; place-items: center; cursor: pointer; transition: background-color 160ms; }
+.lp-pin-row button:hover:not(:disabled) { background: #083a57; }
+.lp-pin-row button:focus-visible { outline: 2px solid var(--hm-orange); outline-offset: -3px; }
 .lp-shake { animation: si-shake-lp 420ms var(--hm-ease); border-color: var(--hm-red); }
 .lp-spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.4); border-top-color: #fff; animation: ct-spin 700ms linear infinite; }
 .lp-result { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; font-weight: 600; animation: hm-rise 300ms var(--hm-ease); }
@@ -232,3 +235,9 @@ html.sr-lock, html.lp-lock { overflow: hidden; }
   .sr-root *, .lp-root *, .hm-gal * { animation: none !important; transition: none !important; }
   .sr-block, .sr-stagger > * { opacity: 1 !important; transform: none !important; }
 }
+
+/* Search: the product name is a button, so a keyboard can open it too. */
+.sr-open { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 4px; }
+.sr-open:hover { text-decoration: underline; }
+.sr-open:focus-visible { outline: 2px solid var(--hm-blue); outline-offset: 2px; }
+.hm-notify:disabled { cursor: progress; opacity: 0.75; }

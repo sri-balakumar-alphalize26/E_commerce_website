@@ -18,6 +18,7 @@ import { listable } from "./catalog";
 import { useRules } from "./Cart";
 import { fmtPlaced } from "./orderState";
 import { NavContext, routeToPath } from "./nav";
+import { useDialog } from "@/lib/useDialog";
 import { useResource } from "@/lib/useFetch";
 import { useQuickOn } from "@/lib/delivery";
 import { absorb, cards } from "@/lib/products";
@@ -38,6 +39,17 @@ export function SkeletonCard({ i = 0 }) {
       <div className="sk sk-line sk-short" />
       <div className="sk sk-line" />
       <div className="sk sk-line sk-mid" />
+    </div>
+  );
+}
+
+/* Loading a category: grey shapes the size of the banner, the tile row and the grid. */
+export function BrowseSkel({ tiles = true }) {
+  return (
+    <div className="ls-skel" role="status" aria-label="Loading">
+      <i className="ls-skel-hero" />
+      {tiles && <div className="ls-skel-tiles">{Array.from({ length: 6 }, (_, k) => <i key={k} />)}</div>}
+      <div className="ls-grid">{Array.from({ length: 8 }, (_, k) => <SkeletonCard key={k} i={k} />)}</div>
     </div>
   );
 }
@@ -143,10 +155,11 @@ export function useProductFilters(items) {
     let min = Infinity, max = 0, hasQuick = false, hasExpress = false;
     items.forEach((p) => {
       brands[p.brand] = (brands[p.brand] || 0) + 1;
-      min = Math.min(min, p.price); max = Math.max(max, p.price);
+      /* a product with no price yet ("Price on request") has no place on the price slider */
+      if (Number.isFinite(p.price)) { min = Math.min(min, p.price); max = Math.max(max, p.price); }
       hasQuick = hasQuick || (!p.delivery && p.stock !== 0); hasExpress = hasExpress || !!p.delivery;
     });
-    if (!items.length) { min = 0; max = 0; }
+    if (min === Infinity) { min = 0; max = 0; }
     return { brands: Object.entries(brands).sort((a, b) => b[1] - a[1]), min, max, hasQuick, hasExpress };
   }, [sig]); // eslint-disable-line
 
@@ -166,22 +179,22 @@ export function useProductFilters(items) {
   const results = useMemo(() => {
     let r = items.filter((p) =>
       (!f.brands.length || f.brands.includes(p.brand)) &&
-      p.price >= f.price[0] && p.price <= f.price[1] &&
+      (Number.isFinite(p.price) ? p.price >= f.price[0] && p.price <= f.price[1] : !priceOn) &&
       p.off >= f.discount && p.rating >= f.rating &&
       (!f.inStock || p.stock !== 0) &&
       /* nothing in stock is never Quick */
       (f.delivery === "any" || (f.delivery === "quick" ? !p.delivery && p.stock !== 0 : !!p.delivery)));
     const by = {
       popular: (a, b) => b.popularity - a.popularity,
-      "price-asc": (a, b) => a.price - b.price,
-      "price-desc": (a, b) => b.price - a.price,
+      "price-asc": (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || 0,
+      "price-desc": (a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity) || 0,
       discount: (a, b) => b.off - a.off,
       rating: (a, b) => b.rating - a.rating,
     }[sort];
     if (by) r = [...r].sort(by);
     /* out of stock always last */
     return [...r.filter((p) => p.stock !== 0), ...r.filter((p) => p.stock === 0)];
-  }, [items, f, sort]);
+  }, [items, f, sort, priceOn]);
 
   const chips = [
     ...f.brands.map((b) => [b, () => setF({ brands: f.brands.filter((x) => x !== b) })]),
@@ -199,41 +212,33 @@ export function useProductFilters(items) {
 export function Listing({ items, cart, setQty, heading, sub, loading: busy, emptyTitle = "No products match these filters", emptyText, onEmptyAction, emptyAction, query }) {
   const { sig, facets, f, setF, clear, sort, setSort, pulse, active, results, chips } = useProductFilters(items);
   const [shown, setShown] = useState(PAGE);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!!busy);
   const [sheet, setSheet] = useState(null); // "filter" | "sort" | null
   const sentinel = useRef(null);
   const top = useRef(null);
 
   useEffect(() => { setShown(PAGE); }, [pulse, sig]);
-  /* A caller that fetches its own list tells us when it is waiting. The timer
-     is only for lists that are already in hand. */
-  useEffect(() => {
-    if (busy !== undefined) { setLoading(busy); return; }
-    setLoading(true); const t = setTimeout(() => setLoading(false), 450); return () => clearTimeout(t);
-  }, [sig, busy]);
+  /* A caller that fetches its own list tells us when it is waiting. A list
+     already in hand shows at once - no pretend wait. */
+  useEffect(() => { setLoading(!!busy); }, [sig, busy]);
 
   /* infinite scroll */
-  const [more, setMore] = useState(false);
+  const more = false; /* the next page is already in hand, so nothing to wait for */
   useEffect(() => {
     const el = sentinel.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting && shown < results.length && !more && !loading) {
-        setMore(true);
-        setTimeout(() => { setShown((s) => s + PAGE); setMore(false); }, 550);
+        /* the rows are already here: show the next page straight away */
+        setShown((s) => s + PAGE);
       }
     }, { rootMargin: "300px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, [shown, results.length, more, loading]);
 
-  useEffect(() => {
-    if (!sheet) return;
-    const k = (e) => e.key === "Escape" && setSheet(null);
-    document.documentElement.classList.add("ls-lock");
-    window.addEventListener("keydown", k);
-    return () => { window.removeEventListener("keydown", k); document.documentElement.classList.remove("ls-lock"); };
-  }, [sheet]);
+  /* focus in, Tab kept inside, Escape closes, focus back, page held still */
+  const sheetRef = useDialog(!!sheet, () => setSheet(null));
 
   const filters = <Filters facets={facets} f={{ ...f, active }} setF={setF} onClear={clear} />;
 
@@ -275,7 +280,7 @@ export function Listing({ items, cart, setQty, heading, sub, loading: busy, empt
           </div>
         ) : (
           <>
-            <div className="ls-grid" key={pulse}>
+            <div className="ls-grid">
               {results.slice(0, shown).map((p, i) => <ProductCard key={p.id} p={p} i={i % PAGE} qty={cart[p.id] || 0} setQty={setQty} />)}
               {more && Array.from({ length: 4 }, (_, k) => <SkeletonCard key={"m" + k} i={k} />)}
             </div>
@@ -295,7 +300,7 @@ export function Listing({ items, cart, setQty, heading, sub, loading: busy, empt
       </div>
       {sheet && (
         <div className="ls-sheet-wrap" onClick={() => setSheet(null)}>
-          <div className={"ls-sheet ls-sheet-" + sheet} role="dialog" aria-modal="true" aria-label={sheet === "sort" ? "Sort" : "Filters"} onClick={(e) => e.stopPropagation()}>
+          <div ref={sheetRef} className={"ls-sheet ls-sheet-" + sheet} role="dialog" aria-modal="true" aria-label={sheet === "sort" ? "Sort" : "Filters"} onClick={(e) => e.stopPropagation()}>
             <span className="ls-grab" />
             {sheet === "sort" ? (
               <div className="ls-sortlist">
@@ -352,7 +357,7 @@ export function CategoryPage({ slug, subSlug, cart, setQty }) {
       </div>
     );
   }
-  if (!c && loading) return <div className="co-skel" aria-label="Loading"><span /><span /><span /></div>;
+  if (!c && loading) return <BrowseSkel />;
   if (!c) return <NotFoundView title="Category not found" text="The category you're looking for doesn't exist." />;
 
   const pick = (s) => {
@@ -446,7 +451,7 @@ export function AllCategoriesPage() {
       </div>
     );
   }
-  if (!cats.length && loading) return <div className="co-skel" aria-label="Loading"><span /><span /><span /></div>;
+  if (!cats.length && loading) return <BrowseSkel tiles={false} />;
 
   return (
     <div className="allc-page">
@@ -555,16 +560,17 @@ function FilterBar({ F, onAll }) {
   const [phone, setPhone] = useState(false);
   /* the popover is portalled to .hm-page so the sticky toolbar's stacking context can't trap it under the header */
   const barRef = useRef(null);
+  /* Phone: a bottom sheet (modal, page held still). Wider screens: a light
+     popover - focus goes in and Escape closes it, but the page still scrolls
+     (and scrolling closes it). */
+  const popRef = useDialog(!!open, () => setOpen(null), { lock: phone });
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(null);
-    const key = (e) => e.key === "Escape" && close();
     const onScroll = () => { if (!phone) close(); };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", close);
-    window.addEventListener("keydown", key);
-    if (phone) document.documentElement.classList.add("ls-lock");
-    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", close); window.removeEventListener("keydown", key); document.documentElement.classList.remove("ls-lock"); };
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", close); };
   }, [open, phone]);
   const toggle = (k, e) => {
     if (open?.k === k) return setOpen(null);
@@ -650,7 +656,7 @@ function FilterBar({ F, onAll }) {
       </div>
       {open && body && barRef.current && createPortal(
         <div className={"sp-pop-wrap" + (phone ? " sp-pop-phone" : "")} onClick={() => setOpen(null)}>
-          <div className="sp-pop" role="dialog" aria-label={titles[open.k]} style={place} onClick={(e) => e.stopPropagation()}>
+          <div ref={popRef} className="sp-pop" role="dialog" aria-modal={phone ? "true" : undefined} aria-label={titles[open.k]} style={place} onClick={(e) => e.stopPropagation()}>
             {phone && <span className="ls-grab" />}
             <div className="sp-pop-head"><b>{titles[open.k]}</b><button onClick={() => setOpen(null)} aria-label="Close"><Icon n="x" size={16} /></button></div>
             {body}
@@ -669,17 +675,10 @@ function FilterBar({ F, onAll }) {
 }
 
 function FilterDrawer({ F, onClose }) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const k = (e) => e.key === "Escape" && closeRef.current();
-    document.documentElement.classList.add("ls-lock");
-    window.addEventListener("keydown", k);
-    return () => { window.removeEventListener("keydown", k); document.documentElement.classList.remove("ls-lock"); };
-  }, []);
+  const ref = useDialog(true, onClose);
   return (
     <div className="sp-drawer-wrap" onClick={onClose}>
-      <aside className="sp-drawer" role="dialog" aria-modal="true" aria-label="All filters" onClick={(e) => e.stopPropagation()}>
+      <aside ref={ref} className="sp-drawer" role="dialog" aria-modal="true" aria-label="All filters" onClick={(e) => e.stopPropagation()}>
         <button className="sp-drawer-x" onClick={onClose} aria-label="Close filters"><Icon n="x" size={18} /></button>
         <div className="ls-sheet-body"><Filters facets={F.facets} f={{ ...F.f, active: F.active }} setF={F.setF} onClear={F.clear} /></div>
         <div className="ls-sheet-foot">
@@ -697,7 +696,7 @@ export function SearchResults({ q, cart, setQty, mode = "quick" }) {
   /* The corpus is what the shop returned for this search, not whatever the
      browser happens to be holding - which could only ever find what was
      already on screen. */
-  const { data, loading: fetching, error: searchError } = useResource(term ? `/search?q=${encodeURIComponent(term)}` : null, { enabled: !!term, deps: [term] });
+  const { data, loading: fetching, error: searchError, reload: retrySearch } = useResource(term ? `/search?q=${encodeURIComponent(term)}` : null, { enabled: !!term, deps: [term] });
   const { data: catalog } = useResource("/catalog");
   const all = useMemo(() => cards(data?.items), [data]);
   useEffect(() => { if (all.length) absorb(all); }, [all]);
@@ -753,6 +752,20 @@ export function SearchResults({ q, cart, setQty, mode = "quick" }) {
     return (
       <div className="sp-page">
         <div className="ls-grid sp-grid">{Array.from({ length: 10 }, (_, k) => <SkeletonCard key={k} i={k} />)}</div>
+      </div>
+    );
+  }
+
+  /* The shop could not be reached: that is not "no results". */
+  if (term && !total && searchError) {
+    return (
+      <div className="sp-page">
+        <div className="ls-empty sp-empty" role="alert">
+          <div className="ls-empty-art"><ProductArt art="Router" color="#1f3b4d" /></div>
+          <h3>Couldn&apos;t reach the store</h3>
+          <p>Check your connection and try again.</p>
+          <button className="ls-primary" onClick={() => retrySearch()}>Try again</button>
+        </div>
       </div>
     );
   }
@@ -823,7 +836,7 @@ export function SearchResults({ q, cart, setQty, mode = "quick" }) {
           </div>
         ) : (
           <>
-            <div className="ls-grid sp-grid" key={F.pulse}>
+            <div className="ls-grid sp-grid">
               {F.results.slice(0, shown).map((p, i) => <ProductCard key={p.id} p={p} i={i % PAGE} qty={cart[p.id] || 0} setQty={setQty} />)}
             </div>
             {shown < F.results.length ? (

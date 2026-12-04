@@ -18,16 +18,19 @@
   border-right: 1px solid #d5dee5; font-size: 15px; font-weight: 600; color: var(--hm-ink); pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
-.af-pre-field input { padding-left: calc(13px + var(--af-pre, 3) * 1ch + 19px); font-variant-numeric: tabular-nums; }
+/* the prefix is bold and the digits are not, so give each prefix character
+   a little more than one digit's width, plus the hairline and its gap */
+.af-pre-field input { padding-left: calc(13px + var(--af-pre, 3) * 1.2ch + 22px); font-variant-numeric: tabular-nums; }
 .af-pre-field > span { top: 13px; font-size: 11px; font-weight: 600; }
 
 /* the areas India Post knows for this pincode, one tap each */
 .af-areas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; animation: hm-rise 260ms var(--hm-ease) both; }
 .af-areas small { flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--hm-muted); }
 .af-areas button {
-  height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid #d5dee5; background: #fff;
+  min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #d5dee5; background: #fff;
   font: inherit; font-size: 12.5px; font-weight: 600; color: var(--hm-ink); cursor: pointer; transition: border-color 160ms, background-color 160ms;
 }
+.af-areas button:focus-visible { outline: 3px solid rgba(10, 120, 171, 0.45); outline-offset: 2px; }
 .af-areas button:hover { border-color: var(--hm-blue); background: #eaf5fb; color: var(--hm-blue-d, var(--hm-navy)); }
 
 /* ---- searchable picker (Country, State): Pick.jsx ----
@@ -41,9 +44,9 @@
 .af-pick-btn:focus-visible, .af-pick.af-open .af-pick-btn { border-color: var(--hm-blue); box-shadow: 0 0 0 4px rgba(10, 120, 171, 0.12); }
 .af-pick-btn:disabled { cursor: progress; background: var(--hm-soft); color: var(--hm-muted); }
 .af-pick-val { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.af-pick-val.af-ph { color: #8594a0; }
+.af-pick-val.af-ph { color: #5f6e7a; }
 .af-pick-hint { flex: none; font-size: 13px; font-weight: 600; color: var(--hm-muted); font-variant-numeric: tabular-nums; }
-.af-pick-chev { flex: none; margin-top: -14px; color: #8594a0; transition: transform 220ms var(--hm-ease); }
+.af-pick-chev { flex: none; margin-top: -14px; color: #5f6e7a; transition: transform 220ms var(--hm-ease); }
 .af-pick.af-open .af-pick-chev { transform: rotate(180deg); color: var(--hm-blue); }
 .af-pick > span { top: 13px; font-size: 11px; font-weight: 600; }
 .af-pick.af-open > span { color: var(--hm-blue); }
@@ -58,7 +61,7 @@
 }
 .af-pop.af-up { transform-origin: bottom center; }
 @keyframes af-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
-.af-pop-find { flex: none; display: flex; align-items: center; gap: 8px; margin: 8px; padding: 0 12px; height: 42px; border-radius: 10px; background: var(--hm-soft); color: #8594a0; }
+.af-pop-find { flex: none; display: flex; align-items: center; gap: 8px; margin: 8px; padding: 0 12px; height: 42px; border-radius: 10px; background: var(--hm-soft); color: #5f6e7a; }
 .af-pop-find:focus-within { box-shadow: inset 0 0 0 1.5px var(--hm-blue); color: var(--hm-blue); }
 .af-pop-find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 14.5px; color: var(--hm-ink); }
 .af-pop-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 6px 8px; list-style: none; }
@@ -128,4 +131,11 @@
 .pp-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; font-size: 13.5px; color: var(--hm-muted, #64757f); }
 .pp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pp-gap { flex: 1; }
+/* on a narrow phone "Use my location" takes its own row and Cancel and
+   "Use this spot" share the next one, instead of each stacking alone */
+@media (max-width: 380px) {
+  .pp-gap { display: none; }
+  .pp-actions > button { flex: 1 1 0; min-width: 0; padding-inline: 12px; }
+  .pp-actions > button:first-child { flex-basis: 100%; }
+}
 @media (max-width: 560px) { .pp-map { height: 260px; } }

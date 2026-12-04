@@ -28,6 +28,7 @@ import { openChat } from "./support";
 import { useAction, useResource } from "@/lib/useFetch";
 import { useQuickOn } from "@/lib/delivery";
 import { addressText } from "@/lib/address";
+import { useDialog } from "@/lib/useDialog";
 import { EARN_WHEN, pointsText } from "./points";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -44,15 +45,11 @@ const linePrice = (o, byId, id) => o.snap?.[id]?.price ?? byId[id]?.price ?? 0;
 function Sheet({ title, onClose, children, foot, wide }) {
   const [out, setOut] = useState(false);
   const close = () => { if (reduced()) return onClose(); setOut(true); setTimeout(onClose, 260); };
-  useEffect(() => {
-    const k = (e) => e.key === "Escape" && close();
-    window.addEventListener("keydown", k);
-    document.documentElement.classList.add("ls-lock");
-    return () => { window.removeEventListener("keydown", k); document.documentElement.classList.remove("ls-lock"); };
-  }); // eslint-disable-line
+  /* Focus inside, Tab kept inside, Escape closes, counted scroll lock. */
+  const box = useDialog(true, close);
   return createPortal(
     <div className={"ot-sheet-wrap" + (out ? " ot-out" : "")} onClick={close}>
-      <section className={"ot-sheet" + (wide ? " ot-wide" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <section ref={box} className={"ot-sheet" + (wide ? " ot-wide" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <span className="ot-grab" />
         <header><h3>{title}</h3><button className="ot-x" onClick={close} aria-label="Close"><Icon n="x" size={16} /></button></header>
         <div className="ot-sheet-body">{typeof children === "function" ? children(close) : children}</div>
@@ -210,13 +207,14 @@ function CancelSheet({ o, onClose, onConfirm }) {
   const [note, setNote] = useState("");
   const cod = o.method === "cod";
   const paid = cod ? 0 : o.paid ?? o.total;
-  const [to, setTo] = useState("source");
+  /* Where the money goes is the shop's setting, not a choice here. */
+  const toWallet = o.refundsTo === "wallet";
   return (
     <Sheet title="Cancel order" onClose={onClose}
       foot={(close) => (
         <>
           <button className="ot-ghost" onClick={close}>Keep order</button>
-          <button className="ot-danger" disabled={!reason || (reason === "Other" && note.trim().length < 3)} onClick={() => { onConfirm({ reason: reason === "Other" ? note.trim() : reason, refundTo: cod ? null : to, amount: paid }); close(); }}>Cancel order</button>
+          <button className="ot-danger" disabled={!reason || (reason === "Other" && note.trim().length < 3)} onClick={() => { onConfirm({ reason: reason === "Other" ? note.trim() : reason, amount: paid }); close(); }}>Cancel order</button>
         </>
       )}>
       <p className="ot-lead">Why are you cancelling? This helps us improve.</p>
@@ -232,8 +230,9 @@ function CancelSheet({ o, onClose, onConfirm }) {
         <div className="ot-refund-pick">
           <b>Refund {m(paid)} to</b>
           <div className="ot-chips">
-            <button className={to === "source" ? "ot-on" : ""} onClick={() => setTo("source")}><Icon n="card" size={15} />{o.pay || "Original payment"}<small>3–5 working days</small></button>
-            <button className={to === "wallet" ? "ot-on" : ""} onClick={() => setTo("wallet")}><Icon n="wallet" size={15} />369 Wallet<small>Instant</small></button>
+            {toWallet
+              ? <button className="ot-on" type="button" disabled><Icon n="wallet" size={15} />369 Wallet<small>Instant</small></button>
+              : <button className="ot-on" type="button" disabled><Icon n="card" size={15} />{o.pay || "Original payment"}<small>3–5 working days</small></button>}
           </div>
         </div>
       )}
@@ -255,6 +254,8 @@ function RateCard({ o, byId, name, onSubmit }) {
   const [tip, setTip] = useState(0);
   const [comment, setComment] = useState("");
   const [sent, setSent] = useState(!!o.rating);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const v = hover || stars;
   const pool = stars >= 4 ? GOOD : BAD;
   if (sent) {
@@ -306,7 +307,14 @@ function RateCard({ o, byId, name, onSubmit }) {
             </div>
           )}
           <textarea className="ot-note" rows={2} maxLength={300} placeholder="Add a comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} />
-          <button className="ot-primary ot-block" onClick={() => { onSubmit({ stars, tags, items, tip, comment: comment.trim(), at: Date.now() }); setSent(true); }}>Submit feedback</button>
+          {err && <p className="ot-fine" role="alert"><Icon n="info" size={14} />{err}</p>}
+          {/* Thanks only once the shop has it; a failed send keeps the form to try again. */}
+          <button className="ot-primary ot-block" disabled={busy} onClick={async () => {
+            setBusy(true); setErr("");
+            const ok = await onSubmit({ stars, tags, items, tip, comment: comment.trim(), at: Date.now() });
+            setBusy(false);
+            if (ok) setSent(true); else setErr("We couldn't send your feedback. Please try again.");
+          }}>{busy ? "Sending…" : err ? "Try again" : "Submit feedback"}</button>
         </div>
       </div>
     </section>
@@ -375,7 +383,7 @@ function ReturnSheet({ o, byId, onClose, onSubmit }) {
         {step === 2 && (
           <>
             <div className="ot-choice">
-              <button className={mode === "refund" ? "ot-on" : ""} onClick={() => setMode("refund")}><Icon n="wallet" size={20} /><b>Refund {m(amount)}</b><small>To {o.method === "cod" ? "369 Wallet" : o.pay || "original payment"}</small></button>
+              <button className={mode === "refund" ? "ot-on" : ""} onClick={() => setMode("refund")}><Icon n="wallet" size={20} /><b>Refund {m(amount)}</b><small>To {o.refundsTo === "wallet" ? "369 Wallet" : o.pay || "original payment"}</small></button>
               <button className={mode === "replace" ? "ot-on" : ""} onClick={() => setMode("replace")}><Icon n="reorder" size={20} /><b>Replace items</b><small>Same items, delivered with pickup</small></button>
             </div>
             <span className="ot-sub">Pickup slot</span>
@@ -458,6 +466,15 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
   const [toast, setToast] = useState("");
   const [otpShown, setOtpShown] = useState(false);
   const [subPick, setSubPick] = useState({}); // replacement offer id -> the option picked
+  /* Clock for the replacement countdown, ticked every 30 s while an offer is open. */
+  const [now, setNow] = useState(() => Date.now());
+  const offerOpen = (o.substitutes || []).some((x) => x.state === "offered");
+  useEffect(() => {
+    if (!offerOpen) return undefined;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, [offerOpen]);
   const rateRef = useRef(null);
   const flash = (m) => { setToast(m); clearTimeout(flash.t); flash.t = setTimeout(() => setToast(""), 2600); };
 
@@ -500,6 +517,7 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
           {!cancelled && s.key === "delivered" && <div ref={rateRef}><RateCard o={o} byId={byId} name={name} onSubmit={async (r) => {
             const sent = await ask("/rate", { stars: r.stars, tags: r.tags, comment: r.comment, tip: r.tip });
             flash(sent ? (r.tip ? `Thanks! ${m(r.tip)} tip sent` : "Thanks for your feedback") : act.error?.message || "We couldn't send that just now");
+            return !!sent;
           }} /></div>}
           {ret && <ReturnTracker ret={ret} cur={o.currency} />}
           {/* An item ran out and the shop offers something else: the customer
@@ -508,7 +526,7 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
             const options = x.options?.length ? x.options : [{ id: 0, name: x.offered, image: x.offeredImage, youPay: x.youPay, shopPays: x.shopPays, difference: x.difference }];
             const chosen = options.find((p) => p.id === subPick[x.id]) || options[0];
             return (
-              <section key={x.id} className="ot-card ot-sub">
+              <section key={x.id} className="ot-card ot-subst">
                 <h3 className="ot-h3">{options.length > 1 ? `Choose a replacement (${options.length} options)` : "Choose a replacement"}</h3>
                 <p className="ot-sub-was"><s>{x.qty} × {x.was}</s> is out of stock.</p>
                 <div className="ot-sub-opts" role="radiogroup" aria-label="Replacements">
@@ -518,12 +536,12 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
                       {p.image ? <img src={p.image} alt="" /> : <span className="ot-mini"><Icon n="box" size={16} /></span>}
                       <span><b>{x.qty} × {p.name}</b>
                         <small>{p.shopPays > 0 ? `You pay ${m(p.youPay * x.qty)} — no extra, we cover ${m(p.shopPays)}`
-                          : p.difference > 0 ? `You pay ${m(p.youPay * x.qty)} — ${m(p.difference)} ${o.method === "cod" ? "less at the door" : "back to your 369 Wallet"}`
+                          : p.difference > 0 ? `You pay ${m(p.youPay * x.qty)} — ${m(p.difference)} ${o.method === "cod" ? "less at the door" : o.refundsTo === "wallet" ? "back to your 369 Wallet" : `back to ${o.pay || "your original payment"}`}`
                           : `You pay ${m(p.youPay * x.qty)} — same as before`}</small></span>
                     </button>
                   ))}
                 </div>
-                <p className="ot-fine"><Icon n="clock" size={14} />Answer within {Math.max(0, Math.round((x.deadline - Date.now()) / 60000))} min, or we'll refund the item.</p>
+                <p className="ot-fine"><Icon n="clock" size={14} />{x.deadline - now > 0 ? `Answer within ${Math.max(1, Math.round((x.deadline - now) / 60000))} min, or we'll refund the item.` : "Time's up — we'll refund the item."}</p>
                 <div className="ot-sub-act">
                   <button className="ot-primary" disabled={act.busy}
                     onClick={async () => flash((await ask(`/substitute/${x.id}`, { accept: true, product_id: chosen.id || undefined })) ? "Replacement added" : act.error?.message || "We couldn't save that")}>
@@ -602,7 +620,7 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
               {(o.removed || []).map((g, i) => (
                 <li key={"gone" + i} className="ot-removed" style={{ "--i": o.items.length + i }}>
                   <span className="ot-mini" aria-hidden="true"><Icon n="box" size={16} /></span>
-                  <span><b><s>{g.name}</s></b><small>Removed — {g.reason || "Out of stock"}{g.refund ? ` · ${m(g.refund)} refunded to your 369 Wallet` : ""}</small></span>
+                  <span><b><s>{g.name}</s></b><small>Removed — {g.reason || "Out of stock"}{g.refund ? (g.refundTo === "wallet" ? ` · ${m(g.refund)} refunded to your 369 Wallet` : ` · ${m(g.refund)} back to ${o.pay || "your original payment"} in 3–5 working days`) : ""}</small></span>
                 </li>
               ))}
             </ul>
@@ -636,8 +654,12 @@ export default function OrderTrack({ order: o, byId, onChanged, onBack, onReceip
         <CancelSheet o={o} onClose={() => setSheet(null)} onConfirm={async (c) => {
           const done = await ask("/cancel", { reason: c.reason });
           if (!done) { flash(act.error?.message || "We couldn't cancel that just now"); return; }
-          if (c.refundTo === "wallet" && c.amount) onRefundWallet?.(c.amount);
-          flash(c.refundTo === "wallet" ? `Order cancelled · ${m(c.amount)} added to wallet` : "Order cancelled");
+          /* Where it really went, from the shop's answer. */
+          const back = done?.order?.cancel;
+          if (back?.refundTo === "wallet" && back.amount) onRefundWallet?.(back.amount);
+          flash(back?.refundTo === "wallet" && back.amount ? `Order cancelled · ${m(back.amount)} added to wallet`
+            : back?.amount ? `Order cancelled · ${m(back.amount)} back to ${o.pay || "your payment"} in 3–5 working days`
+            : "Order cancelled");
         }} />
       )}
       {sheet === "return" && (

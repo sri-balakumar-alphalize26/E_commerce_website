@@ -105,8 +105,12 @@
 .mc-row-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .mc-row-txt small { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-row-txt b { font-size: 13.5px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.mc-step { display: flex; align-items: center; height: 28px; border-radius: 8px; background: rgba(0, 0, 0, 0.16); overflow: hidden; }
+.mc-step { display: flex; align-items: center; height: 28px; border-radius: 8px; background: rgba(0, 0, 0, 0.16); }
 .mc-step button { width: 26px; height: 100%; border: 0; background: none; color: #fff; font: inherit; font-size: 16px; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
+.mc-step button { position: relative; }
+.mc-step button:first-child { border-radius: 8px 0 0 8px; } .mc-step button:last-child { border-radius: 0 8px 8px 0; }
+/* a 40px finger target around the small button, without changing its look */
+.mc-step button::after { content: ""; position: absolute; inset: -6px -7px; }
 .mc-step button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
 .mc-step button:disabled { opacity: 0.4; }
 .mc-step span { min-width: 18px; text-align: center; font-size: 13px; font-weight: 800; animation: hm-bump 300ms var(--hm-spring); }
@@ -140,6 +144,11 @@
 
 /* keep other bottom UI clear of the pill */
 .hm-free { bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); }
+/* tablets: the centred free-delivery pill and the cart pill on the right
+   would meet, so the free-delivery one rides above the cart pill */
+@media (min-width: 561px) and (max-width: 900px) {
+  .hm-free { bottom: calc(env(safe-area-inset-bottom, 0px) + 94px); }
+}
 
 @media (max-width: 560px) {
   .mc-pill { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); justify-content: flex-start; }
@@ -147,6 +156,14 @@
   .mc-panel { right: 8px; left: 8px; width: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); max-height: calc(100vh - 90px); }
   .hm-free { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
   .mc-checkout > span:first-child { font-size: 13px; }
+}
+/* narrow phones: the name gets the full width, stepper and price go under it */
+@media (max-width: 380px) {
+  .mc-row > div { grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "img txt txt" "img step price"; row-gap: 6px; }
+  .mc-row-img { grid-area: img; }
+  .mc-row-txt { grid-area: txt; }
+  .mc-step { grid-area: step; justify-self: start; }
+  .mc-price { grid-area: price; }
 }
 
 @keyframes mc-sheen { 0%, 70% { background-position: -200% 0; } 100% { background-position: 200% 0; } }

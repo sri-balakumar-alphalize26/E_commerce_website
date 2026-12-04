@@ -16,15 +16,21 @@ export default function LiveMapLeaflet({ rider, home, shop, route, approx, stale
   const box = useRef(null);
   const view = useRef(null); // { L, map, layers, fitted }
   const [ready, setReady] = useState(false);
+  const [tilesDown, setTilesDown] = useState(false);
 
   /* The map itself, once. */
   useEffect(() => {
     let off = false;
     loadLeaflet().then((L) => {
       if (off || !box.current || view.current) return;
-      const map = L.map(box.current, { zoomControl: false, scrollWheelZoom: false, attributionControl: true });
+      /* On touch screens one finger scrolls the page, not the map; pinch still zooms. */
+      const touch = !!window.matchMedia?.("(pointer: coarse)").matches;
+      const map = L.map(box.current, { zoomControl: false, scrollWheelZoom: false, attributionControl: true, dragging: !touch, tap: false });
       map.attributionControl.setPrefix(false);
-      L.tileLayer(TILES.url, TILES.options).addTo(map);
+      L.tileLayer(TILES.url, TILES.options)
+        .on("tileerror", () => setTilesDown(true))
+        .on("load", () => setTilesDown(false))
+        .addTo(map);
       L.control.zoom({ position: "bottomright" }).addTo(map);
       map.on("dragstart", () => onDrag());
       view.current = { L, map, layers: {}, fitted: false };
@@ -68,5 +74,10 @@ export default function LiveMapLeaflet({ rider, home, shop, route, approx, stale
     }
   }, [ready, key, follow]); // eslint-disable-line
 
-  return <div className="ot-live-map" ref={box} role="region" aria-label={label} />;
+  return (
+    <>
+      <div className="ot-live-map" ref={box} role="region" aria-label={label} />
+      {tilesDown && <span className="ot-live-maperr" role="status">Map can't load right now</span>}
+    </>
+  );
 }

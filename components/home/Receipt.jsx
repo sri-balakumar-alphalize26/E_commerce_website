@@ -61,6 +61,8 @@ function ReceiptPaper({ order, byId, paperRef, torn }) {
   const time = when.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }).toUpperCase();
   const cod = order.method === "cod";
   const cur = order.currency; /* what this order was charged in, not what the shop quotes today */
+  /* the same "saved" as checkout: discount, coupon and points off */
+  const saved = (b.mrp - b.items) + (b.couponOff || 0) + (b.pointsOff || 0);
   return (
     <div className="rc-paper" ref={paperRef} style={{ clipPath: edges(torn) }}>
       <div className="rc-top">
@@ -80,7 +82,8 @@ function ReceiptPaper({ order, byId, paperRef, torn }) {
       <hr />
       <ul className="rc-items">
         {order.items.map(([id, q]) => {
-          const p = byId[id] || order.snap?.[id];
+          /* what was charged (the order's own copy) before today's catalogue */
+          const p = order.snap?.[id] || byId[id];
           if (!p) return null;
           return <li key={id}><span>{q}X {p.name}</span><span>{money(p.price * q, cur)}</span></li>;
         })}
@@ -96,11 +99,11 @@ function ReceiptPaper({ order, byId, paperRef, torn }) {
       </dl>
       <hr className="rc-solid" />
       <div className="rc-total"><span>{cod ? "TO PAY ON DELIVERY" : "TOTAL PAID"}</span><span>{money(order.paid || order.total, cur)}</span></div>
-      {order.bill.mrp - order.bill.items + (b.couponOff || 0) > 0 && <p className="rc-saved">YOU SAVED {money(order.bill.mrp - order.bill.items + (b.couponOff || 0), cur)} ON THIS ORDER</p>}
+      {saved > 0 && <p className="rc-saved">YOU SAVED {money(saved, cur)} ON THIS ORDER</p>}
       <div className="rc-deliver">
         <b>DELIVER TO {order.address?.label?.toUpperCase()}</b>
         <span>{addressText(order.address)}</span>
-        <span>{order.slot}</span>
+        {order.slot ? <span>{order.slot}</span> : null}
       </div>
       <p className="rc-thanks">THANK YOU FOR SHOPPING!</p>
       <Barcode value={order.txn} />
@@ -265,7 +268,7 @@ export default function ReceiptPrinter({ order, byId, onTrack, onShop }) {
 
       <div className="rc-copy">
         <h1 key={phase === "torn" ? "t" : "p"}>{phase === "torn" ? "Receipt saved to your orders" : cod ? "Order placed" : "Payment successful"}</h1>
-        <p>{phase === "torn" ? `Order ${order.id} · ${order.slot}` : phase === "printed" ? "You're all set — keep a copy or tear it off." : "You're all set — now let the receipt roll!"}</p>
+        <p>{phase === "torn" ? `Order ${order.id}${order.slot ? ` · ${order.slot}` : ""}` : phase === "printed" ? "You're all set — keep a copy or tear it off." : "You're all set — now let the receipt roll!"}</p>
       </div>
 
       <div className="rc-actions">

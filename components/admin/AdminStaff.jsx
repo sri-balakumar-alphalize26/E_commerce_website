@@ -79,7 +79,9 @@ export function StaffSection({ flash }) {
               <thead><tr><th>Name</th><th>Role</th><th>Also</th>{showReviewer && <th>Reviewer</th>}<th>Shops</th><th>Last sign-in</th><th /></tr></thead>
               <tbody>
                 {rows.map((r, i) => (
-                  <tr key={r.id} style={{ "--i": i % 12 }} onClick={(e) => { if (!e.target.closest("button")) setEdit({ ...r, companies: r.companies.map((c) => c.id) }); }}>
+                  <tr key={r.id} style={{ "--i": i % 12 }} className="ad-row-click" tabIndex={0} aria-label={`Edit ${r.name}`}
+                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setEdit({ ...r, companies: r.companies.map((c) => c.id) }); } }}
+                    onClick={(e) => { if (!e.target.closest("button")) setEdit({ ...r, companies: r.companies.map((c) => c.id) }); }}>
                     <td><b>{r.name}{r.me ? " (you)" : ""}</b><br /><small>{r.email}</small></td>
                     <td><span className={"ad-pill ad-t-" + (TONE[r.role] || "grey")}><i />{label(r.role)}</span></td>
                     <td><small>{[r.accountant && "Accountant", r.rider && "Rider"].filter(Boolean).join(", ") || "—"}</small></td>

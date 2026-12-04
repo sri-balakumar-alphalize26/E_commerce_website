@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./shared";
+import { useDialog } from "@/lib/useDialog";
 
 /* A review file's address as the browser reaches it: Odoo's /369mart/... goes
    through the shop's own /api/mart/..., which streams photo paths as they are. */
@@ -47,10 +48,11 @@ export default function Lightbox({ items, start = 0, onClose, strip = false, lab
   const count = items.length;
   const go = (d) => setI((n) => (n + d + count) % count);
   const touch = useRef(null);
+  /* focus in, Tab kept inside, Escape closes, focus back, page held still */
+  const ref = useDialog(count > 0, onClose);
   useEffect(() => {
     const k = (e) => {
-      if (e.key === "Escape") { e.stopPropagation(); onClose(); }
-      else if (e.key === "ArrowRight" && count > 1) { e.stopPropagation(); go(1); }
+      if (e.key === "ArrowRight" && count > 1) { e.stopPropagation(); go(1); }
       else if (e.key === "ArrowLeft" && count > 1) { e.stopPropagation(); go(-1); }
     };
     window.addEventListener("keydown", k, true);
@@ -59,7 +61,7 @@ export default function Lightbox({ items, start = 0, onClose, strip = false, lab
   if (typeof document === "undefined" || !count) return null;
   const item = items[Math.min(i, count - 1)];
   return createPortal(
-    <div className={"lb" + (strip ? " lb-with-strip" : "")} role="dialog" aria-modal="true" aria-label={item.label || label} onClick={onClose}
+    <div ref={ref} className={"lb" + (strip ? " lb-with-strip" : "")} role="dialog" aria-modal="true" aria-label={item.label || label} onClick={onClose}
       onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
       onTouchEnd={(e) => {
         const from = touch.current; touch.current = null;
@@ -70,7 +72,7 @@ export default function Lightbox({ items, start = 0, onClose, strip = false, lab
       {count > 1 && <span className="lb-count">{i + 1} / {count}</span>}
       <figure className="lb-stage" onClick={(e) => e.stopPropagation()}>
         {item.kind === "video"
-          ? <video key={item.src} src={item.src} controls autoPlay playsInline />
+          ? <video key={item.src} src={item.src} controls playsInline preload="metadata" />
           : item.kind === "embed"
             ? <iframe key={item.src} className="lb-embed" src={item.src} title={item.label || "Video"}
                 allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />

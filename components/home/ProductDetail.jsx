@@ -294,7 +294,7 @@ function BoughtTogether({ p, items, cart, setQty }) {
                   <span className="pd-fbt-box"><Icon n="check" size={11} /></span>
                   <span className="pd-fbt-name">{k === 0 && <em>This item · </em>}{x.name}</span>
                 </label>
-                <b className="pd-fbt-price">{money(x.price)}{x.stock === 0 && <small> · out of stock</small>}</b>
+                <b className="pd-fbt-price">{x.price == null ? "Price on request" : money(x.price)}{x.stock === 0 && <small> · out of stock</small>}</b>
               </div>
             </Fragment>
           ))}
@@ -334,7 +334,7 @@ function PackSizes({ p, variants, cart, onVariant }) {
               onPointerEnter={() => preload(galleryOf(v))}
               onClick={() => v.id !== p.id && onVariant?.(v)}>
               <b>{v.size}</b>
-              <span className="pd-size-price">{money(v.price)}{v.mrp ? <s>{money(v.mrp)}</s> : null}</span>
+              <span className="pd-size-price">{v.price == null ? "Price on request" : money(v.price)}{v.mrp && v.price != null ? <s>{money(v.mrp)}</s> : null}</span>
               {v.stock === 0 ? <small className="pd-size-note">Out of stock</small> : vo ? <small className="pd-size-off">{vo}% off</small> : per ? <small className="pd-size-note">{per}</small> : <small className="pd-size-note">&nbsp;</small>}
               {cart[v.id] ? <i className="pd-size-in" aria-label={`${cart[v.id]} in cart`}>{cart[v.id]}</i> : null}
             </button>
@@ -547,7 +547,7 @@ function CompareTable({ p, details, rating, ratingCount, others, cart, setQty })
             </tr>
           </thead>
           <tbody>
-            <tr><th scope="row">Price</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}><b>{money(c.card.price)}</b></td>)}</tr>
+            <tr><th scope="row">Price</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}><b>{c.card.price == null ? "Price on request" : money(c.card.price)}</b></td>)}</tr>
             <tr><th scope="row">Rating</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}>{c.rating != null ? <>★ {Number(c.rating).toFixed(1)} <small>({c.ratingCount})</small></> : "—"}</td>)}</tr>
             <tr><th scope="row">Delivery</th>{cols.map((c) => <td key={c.card.id} className={c.me ? "pd-compare-me" : ""}>{deliveryLine(c.card, null, one) || "—"}</td>)}</tr>
             {shown.map((k) => (
@@ -576,13 +576,14 @@ function CompareTable({ p, details, rating, ratingCount, others, cart, setQty })
 function Showcase({ blocks }) {
   if (!blocks?.length) return null;
   return (
-    <section className="pd-show" aria-labelledby="pd-show-h">
-      <h2 id="pd-show-h">From the manufacturer</h2>
-      <div className="pd-show-grid">
+    <section className="pd-maker" aria-labelledby="pd-maker-h">
+      <h2 id="pd-maker-h">From the manufacturer</h2>
+      <div className="pd-maker-grid">
         {blocks.map((b, k) => (
-          <figure key={k} className={"pd-show-blk" + (b.width === "half" ? " pd-show-half" : "")}>
+          <figure key={k} className={"pd-maker-blk" + (b.width === "half" ? " pd-maker-half" : "")}>
             {b.caption ? <figcaption>{b.caption}</figcaption> : null}
-            <img src={b.src} alt={b.caption || ""} loading="lazy" />
+            <img src={b.src} alt={b.caption || ""} loading="lazy" decoding="async"
+              width={Number(b.w || b.imgWidth) || undefined} height={Number(b.h || b.imgHeight) || undefined} />
           </figure>
         ))}
       </div>
@@ -689,13 +690,13 @@ function NotifyMe({ productId }) {
           </span>
         </label>
         {error ? <p className="pd-notify-err" role="alert">{error}</p> : rule ? <small>{mobileHint(rule)}</small> : null}
-        <button className="pd-notify" type="submit" disabled={state === "busy"}><Icon n="bell" size={16} />Notify me</button>
+        <button className="pd-notify" type="submit" disabled={state === "busy"} aria-busy={state === "busy"}><Icon n="bell" size={16} />{state === "busy" ? "Sending…" : "Notify me"}</button>
       </form>
     );
   }
   return (
     <>
-      <button className="pd-notify" disabled={state === "busy"} onClick={() => send(false)}><Icon n="bell" size={16} />Notify me</button>
+      <button className="pd-notify" disabled={state === "busy"} aria-busy={state === "busy"} onClick={() => send(false)}><Icon n="bell" size={16} />{state === "busy" ? "Sending…" : "Notify me"}</button>
       {error ? <p className="pd-notify-err" role="alert">{error}</p> : null}
     </>
   );
@@ -783,6 +784,8 @@ export default function ProductDetail({
   /* How many to add, before any are in the basket: 1 up to 12, or what is
      left when only a few are. */
   const maxQty = Math.max(1, Math.min(12, p.low || 12));
+  /* No price from the shop yet: say so, and offer no Add button. */
+  const priced = p.price != null && Number.isFinite(Number(p.price));
   const [pick, setPick] = useState(1);
   useEffect(() => setPick(1), [p.id]);
 
@@ -823,7 +826,7 @@ export default function ProductDetail({
                 <span className={"pd-mode " + (quick ? "pd-quick" : "pd-express")}>
                   <Icon n={quick ? "bolt" : "truck"} size={12} className={quick ? "hm-fill" : ""} />{line}
                 </span>
-              ) : null) : <span className="pd-mode pd-mode-wait" aria-label="Checking delivery" />}
+              ) : null) : <span className="pd-mode pd-mode-wait" role="status" aria-label="Checking delivery" />}
               {badge?.cargo && !oos ? <span className="pd-cargo">Cargo</span> : null}
               <span className="pd-actions">
                 <button className={"pd-round" + (liked ? " pd-liked" : "")} onClick={() => wish?.toggle(ownId)} aria-pressed={!!liked} aria-label={liked ? "Remove from My List" : "Save to My List"}>
@@ -852,13 +855,13 @@ export default function ProductDetail({
             {badge?.maybe && !quick ? <p className="pd-maybe">May come today, when a rider is free.</p> : null}
             {d.rating != null && (
               <button className="pd-rating" onClick={() => { setOpen((o) => ({ ...o, reviews: true })); document.getElementById("pd-reviews")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-                <b>{d.rating.toFixed(1)}</b><Stars value={d.rating} /><span>({d.ratingCount.toLocaleString("en-IN")} ratings)</span>
+                <b>{d.rating.toFixed(1)}</b><Stars value={d.rating} /><span>({d.ratingCount.toLocaleString()} ratings)</span>
               </button>
             )}
 
             <div className="pd-price">
-              <b key={"p" + p.id} className={variants.length > 1 ? "pd-roll" : undefined}>{money(p.price)}</b>
-              {p.mrp ? <><s>MRP {money(p.mrp)}</s><em key={"o" + p.id}>{off}% OFF</em></> : <small>MRP incl. of all taxes</small>}
+              {priced ? <b key={"p" + p.id} className={variants.length > 1 ? "pd-roll" : undefined}><bdi dir="ltr">{money(p.price)}</bdi></b> : <b className="pd-ask">Price on request</b>}
+              {!priced ? null : p.mrp ? <><s>MRP <bdi dir="ltr">{money(p.mrp)}</bdi></s><em key={"o" + p.id}>{off}% OFF</em></> : <small>MRP incl. of all taxes</small>}
             </div>
             {p.low ? <p className="pd-low">Only {p.low} left — order soon</p> : null}
             {attrs.length > 0 && variants.length > 1
@@ -866,13 +869,15 @@ export default function ProductDetail({
               : variants.length > 1 && <PackSizes p={p} variants={variants} cart={cart} onVariant={onVariant} />}
             {p.hasVariants && !variants.length && (optionsFailed
               ? <p className="pd-var-wait">Couldn't load the options. <button className="pd-link" onClick={onRetryOptions}>Try again</button></p>
-              : <p className="pd-var-wait">Loading the options…</p>)}
+              : <p className="pd-var-wait pd-var-loading" role="status">Loading the options…</p>)}
 
             <TrustBadges badges={trust} />
 
             <div className="pd-cta">
               {oos ? (
                 <NotifyMe key={p.id} productId={p.id} />
+              ) : !priced ? (
+                <p className="pd-var-wait">Ask us for the price of this item.</p>
               ) : (
                 <>
                   {qty === 0 && (
@@ -889,7 +894,7 @@ export default function ProductDetail({
                       <div className="pd-stepper" role="group" aria-label="Quantity">
                         <button onClick={() => setQty(p.id, qty - 1)} aria-label="Remove one">−</button>
                         <span key={qty}>{qty} in cart</span>
-                        <button onClick={() => setQty(p.id, Math.min(12, qty + 1))} aria-label="Add one">+</button>
+                        <button onClick={() => setQty(p.id, Math.min(maxQty, qty + 1))} disabled={qty >= maxQty} title={qty >= maxQty ? "Most you can order" : undefined} aria-label="Add one">+</button>
                       </div>
                     )}
                     {onBuyNow && <button className="pd-buynow" onClick={() => onBuyNow(p, qty || pick)}>Buy Now</button>}
@@ -952,7 +957,7 @@ export default function ProductDetail({
               <div>
                 <div className="pd-rev-body">
                   {d.rating != null && <div className="pd-rev-summary">
-                    <div className="pd-rev-score"><b>{d.rating.toFixed(1)}</b><Stars value={d.rating} size={16} /><small>{d.ratingCount.toLocaleString("en-IN")} ratings</small></div>
+                    <div className="pd-rev-score"><b>{d.rating.toFixed(1)}</b><Stars value={d.rating} size={16} /><small>{d.ratingCount.toLocaleString()} ratings</small></div>
                     <div className="pd-bars">
                       {d.dist.map((pct, k) => (
                         <div key={k} className="pd-bar" style={{ "--p": pct / 100, "--k": k }}><span>{5 - k}★</span><i><em /></i><small>{pct}%</small></div>

@@ -33,6 +33,8 @@ export default function LiveMapGL({ rider, home, shop, route, approx, stale, fix
   const box = useRef(null);
   const view = useRef(null); // { ml, map, pins, fitted }
   const [ready, setReady] = useState(false);
+  /* Map squares not arriving (offline, the map service down). */
+  const [tilesDown, setTilesDown] = useState(false);
   /* Where the scooter is drawn right now, and the glide it is on. */
   const motion = useRef({ at: null, heading: 0, target: 0, fixMs: 0, glideMs: undefined, frame: 0 });
 
@@ -62,6 +64,8 @@ export default function LiveMapGL({ rider, home, shop, route, approx, stale, fix
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
+        /* On phones one finger scrolls the page; two fingers move the map. */
+        cooperativeGestures: typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches,
         /* The credits stay written out, on phones too: OpenStreetMap asks for it. */
         attributionControl: { compact: false },
       });
@@ -69,7 +73,11 @@ export default function LiveMapGL({ rider, home, shop, route, approx, stale, fix
       map.keyboard.disableRotation();
       map.addControl(new ml.NavigationControl({ showCompass: false }), "bottom-right");
       map.on("dragstart", () => onDrag());
-      map.on("error", (e) => { if (!view.current && !e?.sourceId) give_up(); });
+      map.on("error", (e) => {
+        if (!view.current && !e?.sourceId) give_up();
+        else if (e?.sourceId || e?.tile) setTilesDown(true);
+      });
+      map.on("data", (e) => { if (e?.dataType === "source" && e?.tile) setTilesDown(false); });
       timer = setTimeout(give_up, STYLE_WAIT_MS);
 
       map.once("styledata", async () => {
@@ -224,5 +232,10 @@ export default function LiveMapGL({ rider, home, shop, route, approx, stale, fix
     }
   }, [ready, frameKey, follow]); // eslint-disable-line
 
-  return <div className="ot-live-map" ref={box} role="region" aria-label={label} />;
+  return (
+    <>
+      <div className="ot-live-map" ref={box} role="region" aria-label={label} />
+      {tilesDown && <span className="ot-live-maperr" role="status">Map can't load right now</span>}
+    </>
+  );
 }

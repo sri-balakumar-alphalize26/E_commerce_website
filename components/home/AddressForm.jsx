@@ -8,7 +8,7 @@
    pincode asks the shop for its city, state and post-office areas and fills
    in whatever the shopper has not typed themselves.
    ========================================================================== */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Pick from "./Pick";
 import PinPicker from "./PinPicker";
 import { api } from "@/lib/api";
@@ -159,11 +159,21 @@ export default function AddressForm({ initial, meta: startMeta, me, onSave, onCa
     return x;
   };
 
+  /* A refused save takes the shopper to the first field that needs fixing. */
+  const formRef = useRef(null);
+  const uid = useId();
+  const showFirstBad = () => requestAnimationFrame(() => {
+    const el = formRef.current?.querySelector(".co-err input, .co-err button, .co-error");
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (el.focus) el.focus({ preventScroll: true });
+  });
+
   const save = async (e) => {
     e.preventDefault();
     const x = check();
     setErr(x);
-    if (Object.keys(x).length) return;
+    if (Object.keys(x).length) { showFirstBad(); return; }
     setSaving(true);
     const body = {
       label: d.label, name: d.name.trim(), phone: d.phone, alt: d.alt,
@@ -190,6 +200,7 @@ export default function AddressForm({ initial, meta: startMeta, me, onSave, onCa
     if (r?.error) {
       const f = FIELD[r.error.field] || r.error.field;
       setErr(f && f in { ...d, state: 1, country: 1 } ? { [f]: r.error.message } : { form: r.error.message || "Could not save that address. Try again." });
+      showFirstBad();
     }
   };
 
@@ -200,9 +211,10 @@ export default function AddressForm({ initial, meta: startMeta, me, onSave, onCa
       <input value={d[k]} placeholder=" "
         onChange={(e) => set(k, mobile ? cleanMobile(e.target.value, meta?.phone)
           : digits ? e.target.value.replace(/\D/g, "").slice(0, digits) : e.target.value)}
-        inputMode={digits ? "numeric" : undefined} autoComplete={ac} aria-invalid={!!err[k]} />
+        type={mobile ? "tel" : "text"} inputMode={mobile ? "tel" : digits ? "numeric" : undefined} autoComplete={ac}
+        aria-invalid={!!err[k]} aria-describedby={err[k] ? `${uid}-${k}-err` : undefined} />
       <span>{label}</span>
-      {err[k] && <em key={err[k]}>{err[k]}</em>}
+      {err[k] && <em key={err[k]} id={`${uid}-${k}-err`}>{err[k]}</em>}
     </label>
   );
 
@@ -218,7 +230,7 @@ export default function AddressForm({ initial, meta: startMeta, me, onSave, onCa
     value: String(st.id), label: st.name, hint: st.code, search: `${st.name} ${st.code}`.toLowerCase(),
   })), [states]);
   return (
-    <form className="co-addr-form af-form" onSubmit={save} noValidate>
+    <form ref={formRef} className="co-addr-form af-form" onSubmit={save} noValidate>
       <div className="af-top">
         <div className="co-chips" role="radiogroup" aria-label="Address type">
           {LABELS.map((l) => (
@@ -233,7 +245,7 @@ export default function AddressForm({ initial, meta: startMeta, me, onSave, onCa
           placeholder="Loading countries…" searchLabel="Search country or code, e.g. +91" error={err.country} />
         {field("name", "Full name", { ac: "name" })}
         {field("phone", "Mobile number", { digits: phoneLen || 15, ac: "tel-national", prefix: dial, mobile: true })}
-        {field("alt", "Alternate mobile (optional)", { digits: phoneLen || 15, ac: "off", prefix: dial, mobile: true })}
+        {field("alt", "Alternate mobile (optional)", { digits: phoneLen || 15, ac: "tel-national", prefix: dial, mobile: true })}
         <div className="af-pin">
           {field("pin", "Postcode", { digits: pinLen || 10, ac: "postal-code" })}
           {look?.busy && <span className="af-hint"><i className="af-spin" />Finding your area…</span>}
@@ -255,7 +267,7 @@ export default function AddressForm({ initial, meta: startMeta, me, onSave, onCa
             disabled={!meta} placeholder={meta ? "Select state" : "Loading…"} searchLabel="Search state"
             error={err.state} />
         ) : <span />}
-        <div className="co-span2">{field("landmark", requireLandmark ? "Landmark" : "Landmark (optional)", { ac: "off" })}</div>
+        <div className="co-span2">{field("landmark", requireLandmark ? "Landmark" : "Landmark (optional)", { ac: "address-line3" })}</div>
         <div className="co-span2 af-spot">
           {picking ? (
             <PinPicker start={spot} pincode={d.pin}

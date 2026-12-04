@@ -61,6 +61,7 @@ function Msg({ m, onChip, onAction, onQuote, chips }) {
       <div className={"sb-sys" + (m.queue ? " sb-queue" : "")}>
         {m.queue && <i className="sb-qbar"><em /></i>}
         <span>{m.text}</span>
+        {m.retry && <button type="button" className="sb-retry" onClick={() => onChip?.(m.retry, m)}>Try again</button>}
       </div>
     );
   }
@@ -249,9 +250,11 @@ export default function SupportBot({ onNav, hidden = false, lift = 0 }) {
       .catch((e) => offline(e));
   };
 
-  const send = (raw) => {
+  const send = (raw, failedNote) => {
     const q = (raw ?? text).trim();
     if (!q || typing) return;
+    /* "Try again" on an unsent message: that note goes, the message is sent again. */
+    if (failedNote) setMsgs((l) => l.filter((x) => x !== failedNote));
     setText("");
     push({ from: "me", text: q });
     setTyping(true);
@@ -270,7 +273,16 @@ export default function SupportBot({ onNav, hidden = false, lift = 0 }) {
         push({ from: "bot", text: r.text, actions: r.actions, chips: r.chips });
         if (r.agent) later(() => connectAgent(q), 400);
       })
-      .catch((e) => { setTyping(false); offline(e); });
+      .catch((e) => {
+        setTyping(false);
+        /* To the team: say plainly it did not go, and offer to send it again. */
+        if (agent && e?.status !== 401) {
+          setMsgs((l) => { const i = l.map((x) => x.from === "me" && x.text === q).lastIndexOf(true); return i >= 0 ? l.filter((_, k) => k !== i) : l; });
+          push({ from: "sys", text: `Message not sent: "${q.length > 60 ? q.slice(0, 57) + "…" : q}"`, retry: q });
+          return;
+        }
+        offline(e);
+      });
   };
   const onAction = (a) => (a.go[0] === "login" ? signIn() : close(() => onNav?.(a.go[0], a.go[1] ?? null)));
   const restart = () => {

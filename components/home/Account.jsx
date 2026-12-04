@@ -28,6 +28,7 @@ import { addressLines, phoneText } from "@/lib/address";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/useFetch";
 import { useQuickOn } from "@/lib/delivery";
+import { useDialog } from "@/lib/useDialog";
 
 const MENU = [
   { key: "profile", label: "My Profile", icon: "user" },
@@ -53,6 +54,9 @@ export const ACCOUNT_SECTIONS = ORDER;
 
 const STEPS = { quick: ["Placed", "Packed", "Out for delivery", "Delivered"], all: ["Placed", "Shipped", "Out for delivery", "Delivered"] };
 const STEP_OF = { placed: 0, packed: 1, shipped: 1, out: 2, delivered: 3 };
+/* Statuses with no step on the bar still get a proper word. */
+const STATUS_WORDS = { returned: "Returned", refunded: "Refunded", cancelled: "Cancelled", delivered: "Delivered" };
+const statusWord = (s) => STATUS_WORDS[s] || (s ? String(s).replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase()) : "Processing");
 
 /* ---------- panel with height easing + directional content swap ---------- */
 function Panel({ k, dir, children }) {
@@ -165,7 +169,8 @@ function ListSec({ byId, cart, setQty, onBrowse }) {
         const p = byId[id];
         return (
           <article key={id} className={"ac-wish" + (leaving[id] ? " ac-leaving" : "")} style={{ "--i": i }}>
-            <div className="ac-wish-img" onClick={(e) => { if (!e.target.closest("button")) open?.(p, e.currentTarget.getBoundingClientRect()); }} style={{ cursor: "pointer" }}><Thumb p={p} />
+            <div className="ac-wish-img">
+              <button type="button" className="ac-wish-open" aria-label={`Open ${p.name}`} onClick={(e) => open?.(p, e.currentTarget.parentElement.getBoundingClientRect())}><Thumb p={p} /></button>
               <button className="ac-wish-heart" onClick={() => remove(id)} aria-label={`Remove ${p.name} from My List`}><Icon n="heartFill" size={18} /></button>
             </div>
             <b>{p.name}</b>
@@ -187,6 +192,7 @@ function AddressSec({ addresses, onSaveAddress, formMeta, me, prefill, onPrefill
   const [adding, setAdding] = useState(!!prefill);
   const [fresh, setFresh] = useState({ n: 0, init: prefill || undefined });
   const [editId, setEditId] = useState(null);
+  const [askRemove, setAskRemove] = useState(null); // address id waiting for "Remove this address?"
   const dial = formMeta?.phone?.dial;
   const openNew = (init) => { setFresh((x) => ({ n: x.n + 1, init })); setAdding(true); setEditId(null); };
   useEffect(() => { if (prefill) openNew(prefill); }, [prefill?.key]); // eslint-disable-line
@@ -235,11 +241,19 @@ function AddressSec({ addresses, onSaveAddress, formMeta, me, prefill, onPrefill
               {(a.name || a.phone) && <span className="af-who">{[a.name, phoneText(a.phone, dial)].filter(Boolean).join(" · ")}</span>}
               {addressLines(a).map((l) => <span key={l}>{l}</span>)}
             </div>
+            {askRemove === a.id ? (
+              <div className="ac-addr-act" role="group" aria-label="Remove this address?">
+                <span className="ac-ask">Remove this address?</span>
+                <button className="ac-link ac-danger" onClick={() => { setAskRemove(null); onRemoveAddress(a); }} disabled={busy} autoFocus>Yes, remove</button>
+                <button className="ac-link" onClick={() => setAskRemove(null)}>Keep it</button>
+              </div>
+            ) : (
             <div className="ac-addr-act">
               <button className="ac-link" onClick={() => { setEditId(a.id); setAdding(false); }} disabled={busy}>Edit</button>
               {!on && <button className="ac-link" onClick={() => onSelect(a)} disabled={busy}>Set as default</button>}
-              <button className="ac-link ac-danger" onClick={() => onRemoveAddress(a)} disabled={busy}>Remove</button>
+              <button className="ac-link ac-danger" onClick={() => setAskRemove(a.id)} disabled={busy}>Remove</button>
             </div>
+            )}
           </div>
         );
       })}
@@ -250,6 +264,8 @@ function AddressSec({ addresses, onSaveAddress, formMeta, me, prefill, onPrefill
 function OrdersSec({ orders, byId, onReorder, onTrack }) {
   const [tab, setTab] = useState("all");
   const [open, setOpen] = useState(orders[0]?.id);
+  const [shown, setShown] = useState(20);
+  useEffect(() => setShown(20), [tab]);
   const tabs = [["all", "All"], ["active", "Active"], ["delivered", "Delivered"], ["cancelled", "Cancelled"]];
   const list = orders.filter((o) => tab === "all" || (tab === "active" ? ["placed", "packed", "shipped", "out"].includes(o.status) : o.status === tab));
   return (
@@ -260,12 +276,12 @@ function OrdersSec({ orders, byId, onReorder, onTrack }) {
       </div>
       <div key={tab} className="ac-stack">
         {!list.length && <div className="ac-card"><Empty icon="box" title="No orders here" text="Orders you place will show up in this tab." /></div>}
-        {list.map((o, i) => {
-          const steps = STEPS[o.mode];
+        {list.slice(0, shown).map((o, i) => {
+          const steps = STEPS[o.mode] || STEPS.quick;
           const at = STEP_OF[o.status] ?? -1;
           const isOpen = open === o.id;
           const cancelled = o.status === "cancelled";
-          const label = cancelled ? "Cancelled" : o.status === "delivered" ? "Delivered" : o.status === "out" ? `Arriving in ${o.eta}` : steps[at];
+          const label = cancelled ? "Cancelled" : o.status === "delivered" ? "Delivered" : o.status === "out" ? (o.eta ? `Arriving in ${o.eta}` : "Out for delivery") : at >= 0 ? steps[at] : statusWord(o.status);
           const fold = () => setOpen(isOpen ? null : o.id);
           /* Tapping the order opens its full page; the arrow still folds the
              card open here, as it always did. */
@@ -291,7 +307,7 @@ function OrdersSec({ orders, byId, onReorder, onTrack }) {
                 <Icon n="chev" size={18} className="ac-chev" />
               </button>
               </div>
-              {!cancelled && (
+              {!cancelled && at >= 0 && (
                 <div className="ac-track" style={{ "--p": at / (steps.length - 1) }}>
                   <div className="ac-track-line"><i /></div>
                   {steps.map((s, k) => (
@@ -327,6 +343,9 @@ function OrdersSec({ orders, byId, onReorder, onTrack }) {
             </article>
           );
         })}
+        {list.length > shown && (
+          <button type="button" className="ac-showmore" onClick={() => setShown((n) => n + 20)}>Show more orders ({list.length - shown} more)</button>
+        )}
       </div>
     </div>
   );
@@ -455,12 +474,16 @@ export default function AccountPage({
     return () => window.removeEventListener("resize", place);
   }, [section]);
 
+  /* Sign-out box: focus inside, Tab kept inside, Escape closes, counted scroll lock. */
+  const confirmBox = useDialog(confirm, () => setConfirm(false));
+  /* "Checking your account…" should not spin forever. */
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (!confirm) return;
-    const k = (e) => e.key === "Escape" && setConfirm(false);
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [confirm]);
+    if (user) return undefined;
+    setSlow(false);
+    const t = setTimeout(() => setSlow(true), 12000);
+    return () => clearTimeout(t);
+  }, [user]);
 
   const go = (k) => {
     if (k === section) return;
@@ -475,7 +498,10 @@ export default function AccountPage({
   if (!user) {
     return (
       <div className="ac-page ac-waiting" aria-busy="true">
-        <p className="ac-wait">Checking your account…</p>
+        <p className="ac-wait" role="status">{slow
+          ? (typeof navigator !== "undefined" && navigator.onLine === false ? "You're offline. Check your connection." : "This is taking longer than usual.")
+          : "Checking your account…"}</p>
+        {slow && <p className="ac-wait-retry"><button type="button" className="ac-primary" onClick={() => window.location.reload()}>Try again</button></p>}
       </div>
     );
   }
@@ -534,7 +560,7 @@ export default function AccountPage({
 
       {confirm && (
         <div className="ac-modal-wrap" role="presentation" onClick={() => setConfirm(false)}>
-          <div className="ac-modal" role="dialog" aria-modal="true" aria-labelledby="ac-so" onClick={(e) => e.stopPropagation()}>
+          <div ref={confirmBox} className="ac-modal" role="dialog" aria-modal="true" aria-labelledby="ac-so" onClick={(e) => e.stopPropagation()}>
             <span className="ac-modal-ic"><Icon n="logout" size={24} /></span>
             <h3 id="ac-so">Sign out of 369 Mart?</h3>
             <p>Your cart stays saved on this device.</p>

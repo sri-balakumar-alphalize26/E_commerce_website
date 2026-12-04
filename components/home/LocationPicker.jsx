@@ -6,10 +6,11 @@
    "Use current location" (locating animation), pincode check, saved
    addresses with animated selection. Header text rolls to the new address.
    ========================================================================== */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Icon } from "./shared";
 import { addressText } from "@/lib/address";
 import { useQuickOn } from "@/lib/delivery";
+import { useDialog } from "@/lib/useDialog";
 
 
 
@@ -21,7 +22,9 @@ export default function LocationPicker({ open, onClose, anchorSelector = ".hm-lo
   const [check, setCheck] = useState(null); // {busy} | {ok, …} | {ok:false, error}
   const [locating, setLocating] = useState("");
   const [shake, setShake] = useState(0);
-  const card = useRef(null);
+  /* Focus in, Tab kept inside, Escape closes, focus back. The page lock stays
+     its own (lp-lock), which the closing animation times. */
+  const card = useDialog(phase === "open", onClose, { lock: false });
 
   useEffect(() => {
     if (open && phase === "closed") {
@@ -42,13 +45,6 @@ export default function LocationPicker({ open, onClose, anchorSelector = ".hm-lo
     }
   }, [phase]); // eslint-disable-line
 
-  useEffect(() => {
-    if (phase !== "open") return;
-    const k = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    card.current?.querySelector("button, input")?.focus({ preventScroll: true });
-    return () => window.removeEventListener("keydown", k);
-  }, [phase, onClose]);
 
   if (phase === "closed") return null;
 

@@ -3,7 +3,7 @@
    ========================================================================== */
 .hm-page {
   --hm-ink: #13212b;
-  --hm-muted: #6b7a86;
+  --hm-muted: #5d6b76;
   --hm-line: #e7ecf0;
   --hm-soft: #f4f6f8;
   --hm-ground: #ffffff;
@@ -12,11 +12,17 @@
   --hm-blue-d: #08658f;
   --hm-orange: #f7931e;
   --hm-orange-soft: #fff1de;
-  --hm-green: #1f8a3c;
+  --hm-green: #1b7a35;
   --hm-red: #c8433a;
   --hm-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --hm-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --hm-card-w: 172px;
+  /* Bottom stack: where floating pills start (above the basket bar when it shows).
+     The browse filter bar, the free-delivery pill and toasts all stack from here. */
+  --hm-stack: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  --hm-stack-mid: 0px;
+  --hm-orange-strong: #b35700;
+  --hm-orange-strong-2: #a84f00;
   /* mode accent — Quick = orange, Express = ocean blue */
   --hm-accent: #f7931e;
   --hm-accent-2: #ef6f1a;
@@ -36,7 +42,7 @@
   padding-bottom: 24px;
   transition: padding-bottom 300ms var(--hm-ease);
 }
-.hm-page.hm-has-cart { padding-bottom: 96px; }
+.hm-page.hm-has-cart { padding-bottom: 96px; --hm-stack: calc(env(safe-area-inset-bottom, 0px) + 80px); }
 /* The footer runs to the very bottom and makes its own room for the basket bar
    (.ft-bottom), so this space would only be a white strip under it. */
 .hm-page:has(.ft), .hm-page.hm-has-cart:has(.ft) { padding-bottom: 0; }
@@ -75,6 +81,8 @@
 .hm-mode button { position: relative; display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; border-radius: 999px; padding: 6px 13px; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; transition: color 300ms; }
 .hm-mode button i { font-style: italic; font-weight: 800; }
 .hm-mode button .hm-ic { transition: transform 420ms var(--hm-spring); }
+/* Quick's selected tab: a deeper orange so the white words read clearly. */
+.hm-page:not([data-mode="all"]) .hm-mode-thumb { background: linear-gradient(135deg, var(--hm-orange-strong), var(--hm-orange-strong-2)); }
 .hm-mode button[aria-selected="true"] { color: #fff !important; }
 .hm-mode button[aria-selected="true"] .hm-ic { animation: hm-mode-ic 560ms var(--hm-spring); }
 .hm-mode button[aria-selected="false"] { color: var(--hm-ink); }
@@ -213,7 +221,10 @@
 .hm-card-img { position: relative; aspect-ratio: 1; border-radius: 13px 13px 0 0; overflow: hidden; background: linear-gradient(180deg, #f7f9fa 55%, #e9eef1); padding: 12% 10% 8%; }
 .hm-card-img img, .hm-card-img .hm-art { width: 100%; height: 100%; object-fit: contain; transition: transform 460ms var(--hm-ease); }
 .hm-card:hover .hm-card-img img, .hm-card:hover .hm-card-img .hm-art { transform: scale(1.06); }
-.hm-heart { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: none; color: #b7c2ca; }
+.hm-heart::after, .hm-add::after, .hm-stepper button::after, .hm-notify::after { content: ""; position: absolute; inset: -6px; }
+.hm-stepper button { position: relative; }
+.hm-add, .hm-notify { position: relative; }
+.hm-heart { position: absolute; top: 4px; left: 4px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: none; color: #b7c2ca; }
 .hm-heart .hm-ic { fill: rgba(255, 255, 255, 0.85); transition: fill 200ms, stroke 200ms; }
 .hm-heart:hover { color: var(--hm-muted); }
 .hm-heart.hm-liked { color: #e23d4b; }
@@ -231,8 +242,11 @@
   height: 30px; display: flex; align-items: center; border-radius: 8px; background: var(--hm-blue); color: #fff; overflow: hidden;
   box-shadow: 0 4px 10px -5px rgba(8, 101, 143, 0.8); transform-origin: right center; animation: hm-expand 320ms var(--hm-spring) both;
 }
-.hm-stepper button { width: 26px; height: 100%; border: 0; background: none; color: #fff !important; font-size: 17px; font-weight: 700; line-height: 1; }
+.hm-stepper button { width: 28px; height: 100%; border: 0; background: none; color: #fff !important; font-size: 17px; font-weight: 700; line-height: 1; }
 .hm-stepper button:hover { background: rgba(255, 255, 255, 0.14); }
+.hm-stepper button:disabled { opacity: 0.45; cursor: not-allowed; }
+.hm-ask { font-size: 12.5px; font-weight: 700; color: var(--hm-muted); }
+.hm-price b, .hm-price s, .hm-price small, .pd-price, .sr-row-price { unicode-bidi: isolate; }
 .hm-stepper-n { min-width: 20px; text-align: center; font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; animation: hm-bump 300ms var(--hm-spring); }
 .hm-notify { height: 30px; display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-radius: 8px; border: 1.5px solid #c9d4dc; background: #fff; color: #51616d !important; font-size: 12.5px; font-weight: 700; }
 .hm-notify.hm-done { border-color: var(--hm-green); color: var(--hm-green) !important; animation: hm-bump 320ms var(--hm-spring); }
@@ -260,7 +274,7 @@
 .hm-price s { font-size: 12px; color: var(--hm-muted); }
 .hm-price small { font-size: 11px; color: var(--hm-muted); }
 .hm-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 16px; }
-.hm-quick { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: #7b8993; }
+.hm-quick { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--hm-muted); }
 .hm-quick .hm-ic { color: var(--hm-orange); }
 .hm-parts { max-width: 640px; margin: 24px auto; display: flex; flex-direction: column; gap: 14px; }
 .hm-parts h1 { margin: 0; font-size: 22px; }
@@ -271,16 +285,19 @@
 .hm-parts li small { color: var(--hm-muted); font-size: 12.5px; }
 .hm-parts-btn, .hm-parts-shop { border: 0; border-radius: 10px; padding: 9px 16px; font-weight: 700; cursor: pointer; background: var(--hm-blue); color: #fff; }
 .hm-parts-shop { align-self: flex-start; background: #eef2f6; color: var(--hm-ink); }
+.hm-parts-btn { transition: background-color 160ms; }
+.hm-parts-btn:hover { background: var(--hm-blue-d); }
+.hm-parts-shop:hover { background: #e2e8ee; }
 .hm-parts-total { margin: 0; text-align: right; }
 .hm-modes { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .hm-cargo { font-size: 10px; font-weight: 700; line-height: 1; border-radius: 4px; padding: 2px 5px; color: #b3305f; background: #fbe6ee; }
 .hm-ship { color: #3d6f8c; }
 .hm-ship .hm-ic { color: var(--hm-blue); }
-.hm-low { font-size: 11px; font-weight: 700; color: #c9620c; }
+.hm-low { font-size: 11px; font-weight: 700; color: #a64d00; }
 
 /* free delivery pill */
 .hm-free {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); z-index: 60; display: flex; align-items: center; gap: 10px;
+  position: fixed; left: 50%; bottom: calc(var(--hm-stack) + var(--hm-stack-mid)); z-index: 60; display: flex; align-items: center; gap: 10px;
   max-width: calc(100vw - 32px); padding: 7px 16px 7px 7px; border-radius: 999px;
   background: rgba(233, 245, 252, 0.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid #cfe6f3;
   box-shadow: 0 10px 24px -16px rgba(8, 101, 143, 0.7); font-size: 13px; color: var(--hm-ink);
@@ -373,7 +390,7 @@
 /* One line back to a tap, for the taps with no screen of their own - a heart
    on a card is the first of them. Same shape as the product page's toast, and
    in front of it, so the two never argue about the same heart. */
-.hm-toast { position: fixed; left: 50%; bottom: 96px; z-index: 140; transform: translate(-50%, 30px); opacity: 0; pointer-events: none; background: #13212b; color: #fff; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 999px; transition: transform 360ms var(--hm-spring), opacity 220ms; white-space: nowrap; }
+.hm-toast { position: fixed; left: 50%; bottom: calc(var(--hm-stack) + var(--hm-stack-mid) + 64px); z-index: 140; max-width: calc(100vw - 32px); text-align: center; white-space: normal; overflow-wrap: anywhere; transform: translate(-50%, 30px); opacity: 0; pointer-events: none; background: #13212b; color: #fff; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 22px; transition: transform 360ms var(--hm-spring), opacity 220ms; }
 .hm-toast.hm-show { transform: translate(-50%, 0); opacity: 1; }
 
 /* ---------------- responsive ---------------- */
@@ -390,6 +407,10 @@
   .hm-search { order: 5; flex-basis: 100%; max-width: none; margin-left: 0; }
   .hm-icons { margin-left: auto; }
   .hm-tabs-bar { position: static; }
+  /* Only the logo row stays on screen once the page is scrolled: the mode
+     switch and search row fold away and a search button takes their place. */
+  .hm-hdr.hm-compact .hm-mode, .hm-hdr.hm-compact .hm-search { display: none; }
+  .hm-hdr.hm-compact .hm-search-mini { display: grid; }
   .hm-banner-track { grid-auto-columns: 86%; }
   .hm-inline-banners { grid-template-columns: 1fr; }
   .hm-arrow { display: none; }
@@ -409,7 +430,7 @@
   .hm-cats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
   .hm-cat { font-size: 11.5px; }
   .hm-cat-img { border-radius: 16px; }
-  .hm-free { bottom: calc(env(safe-area-inset-bottom, 0px) + 74px); font-size: 12px; }
+  .hm-free { font-size: 12px; }
   .hm-viewcart { padding: 0 16px 0 20px; }
 }
 
@@ -450,6 +471,9 @@
   position: relative; display: inline-flex; align-items: center; width: 100%; padding: 0 32px 0 12px; text-align: left;
   font: inherit; color: var(--hm-ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
+.hm-dd-btn { min-height: 40px; transition: border-color 160ms, background-color 160ms; }
+.hm-dd-btn:hover:not(:disabled) { border-color: #b9cad6; background-color: #fbfcfd; }
+.hm-dd-btn:focus-visible { outline: 2px solid var(--hm-blue); outline-offset: 2px; }
 .hm-dd-btn:disabled { cursor: default; opacity: 0.6; }
 .hm-dd-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-dd-chev { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--hm-muted); transition: transform 200ms var(--hm-ease); }
@@ -466,9 +490,37 @@
   display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px;
   font-size: 14.5px; font-weight: 500; color: var(--hm-ink); white-space: nowrap; cursor: pointer; user-select: none;
 }
-.hm-dd-list [role="option"] > span { flex: 1; }
+.hm-dd-list [role="option"] { min-width: 0; }
+.hm-dd-list [role="option"] > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hm-dd-list [role="option"].hm-dd-act { background: #eef5fa; }
 .hm-dd-list [role="option"].hm-dd-on { color: var(--hm-blue-d, var(--hm-blue)); font-weight: 700; }
 .hm-dd-list:focus-visible [role="option"].hm-dd-act { box-shadow: inset 0 0 0 2px var(--hm-orange); }
 .hm-dd-tick { flex: none; width: 14px; display: grid; place-items: center; color: var(--hm-blue); font-style: normal; }
 @media (pointer: coarse) { .hm-dd-list [role="option"] { min-height: 44px; } }
+
+/* Phone header, once scrolled: a search button in the logo row (see .hm-compact). */
+.hm-search-mini { display: none; }
+
+/* Banner carousel: a small pause / play button for the moving offers. */
+.hm-banners { position: relative; }
+.hm-banner-pause {
+  position: absolute; right: 10px; bottom: 10px; z-index: 3; width: 32px; height: 32px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: rgba(19, 33, 43, 0.55); color: #fff !important; cursor: pointer;
+}
+.hm-banner-pause::after { content: ""; position: absolute; inset: -6px; }
+.hm-banner-pause:hover { background: rgba(19, 33, 43, 0.75); }
+.hm-banner-pause:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--hm-blue); }
+
+/* Loading the home page: grey shapes the size of what is coming (banner, tile row, card rail). */
+.hm-skel { display: flex; flex-direction: column; gap: 24px; }
+.hm-skel i { display: block; border-radius: 14px; background: linear-gradient(90deg, #e9eef2 25%, #f5f7f9 40%, #e9eef2 60%); background-size: 300% 100%; animation: hm-skel 1.2s linear infinite; }
+.hm-skel-banner { height: 170px; border-radius: 20px !important; }
+.hm-skel-tiles { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
+.hm-skel-tiles i { aspect-ratio: 1; border-radius: 18px; }
+.hm-skel-head { width: 180px; height: 20px; border-radius: 999px !important; }
+.hm-skel-rail { display: flex; gap: 12px; overflow: hidden; }
+.hm-skel-rail i { flex: 0 0 var(--hm-card-w); height: 280px; }
+@keyframes hm-skel { from { background-position: 100% 0; } to { background-position: -200% 0; } }
+@media (max-width: 1100px) { .hm-skel-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hm-skel-tiles i:nth-child(n+5) { display: none; } }
+@media (max-width: 560px) { .hm-skel-banner { height: 150px; } .hm-skel-rail i { height: 250px; } }
+@media (prefers-reduced-motion: reduce) { .hm-skel i { animation: none; } }
