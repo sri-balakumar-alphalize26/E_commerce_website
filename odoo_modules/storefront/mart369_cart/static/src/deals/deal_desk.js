@@ -25,7 +25,7 @@
  * card, a basket or an order is priced, which is why switching a deal off
  * puts every price back with no cleanup.
  */
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, onWillStart, useEffect, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { useDebounced } from "@web/core/utils/timing";
@@ -92,19 +92,143 @@ export class DealDialog extends Component {
                     id: deal.id, name: deal.name, note: deal.note, kind: deal.kind,
                     value: deal.value, floor: deal.floor,
                     startsOn: deal.startsOn || "", endsOn: deal.endsOn || "",
-                    products: [...deal.products],
+                    products: [...(deal.pickedProducts || deal.products)],
+                    categories: [...(deal.categories || [])],
                 }
                 : {
                     id: null, name: "", note: "", kind: "percent", value: 10,
-                    floor: 0, startsOn: "", endsOn: "", products: [],
+                    floor: 0, startsOn: "", endsOn: "", products: [], categories: [],
                 },
             q: "",
             results: [],
             busy: false,
             error: "",
+            // The checkbox popup (4 Dec 2026): products or categories.
+            picker: { open: false, tab: "products", q: "", items: [], loading: false },
+            restore: null,
         });
 
         this.search = useDebounced(this._search, 300);
+        this.pickerSearch = useDebounced(this._pickerLoad, 250);
+
+        /* Auto-save the draft in this browser as it changes, so a cut-off
+           (power, network, a closed tab) loses nothing. The shop itself only
+           changes on Save. */
+        this.draftKey = `369mart.dealDraft.${deal?.id || "new"}`;
+        try {
+            const kept = JSON.parse(window.localStorage.getItem(this.draftKey) || "null");
+            if (kept && JSON.stringify(kept.draft) !== JSON.stringify(this.state.draft)) {
+                this.state.restore = kept;
+            }
+        } catch { /* private window: no auto-save */ }
+        useEffect(
+            (json) => {
+                if (this.state.restore) { return; }
+                try { window.localStorage.setItem(this.draftKey, JSON.stringify({ at: Date.now(), draft: JSON.parse(json) })); } catch { /* full or blocked */ }
+            },
+            () => [JSON.stringify(this.state.draft)]
+        );
+    }
+
+    restoreDraft(yes) {
+        if (yes && this.state.restore) {
+            Object.assign(this.state.draft, this.state.restore.draft);
+            this.notification.add(_t("Back where you left off."), { type: "info" });
+        }
+        this.state.restore = null;
+    }
+
+    keptAt() {
+        const at = this.state.restore?.at;
+        return at ? new Date(at).toLocaleString() : "";
+    }
+
+    forgetDraft() {
+        try { window.localStorage.removeItem(this.draftKey); } catch { /* nothing */ }
+    }
+
+    // --------------------------------------------- the checkbox popup
+    openPicker(tab = "products") {
+        Object.assign(this.state.picker, { open: true, tab, q: "", items: [] });
+        this._pickerLoad();
+    }
+
+    pickerTab(tab) {
+        Object.assign(this.state.picker, { tab, q: "", items: [] });
+        this._pickerLoad();
+    }
+
+    onPickerSearch(ev) {
+        this.state.picker.q = ev.target.value;
+        this.pickerSearch();
+    }
+
+    async _pickerLoad() {
+        const p = this.state.picker, q = (p.q || "").trim();
+        const ask = (this._ask = (this._ask || 0) + 1);   // only the latest answer counts
+        p.loading = true;
+        try {
+            if (p.tab === "products") {
+                const domain = [["is_published", "=", true]];
+                if (q) { domain.push(["name", "ilike", q]); }
+                const rows = (await this.orm.searchRead(M.product, domain, ["id", "name", "list_price"], { limit: 80, order: "name" }))
+                    .map((r) => ({ id: r.id, name: r.name, price: r.list_price }));
+                if (ask === this._ask && p.tab === "products") { p.items = rows; }
+            } else {
+                const domain = q ? [["name", "ilike", q]] : [];
+                const rows = (await this.orm.searchRead("product.public.category", domain, ["id", "display_name"], { limit: 200, order: "sequence, name" }))
+                    .map((r) => ({ id: r.id, name: r.display_name }));
+                if (ask === this._ask && p.tab === "categories") { p.items = rows; }
+            }
+        } catch (err) {
+            if (ask === this._ask) {
+                p.items = [];
+                this.notification.add(err?.data?.message || _t("Could not load the list."), { type: "danger" });
+            }
+        } finally {
+            if (ask === this._ask) { p.loading = false; }
+        }
+    }
+
+    isPicked(item) {
+        const list = this.state.picker.tab === "products" ? this.state.draft.products : this.state.draft.categories;
+        return list.some((x) => x.id === item.id);
+    }
+
+    /** Ticking a box changes the draft at once (and so it is auto-saved). */
+    togglePick(item) {
+        const key = this.state.picker.tab === "products" ? "products" : "categories";
+        const list = this.state.draft[key];
+        this.state.draft[key] = list.some((x) => x.id === item.id)
+            ? list.filter((x) => x.id !== item.id)
+            : [...list, { ...item }];
+    }
+
+    pickAllShown(on) {
+        const key = this.state.picker.tab === "products" ? "products" : "categories";
+        const shown = this.state.picker.items;
+        const rest = this.state.draft[key].filter((x) => !shown.some((s) => s.id === x.id));
+        this.state.draft[key] = on ? [...rest, ...shown.map((s) => ({ ...s }))] : rest;
+    }
+
+    /** "6 products · 1 category - A, B, C and 3 more" */
+    pickedSummary() {
+        const d = this.state.draft;
+        const parts = [];
+        if (d.products.length) { parts.push(d.products.length === 1 ? _t("1 product") : _t("%s products", d.products.length)); }
+        if (d.categories.length) { parts.push(d.categories.length === 1 ? _t("1 category") : _t("%s categories", d.categories.length)); }
+        const names = [...d.categories, ...d.products].map((x) => x.name);
+        const shown = names.slice(0, 3).join(", ");
+        return parts.join(" · ") + " – " + shown + (names.length > 3 ? " " + _t("and %s more", names.length - 3) : "");
+    }
+
+    clearPicked(key) {
+        if (!key || key === "products") { this.state.draft.products = []; }
+        if (!key || key === "categories") { this.state.draft.categories = []; }
+    }
+
+    dropCategory(id) {
+        this.state.draft.categories = this.state.draft.categories.filter((c) => c.id !== id);
     }
 
     edit(field, ev) {
@@ -191,7 +315,7 @@ export class DealDialog extends Component {
 
     get canSave() {
         const d = this.state.draft;
-        return d.name.trim().length > 1 && d.products.length > 0 && d.value > 0;
+        return d.name.trim().length > 1 && (d.products.length > 0 || d.categories.length > 0) && d.value > 0;
     }
 
     async save() {
@@ -208,6 +332,7 @@ export class DealDialog extends Component {
             starts_on: d.startsOn ? d.startsOn.replace("T", " ").slice(0, 19) : false,
             ends_on: d.endsOn ? d.endsOn.replace("T", " ").slice(0, 19) : false,
             product_ids: [[6, 0, d.products.map((p) => p.id)]],
+            categ_ids: [[6, 0, d.categories.map((c) => c.id)]],
         };
         this.state.busy = true;
         try {
@@ -216,6 +341,7 @@ export class DealDialog extends Component {
             } else {
                 await this.orm.create(M.deal, [values]);
             }
+            this.forgetDraft();
             this.props.close();
             await this.props.onSaved(
                 d.id ? _t('"%s" saved.', values.name) : _t('"%s" created.', values.name)

@@ -64,9 +64,35 @@ class Mart369Deal(models.Model):
         string='Note', help="A line for whoever opens this in six months.")
 
     product_ids = fields.Many2many(
-        'product.template', string='Products', required=True,
+        'product.template', string='Products',
         help="What is on offer. A product in two live deals takes the better "
              "of the two, never both.")
+    # Whole categories too (4 Dec 2026): every product in them, and in their
+    # sub-categories, now and later - no need to pick them one by one.
+    categ_ids = fields.Many2many(
+        'product.public.category', 'mart369_deal_public_categ_rel', 'deal_id', 'categ_id',
+        string='Categories')
+
+    def _deal_templates(self):
+        """Every product this deal covers: the ones picked, plus everything
+        in its categories."""
+        self.ensure_one()
+        out = self.product_ids
+        if self.categ_ids:
+            out |= self.env['product.template'].sudo().search(
+                [('public_categ_ids', 'child_of', self.categ_ids.ids)])
+        return out
+
+    def write(self, vals):
+        # Switching on a deal whose end date has passed would change nothing
+        # (it stays ended) - the end date is cleared so it really runs.
+        if vals.get('active') and 'ends_on' not in vals:
+            now = fields.Datetime.now()
+            ended = self.filtered(lambda d: d.ends_on and d.ends_on < now)
+            if ended:
+                super(Mart369Deal, ended).write(dict(vals, ends_on=False))
+                return super(Mart369Deal, self - ended).write(vals) if self - ended else True
+        return super().write(vals)
 
     kind = fields.Selection(
         KIND_CHOICES, string='Discount', required=True, default='percent')
@@ -144,10 +170,10 @@ class Mart369Deal(models.Model):
     def _trashed(self):
         return self.filtered(lambda d: d.deleted_at)
 
-    @api.depends('product_ids')
+    @api.depends('product_ids', 'categ_ids')
     def _compute_product_count(self):
         for deal in self:
-            deal.product_count = len(deal.product_ids)
+            deal.product_count = len(deal._deal_templates()) if deal.id else len(deal.product_ids)
 
     @api.depends('active', 'starts_on', 'ends_on', 'deleted_at')
     def _compute_live(self):
@@ -243,7 +269,7 @@ class Mart369Deal(models.Model):
         listed = {t.id: t.list_price for t in templates}
         out = {}
         for deal in deals:
-            for tmpl in deal.product_ids:
+            for tmpl in deal._deal_templates():
                 was = listed.get(tmpl.id)
                 if was is None:
                     continue
@@ -263,7 +289,7 @@ class Mart369Deal(models.Model):
         this.
         """
         deals = self._mart369_live_deals()
-        return deals.product_ids.ids if deals else []
+        return list({t.id for d in deals for t in d._deal_templates()}) if deals else []
 
     @api.model
     def _mart369_soonest_end(self, template_ids):
@@ -278,7 +304,7 @@ class Mart369Deal(models.Model):
         if not wanted:
             return None
         ends = [deal.ends_on for deal in self._mart369_live_deals()
-                if deal.ends_on and wanted & set(deal.product_ids.ids)]
+                if deal.ends_on and wanted & set(deal._deal_templates().ids)]
         return min(ends) if ends else None
 
     @api.model
@@ -383,8 +409,10 @@ class Mart369Deal(models.Model):
                 {'id': t.id, 'name': t.name,
                  'price': t.list_price,
                  'dealPrice': round(self._mart369_apply(t.list_price), 2)}
-                for t in self.product_ids[:12]
+                for t in (self.product_ids or self._deal_templates())[:12]
             ],
+            'pickedProducts': [{'id': t.id, 'name': t.name, 'price': t.list_price} for t in self.product_ids],
+            'categories': [{'id': c.id, 'name': c.display_name} for c in self.categ_ids],
         }
 
     @api.model

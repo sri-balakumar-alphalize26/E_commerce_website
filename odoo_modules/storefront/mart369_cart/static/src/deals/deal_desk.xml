@@ -167,6 +167,12 @@
                 Shoppers see the lower price straight away. They do not type anything.
             </p>
             <p t-if="state.error" class="dd-error" role="alert" t-esc="state.error"/>
+            <!-- Auto-saved draft from before (4 Dec 2026). -->
+            <div t-if="state.restore" class="dd-restore">
+                <span>💾 You have changes from <b t-esc="keptAt()"/> that were not saved. Continue where you left off?</span>
+                <button class="mart-btn mart-btn-primary" t-on-click="() => this.restoreDraft(true)">Continue</button>
+                <button class="mart-btn" t-on-click="() => this.restoreDraft(false)">Start again</button>
+            </div>
 
             <div class="dd-form">
                 <label class="dd-field dd-span2"><span>Name</span>
@@ -206,25 +212,63 @@
                 <span/>
 
                 <div class="dd-field dd-span2">
-                    <span>Products <em t-esc="state.draft.products.length"/> picked</span>
-                    <Search value="state.q" placeholder="'Search the catalogue'"
-                            label="'Search the catalogue'" wide="true"
-                            onChange="(v) => this.onSearch(v)"/>
-                    <ul t-if="state.results.length" class="dd-results">
-                        <li t-foreach="state.results" t-as="p" t-key="p.id">
-                            <button type="button" t-on-click="() => this.add(p)">
-                                <span t-esc="p.name"/>
-                                <small t-esc="money(p.list_price)"/>
-                            </button>
-                        </li>
-                    </ul>
-                    <div t-if="state.draft.products.length" class="dd-chips">
-                        <span t-foreach="state.draft.products" t-as="p" t-key="p.id"
-                              class="dd-chip">
-                            <t t-esc="p.name"/>
-                            <button type="button" t-att-aria-label="'Remove ' + p.name"
-                                    t-on-click="() => this.drop(p.id)">&#215;</button>
-                        </span>
+                    <span>What is on offer: <em t-esc="state.draft.products.length"/> products, <em t-esc="state.draft.categories.length"/> categories</span>
+                    <div class="dd-pickbtns">
+                        <button type="button" class="mart-btn" t-on-click="() => this.openPicker('products')">☑️ Choose products</button>
+                        <button type="button" class="mart-btn" t-on-click="() => this.openPicker('categories')">🗂️ Choose whole categories</button>
+                    </div>
+                    <small class="dd-hint-s">A whole category includes every product in it now and later, and its sub-categories.</small>
+                    <div t-if="state.draft.products.length or state.draft.categories.length" class="dd-summary">
+                        <span><b t-esc="pickedSummary()"/></span>
+                        <button type="button" class="dd-link" t-on-click="() => this.openPicker(state.draft.products.length ? 'products' : 'categories')">View / change</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- The checkbox popup: every tick is kept at once (auto-saved). -->
+            <div t-if="state.picker.open" class="dd-picker" role="dialog" aria-modal="true">
+                <div class="dd-picker-box">
+                    <div class="dd-picker-h">
+                        <button t-attf-class="dd-ptab #{state.picker.tab === 'products' ? 'on' : ''}" t-on-click="() => this.pickerTab('products')">☑️ Products</button>
+                        <button t-attf-class="dd-ptab #{state.picker.tab === 'categories' ? 'on' : ''}" t-on-click="() => this.pickerTab('categories')">🗂️ Categories</button>
+                        <span class="dd-saved">✓ Saved as you tick</span>
+                    </div>
+                    <input class="dd-psearch" type="search" t-att-value="state.picker.q"
+                           t-att-placeholder="state.picker.tab === 'products' ? 'Search products by name' : 'Search categories'"
+                           t-on-input="(ev) => this.onPickerSearch(ev)"/>
+                    <div class="dd-pall">
+                        <button type="button" class="dd-link" t-on-click="() => this.pickAllShown(true)">Tick all shown</button>
+                        <button type="button" class="dd-link" t-on-click="() => this.pickAllShown(false)">Untick all shown</button>
+                    </div>
+                    <div class="dd-pcols">
+                        <div class="dd-plist">
+                            <p t-if="state.picker.loading" class="dd-hint-s">Loading…</p>
+                            <p t-elif="!state.picker.items.length" class="dd-hint-s">Nothing found.</p>
+                            <label t-foreach="state.picker.items" t-as="it" t-key="it.id" class="dd-prow">
+                                <input type="checkbox" t-att-checked="isPicked(it)" t-on-change="() => this.togglePick(it)"/>
+                                <span t-esc="it.name"/>
+                                <small t-if="it.price !== undefined" t-esc="money(it.price)"/>
+                            </label>
+                        </div>
+                        <div class="dd-picked">
+                            <t t-set="isCat" t-value="state.picker.tab === 'categories'"/>
+                            <t t-set="ticked" t-value="isCat ? state.draft.categories : state.draft.products"/>
+                            <b class="dd-picked-h"><t t-if="isCat">🗂️ Categories ticked</t><t t-else="">☑️ Products ticked</t> (<t t-esc="ticked.length"/>)</b>
+                            <p t-if="!ticked.length" class="dd-hint-s">
+                                <t t-if="isCat">No categories ticked yet. Tick one on the left to put a whole category on offer.</t>
+                                <t t-else="">No products ticked yet. Tick them on the left.</t>
+                            </p>
+                            <div t-foreach="ticked" t-as="x" t-key="x.id" class="dd-picked-row">
+                                <span t-esc="x.name"/><button type="button" t-att-aria-label="'Remove ' + x.name" t-on-click="() => isCat ? this.dropCategory(x.id) : this.drop(x.id)">&#215;</button>
+                            </div>
+                            <button t-if="ticked.length" type="button" class="dd-link" style="color:#c0392b" t-on-click="() => this.clearPicked(isCat ? 'categories' : 'products')">Untick all <t t-if="isCat">categories</t><t t-else="">products</t></button>
+                            <small t-if="isCat and state.draft.products.length" class="dd-hint-s" style="display:block;margin-top:8px">Also in this deal: <t t-esc="state.draft.products.length"/> products (Products tab).</small>
+                            <small t-if="!isCat and state.draft.categories.length" class="dd-hint-s" style="display:block;margin-top:8px">Also in this deal: <t t-esc="state.draft.categories.length"/> categories (Categories tab).</small>
+                        </div>
+                    </div>
+                    <div class="dd-picker-f">
+                        <span><t t-esc="state.draft.products.length"/> products, <t t-esc="state.draft.categories.length"/> categories ticked</span>
+                        <button class="mart-btn mart-btn-primary" t-on-click="() => this.state.picker.open = false">Done</button>
                     </div>
                 </div>
             </div>
