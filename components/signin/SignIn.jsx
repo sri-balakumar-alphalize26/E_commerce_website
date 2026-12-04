@@ -142,8 +142,19 @@ export function PhoneInput({ id, countries, country, onCountry, home, value, onC
 
 /* Six boxes; typing moves on, Backspace moves back, a pasted or autofilled
    code fills them all. */
-export function CodeInput({ value, onChange, shake, onComplete }) {
+export function CodeInput({ value, onChange, shake, onComplete, retry = 0 }) {
   const refs = useRef([]);
+  /* A wrong code: keep the boxes and the digits (no remount, which used to
+     throw the cursor back to the first box). Put the cursor on the last digit,
+     selected, so typing replaces it and Backspace walks back. */
+  const group = useRef(null);
+  useEffect(() => {
+    if (!retry) return;
+    const g = group.current;
+    if (g) { g.classList.remove("si-shake"); void g.offsetWidth; g.classList.add("si-shake"); }
+    const last = refs.current[Math.max(0, Math.min(value.length, 6) - 1)];
+    if (last) { last.focus(); last.select?.(); }
+  }, [retry]); // eslint-disable-line react-hooks/exhaustive-deps
   const digits = (value + "      ").slice(0, 6).split("");
   const set = (next) => {
     const clean = next.replace(/\D/g, "").slice(0, 6);
@@ -151,11 +162,12 @@ export function CodeInput({ value, onChange, shake, onComplete }) {
     if (clean.length === 6) onComplete?.(clean);
   };
   return (
-    <div className={"si-otp" + (shake ? " si-shake" : "")} role="group" aria-label="6-digit code">
+    <div ref={group} className={"si-otp" + (shake ? " si-shake si-otp-bad" : "")} role="group" aria-label="6-digit code">
       {digits.map((d, i) => (
         <input key={i} ref={(el) => (refs.current[i] = el)} style={{ "--i": i }}
           className={d.trim() ? "si-filled" : ""} inputMode="numeric" maxLength={i === 0 ? 6 : 1}
-          autoComplete={i === 0 ? "one-time-code" : "off"} autoFocus={i === 0} aria-label={`Digit ${i + 1}`}
+          autoComplete={i === 0 ? "one-time-code" : "off"} autoFocus={i === 0 && !retry} aria-label={`Digit ${i + 1}`}
+          onFocus={(e) => e.target.select()}
           value={d.trim()}
           onChange={(e) => {
             const typed = e.target.value.replace(/\D/g, "");
@@ -579,7 +591,7 @@ export function SignInCard({
                 : <p>{sentMsg || "We sent a 6-digit code to your WhatsApp."} <b>{shownNumber}</b></p>}
             </header>
             <form onSubmit={(e) => { e.preventDefault(); verify(); }} noValidate className="si-form">
-              <CodeInput key={shakeK("code")} value={otp} shake={error.field === "code"}
+              <CodeInput retry={error.field === "code" ? shakeKey : 0} value={otp} shake={error.field === "code"}
                 onChange={(v) => { setOtp(v); clear(); }} onComplete={(v) => { if (!busy) verify(v); }} />
               {errFor("code") && <p className="si-err" role="alert">{errFor("code")}</p>}
               <button className="si-btn" type="submit" disabled={busy}>
