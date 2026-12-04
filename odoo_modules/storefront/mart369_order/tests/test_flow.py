@@ -127,13 +127,15 @@ class TestMart369Flow(Mart369OrderCase):
         order.mart369_action_deliver(order.sudo().mart369_otp_code)
         self.assertEqual(order.mart369_state, 'delivered')
 
-    def test_an_express_order_is_shipped_rather_than_packed(self):
+    def test_an_express_order_is_packed_then_shipped(self):
+        """4 Dec 2026: Express has a Packed step too, like the Store."""
         order = self._place(
             items={str(self.express_product.id): 1}, mode='all', ref='369M-EXP')
         self._pay(order)
         order.mart369_action_advance()
-        self.assertEqual(order.mart369_state, 'shipped',
-                         'Express skips packed, exactly as STEPS does')
+        self.assertEqual(order.mart369_state, 'packed')
+        order.mart369_action_advance()
+        self.assertEqual(order.mart369_state, 'shipped')
 
     def test_a_delivered_order_cannot_be_moved_on(self):
         order = self._place()

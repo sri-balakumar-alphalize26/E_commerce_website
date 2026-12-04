@@ -15,10 +15,12 @@ export const STEPS = {
     { key: "out", label: "Out for delivery", sub: "Your rider is on the way" },
     { key: "delivered", label: "Delivered", sub: "Enjoy your order" },
   ],
+  /* Packed shows for every order (4 Dec 2026): the Store packs it or a rider
+     takes it. "Shipped" and "out" are both "On the way" here. */
   all: [
     { key: "placed", label: "Order placed", sub: "Seller is preparing your order" },
-    { key: "shipped", label: "Shipped", sub: "Handed to our delivery partner" },
-    { key: "out", label: "Out for delivery", sub: "Arriving today" },
+    { key: "packed", label: "Packed", sub: "Your items are packed at the store" },
+    { key: "out", label: "On the way", sub: "Your order is on its way" },
     { key: "delivered", label: "Delivered", sub: "Enjoy your order" },
   ],
 };
@@ -45,7 +47,7 @@ export function liveStatus(o) {
   if (o.status === "cancelled") {
     return { mode, steps, idx: -1, key: "cancelled", progress: 0, times: [o.at || null] };
   }
-  const idx = STATUS_INDEX[o.status] ?? 0;
+  const idx = (mode === "all" && o.status === "shipped") ? 2 : (STATUS_INDEX[o.status] ?? 0);
   const stamped = {};
   for (const stamp of o.timeline || []) {
     const at = STATUS_INDEX[stamp.state];

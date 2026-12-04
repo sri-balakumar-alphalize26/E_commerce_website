@@ -166,7 +166,7 @@ class TestAdminOrders(Mart369OrderHttpCase):
         self.assertEqual(rows[quick.mart369_ref]['next'],
                          {'state': 'packed', 'label': 'Start packing'})
         self.assertEqual(rows[express.mart369_ref]['next'],
-                         {'state': 'shipped', 'label': 'Mark shipped'})
+                         {'state': 'packed', 'label': 'Mark packed'})
 
     def test_advance_walks_a_quick_order_down_its_own_ladder(self):
         order = self._order()

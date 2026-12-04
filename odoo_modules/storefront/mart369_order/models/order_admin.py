@@ -31,8 +31,8 @@ from .sale_order import LIVE_STATES
 # packing (quick) and shipping (express) - the difference is which one the
 # order's own flow offers, and that is decided by `_mart369_next_state`.
 NEXT_LABEL = {
-    'placed': {'quick': 'Start packing', 'all': 'Mark shipped'},
-    'packed': {'quick': 'Send out', 'all': 'Send out'},
+    'placed': {'quick': 'Start packing', 'all': 'Mark packed'},
+    'packed': {'quick': 'Send out', 'all': 'Mark shipped'},
     'shipped': {'quick': 'Send out', 'all': 'Send out'},
     'out': {'quick': 'Mark delivered', 'all': 'Mark delivered'},
 }

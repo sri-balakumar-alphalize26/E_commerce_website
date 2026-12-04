@@ -48,7 +48,10 @@ STATE_CHOICES = [
 # components/home/orderState.js:9-22, so the app's timeline and this agree.
 FLOW = {
     'quick': ['placed', 'packed', 'out', 'delivered'],
-    'all': ['placed', 'shipped', 'out', 'delivered'],
+    # Express has a Packed step too (4 Dec 2026): when the Store packs an
+    # order or a rider takes it, the customer hears it. Optional - an order
+    # may still go straight from placed to shipped.
+    'all': ['placed', 'packed', 'shipped', 'out', 'delivered'],
 }
 
 LIVE_STATES = ('placed', 'packed', 'shipped', 'out')
