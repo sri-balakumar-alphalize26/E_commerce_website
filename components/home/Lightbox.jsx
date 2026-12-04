@@ -77,6 +77,8 @@ export default function Lightbox({ items, start = 0, onClose, strip = false, lab
             ? <iframe key={item.src} className="lb-embed" src={item.src} title={item.label || "Video"}
                 allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
             : <img key={item.src} src={item.src} alt={item.label || label} />}
+        {/* Optional `link: { label, onClick }` on an item, e.g. "See review". */}
+        {item.link && <button type="button" className="lb-link" onClick={(e) => { e.stopPropagation(); item.link.onClick(); }}>{item.link.label}</button>}
       </figure>
       {strip && count > 1 && (
         <div className="lb-strip" onClick={(e) => e.stopPropagation()} role="tablist" aria-label="All pictures">

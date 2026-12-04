@@ -26,7 +26,8 @@ import ProductArt from "./art";
 import { Icon, OpenContext, Rail, Thumb, WishContext, flyTo, flyToCart, money } from "./shared";
 import { Crumbs } from "./Browse";
 import { STAR_WORDS, fmtDate, useRemote } from "./accountStore";
-import Lightbox, { ReviewMedia } from "./Lightbox";
+import Lightbox, { ReviewMedia, reviewMediaSrc } from "./Lightbox";
+import { NO_FILTER, REVIEW_SORTS, isFiltered, mergePages, reviewQuery, toggleStars, toggleTag } from "@/lib/reviewList.mjs";
 import Dropdown from "./Dropdown";
 import { addressText } from "@/lib/address";
 import { api } from "@/lib/api";
@@ -703,6 +704,155 @@ function NotifyMe({ productId }) {
   );
 }
 
+/* ---------------- reviews: sort, filter, photos, highlights ---------------- */
+/* Asks /reviews/product/<id> for one page at a time once the section is open.
+   Until it answers (or if it cannot), the reviews that came with the product
+   page are shown as before. */
+const FILTER_CHIPS = [
+  ["All", (f) => !isFiltered(f), () => NO_FILTER],
+  ...[5, 4, 3, 2, 1].map((n) => [`${n}★`, (f) => f.stars === n, (f) => toggleStars(f, n)]),
+  ["With photos", (f) => f.media, (f) => ({ ...f, media: !f.media })],
+  ["Verified", (f) => f.verified, (f) => ({ ...f, verified: !f.verified })],
+];
+
+function ReviewsBody({ productId, d, mine, shopName, helpful, onEditReview, onOpen, live }) {
+  const [sort, setSort] = useState("helpful");
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [res, setRes] = useState(null); /* the last answer, with every page so far in `list` */
+  const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  useEffect(() => { setSort("helpful"); setFilter(NO_FILTER); setRes(null); setPage(1); }, [productId]);
+  useEffect(() => {
+    if (!live || productId == null) return undefined;
+    const ctl = new AbortController();
+    setBusy(true);
+    api(reviewQuery(productId, { sort, ...filter, page }), { signal: ctl.signal, fresh: page === 1 }).then((r) => {
+      if (!r || r.ok === false) return;
+      setRes((old) => ({ ...r, list: page > 1 && old ? mergePages(old.list, r.reviews) : (r.reviews || []) }));
+    }).catch(() => {}).finally(() => { if (!ctl.signal.aborted) setBusy(false); });
+    return () => ctl.abort();
+  }, [live, productId, sort, filter, page]);
+  const choose = (f) => { setFilter(f); setPage(1); };
+  const filtered = isFiltered(filter);
+  const list = res ? res.list : d.reviews;
+  const counts = res?.counts;
+  const photos = res?.photos || [];
+  const moreMedia = Math.max(0, (res?.photoTotal || 0) - photos.length);
+  const good = res?.highlights?.good || [];
+  const bad = res?.highlights?.bad || [];
+  const seeReview = (id) => {
+    const el = document.getElementById(`pd-rev-${id}`) || document.getElementById("pd-reviews");
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const openStrip = (k) => onOpen({
+    start: k,
+    items: photos.map((m) => ({
+      kind: m.kind === "video" ? "video" : "photo", src: reviewMediaSrc(m.url),
+      link: { label: "See review", onClick: () => { onOpen(null); setTimeout(() => seeReview(m.reviewId), 60); } },
+    })),
+  });
+  const tagChip = (t) => (
+    <button key={t.tag} type="button" className={"pd-hl-chip" + (filter.tag === t.tag ? " pd-on" : "")} aria-pressed={filter.tag === t.tag}
+      onClick={() => choose(toggleTag(filter, t.tag))}>{t.tag} <span>({t.count})</span></button>
+  );
+  return (
+    <div className="pd-rev-body">
+      {d.rating != null && <div className="pd-rev-summary">
+        <div className="pd-rev-score"><b>{d.rating.toFixed(1)}</b><Stars value={d.rating} size={16} /><small>{d.ratingCount.toLocaleString()} ratings</small></div>
+        <div className="pd-bars">
+          {d.dist.map((pct, k) => {
+            const n = 5 - k;
+            const on = filter.stars === n;
+            return (
+              <button key={k} type="button" className={"pd-bar" + (on ? " pd-on" : "")} style={{ "--p": pct / 100, "--k": k }} aria-pressed={on}
+                aria-label={`${n} star reviews${counts ? `: ${counts[n] || 0}` : ""}`} onClick={() => choose(toggleStars(filter, n))}>
+                <span>{n}★</span><i><em /></i><small>{counts ? (counts[n] || 0).toLocaleString() : `${pct}%`}</small>
+              </button>
+            );
+          })}
+        </div>
+      </div>}
+
+      {(good.length > 0 || bad.length > 0) && (
+        <div className="pd-highlights">
+          {good.length > 0 && <p><b>Customers mention:</b> {good.map(tagChip)}</p>}
+          {bad.length > 0 && <p><b>Some said:</b> {bad.map(tagChip)}</p>}
+        </div>
+      )}
+
+      {photos.length > 0 && (
+        <div className="pd-rev-strip" role="list" aria-label="Customer photos and videos">
+          {photos.map((m, k) => {
+            const last = k === photos.length - 1 && moreMedia > 0;
+            const src = reviewMediaSrc(m.url);
+            return (
+              <button key={m.id} type="button" role="listitem" onClick={() => openStrip(k)}
+                aria-label={last ? `See ${moreMedia} more customer photos and videos` : m.kind === "video" ? "Play the customer's video" : "View the customer's photo"}>
+                {m.kind === "video" ? <video src={src} muted playsInline preload="metadata" /> : <img src={src} alt="" loading="lazy" />}
+                {m.kind === "video" && <span className="pd-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>}
+                {last && <span className="pd-strip-more" aria-hidden="true">+{moreMedia}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {res && (
+        <div className="pd-rev-tools">
+          <div className="pd-rev-chips" role="group" aria-label="Show reviews">
+            {FILTER_CHIPS.map(([label, isOn, next]) => (
+              <button key={label} type="button" className={"pd-fchip" + (isOn(filter) ? " pd-on" : "")} aria-pressed={isOn(filter)}
+                onClick={() => choose(next(filter))}>{label}</button>
+            ))}
+          </div>
+          <span className="pd-rev-sort"><small>Sort</small>
+            <Dropdown value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} ariaLabel="Sort reviews" options={REVIEW_SORTS} />
+          </span>
+        </div>
+      )}
+
+      {!mine && res && (res.canReview
+        ? onEditReview && <p className="pd-rev-note"><button type="button" className="pd-helpful" onClick={onEditReview}>Write a review</button></p>
+        : res.reviewNote && <p className="pd-rev-note">{res.reviewNote}</p>)}
+
+      <ul className="pd-rev-list" aria-busy={busy}>
+        {mine && !filtered && (
+          <li className="pd-mine" style={{ "--k": 0 }}>
+            <div className="pd-rev-top"><span className={"pd-chip s" + mine.stars}>{mine.stars}★</span><b className="pd-rev-title">{mine.title || STAR_WORDS[mine.stars]}</b><em>Your review</em></div>
+            <small className="pd-rev-meta">{fmtDate(mine.at)}{mine.verified && <> · <span className="pd-verified">Verified purchase</span></>}</small>
+            {mine.text && <p>{mine.text}</p>}
+            <ReviewMedia media={mine.media} own onOpen={onOpen} />
+            {mine.reply && <p className="pd-reply"><b>Reply from {shopName}</b>{mine.reply}</p>}
+            {onEditReview && <button className="pd-helpful" onClick={onEditReview}>Edit in My reviews</button>}
+          </li>
+        )}
+        {list.map((r, k) => (
+          <li key={r.id ?? k} id={r.id != null ? `pd-rev-${r.id}` : undefined} style={{ "--k": k % 10 }}>
+            <div className="pd-rev-top"><span className={"pd-chip s" + r.stars}>{r.stars}★</span><b className="pd-rev-title">{r.title || STAR_WORDS[r.stars]}</b></div>
+            <small className="pd-rev-meta">{r.name} · {r.when}{r.verified && <> · <span className="pd-verified">Verified purchase</span></>}</small>
+            {r.text && <p>{r.text}</p>}
+            <ReviewMedia media={r.media} onOpen={onOpen} />
+            {r.reply && <p className="pd-reply"><b>Reply from {shopName}</b>{r.reply}</p>}
+            {r.id != null && (
+              <>
+                <button className={"pd-helpful" + (helpful.voted(r.id) ? " pd-voted" : "")} disabled={helpful.voted(r.id) || helpful.busy === r.id}
+                  onClick={() => helpful.vote(r.id)}>Helpful ({helpful.count(r.id, r.helpful)})</button>
+                {helpful.msg[r.id] && <span className="pd-vote-msg" role="status">{helpful.msg[r.id]}</span>}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {res && !busy && !list.length && filtered && <p className="pd-rev-none">No reviews match this.</p>}
+      {res?.hasMore && (
+        <button type="button" className="pd-rev-more" disabled={busy} aria-busy={busy} onClick={() => setPage((n) => n + 1)}>
+          {busy ? "Loading…" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ProductDetail({
   p, cart, setQty, address, onBack, onChangeAddress, onExplore, fromRect,
   related = [], variants = [], attrs = [], onVariant, bundle = [], similar = [], recent = [], onViewSimilar, onEditReview,
@@ -957,44 +1107,8 @@ export default function ProductDetail({
             </button>
             <div className={"pd-collapse" + (open.reviews ? " pd-show" : "")}>
               <div>
-                <div className="pd-rev-body">
-                  {d.rating != null && <div className="pd-rev-summary">
-                    <div className="pd-rev-score"><b>{d.rating.toFixed(1)}</b><Stars value={d.rating} size={16} /><small>{d.ratingCount.toLocaleString()} ratings</small></div>
-                    <div className="pd-bars">
-                      {d.dist.map((pct, k) => (
-                        <div key={k} className="pd-bar" style={{ "--p": pct / 100, "--k": k }}><span>{5 - k}★</span><i><em /></i><small>{pct}%</small></div>
-                      ))}
-                    </div>
-                  </div>}
-                  <ul className="pd-rev-list">
-                    {mine && (
-                      <li className="pd-mine" style={{ "--k": 0 }}>
-                        <div className="pd-rev-top"><span className={"pd-chip s" + mine.stars}>{mine.stars}★</span><b className="pd-rev-title">{mine.title || STAR_WORDS[mine.stars]}</b><em>Your review</em></div>
-                        <small className="pd-rev-meta">{fmtDate(mine.at)}{mine.verified && <> · <span className="pd-verified">Verified purchase</span></>}</small>
-                        {mine.text && <p>{mine.text}</p>}
-                        <ReviewMedia media={mine.media} own onOpen={setViewer} />
-                        {mine.reply && <p className="pd-reply"><b>Reply from {shopName}</b>{mine.reply}</p>}
-                        {onEditReview && <button className="pd-helpful" onClick={onEditReview}>Edit in My reviews</button>}
-                      </li>
-                    )}
-                    {d.reviews.map((r, k) => (
-                      <li key={r.id ?? k} style={{ "--k": k }}>
-                        <div className="pd-rev-top"><span className={"pd-chip s" + r.stars}>{r.stars}★</span><b className="pd-rev-title">{r.title || STAR_WORDS[r.stars]}</b></div>
-                        <small className="pd-rev-meta">{r.name} · {r.when}{r.verified && <> · <span className="pd-verified">Verified purchase</span></>}</small>
-                        {r.text && <p>{r.text}</p>}
-                        <ReviewMedia media={r.media} onOpen={setViewer} />
-                        {r.reply && <p className="pd-reply"><b>Reply from {shopName}</b>{r.reply}</p>}
-                        {r.id != null && (
-                          <>
-                            <button className={"pd-helpful" + (helpful.voted(r.id) ? " pd-voted" : "")} disabled={helpful.voted(r.id) || helpful.busy === r.id}
-                              onClick={() => helpful.vote(r.id)}>Helpful ({helpful.count(r.id, r.helpful)})</button>
-                            {helpful.msg[r.id] && <span className="pd-vote-msg" role="status">{helpful.msg[r.id]}</span>}
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <ReviewsBody productId={ownId} d={d} mine={mine} shopName={shopName} helpful={helpful}
+                  onEditReview={onEditReview} onOpen={setViewer} live={open.reviews} />
               </div>
             </div>
             {viewer && <Lightbox items={viewer.items} start={viewer.start} onClose={() => setViewer(null)} />}

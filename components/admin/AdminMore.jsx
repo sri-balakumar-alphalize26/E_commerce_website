@@ -1413,6 +1413,11 @@ export function SettingsSection({ flash }) {
             Odoo Settings screen's Reviews group (mart369_account config.py). */}
         {tab === "reviews" && draft.reviews && (
           <div className="ad-rows">
+            <div className="ad-row-set" style={{ "--i": 0 }}>
+              <span className="ad-row-ic"><Icon n="check" size={18} /></span>
+              <span className="ad-row-txt"><b>Only buyers can review</b><small>A customer can review a product once an order with it has been delivered to them.</small></span>
+              <Switch on={draft.reviews.buyersOnly !== false} onChange={set("reviews", "buyersOnly")} label="Only buyers can review" />
+            </div>
             {[["maxPhotos", "Photos per review", "How many photos a customer can add. 0 turns photos off.", ""],
               ["photoMb", "Largest photo", "Bigger photos are refused.", "MB"]].map(([k, t, d, unit], i) => (
               <div key={k} className="ad-row-set" style={{ "--i": i }}>

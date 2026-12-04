@@ -608,7 +608,7 @@ export default function CheckoutPage({
 }) {
   /* The cart's pick, or a code typed here in "Enter coupon code". */
   const [coupon, setCoupon] = useState(draft.coupon || null);
-  const { rules, coupons, quickOn } = useRules();
+  const { rules, coupons, quickOn, couponsOn } = useRules();
   const one = !quickOn;
   const slots = useSlots();
   /* After a refresh: back on the same step, slot and way of paying, and the
@@ -1072,7 +1072,7 @@ export default function CheckoutPage({
                 <button className="co-link" onClick={() => setCoupon(null)} disabled={place.busy || !!job}>Remove</button>
               </p>
             )}
-            {(!coupon || couponGone) && <CouponCodeBox cart={cart} addressId={address?.id} slotFee={priority} onApply={(c) => setCoupon(c)} className="co-codebox" />}
+            {couponsOn && (!coupon || couponGone) && <CouponCodeBox cart={cart} addressId={address?.id} slotFee={priority} onApply={(c) => setCoupon(c)} className="co-codebox" />}
             {coupon && bill.couponOff > 0 && <p className="co-muted co-small">{coupon} applied · <button className="co-link" onClick={() => setCoupon(null)} disabled={place.busy || !!job}>Remove</button></p>}
             {coupons.length > 0 && (!coupon || couponGone) && <p className="co-muted co-small">Or <button className="co-link" onClick={onBack}>pick one from the list in the cart</button></p>}
             <p className="co-trust"><Icon n="shield" size={14} />Payments are encrypted and processed by a PCI DSS compliant gateway.</p>

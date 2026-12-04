@@ -333,3 +333,22 @@
 .ac-undo-toast.ot-show { pointer-events: auto; }
 .ac-undo-toast button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .ac-undo-toast button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Loading shapes for the account page (4 Dec 2026). */
+.ac-ghost-load { width: 100%; display: grid; gap: 18px; }
+.ac-ghost-load i { display: block; border-radius: 10px; background: linear-gradient(90deg, #eef2f5 25%, #f6f8fa 50%, #eef2f5 75%); background-size: 200% 100%; animation: ac-skel 1.2s linear infinite; }
+.ac-ghost-head { display: flex; align-items: center; gap: 14px; padding: 18px; background: #fff; border-radius: 16px; }
+.ac-ghost-av { width: 56px; height: 56px; border-radius: 50% !important; flex: none; }
+.ac-ghost-head span { display: grid; gap: 8px; flex: 1; }
+.ac-ghost-head span i:first-child { height: 16px; width: 40%; }
+.ac-ghost-head span i:last-child { height: 12px; width: 28%; }
+.ac-ghost-body { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 18px; }
+.ac-ghost-nav, .ac-ghost-main { display: grid; gap: 10px; align-content: start; padding: 14px; background: #fff; border-radius: 16px; }
+.ac-ghost-nav i { height: 38px; }
+.ac-ghost-main i { height: 64px; }
+.ac-ghost-main i:first-child { height: 22px; width: 35%; }
+@media (max-width: 760px) { .ac-ghost-body { grid-template-columns: 1fr; } .ac-ghost-nav { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ac-ghost-load i { animation: none; } }
+
+/* About text from Odoo keeps its paragraphs (4 Dec 2026). */
+.ac-about-copy { white-space: pre-line; }

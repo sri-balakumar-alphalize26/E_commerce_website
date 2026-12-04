@@ -571,6 +571,9 @@ export default function Home({
   /* Loyalty switched off (Settings > Loyalty): no points page for customers. */
   const { data: pointsData } = useResource("/loyalty", { enabled: !!me });
   const pointsOn = pointsData?.enabled !== false;
+  /* Coupons & rewards switched off (Settings > Loyalty): no rewards page. */
+  const { data: rewardsData } = useResource("/rewards", { enabled: !!me });
+  const rewardsOn = rewardsData?.enabled !== false;
   const { data: wishData } = useResource("/wishlist", { enabled: !!me });
   const [wishIds, setWishIds] = useState([]);
   const wishAct = useAction();
@@ -581,6 +584,36 @@ export default function Home({
      is news that arrives from the warehouse, not from a timer in a page. */
   const { data: ordersData, reload: reloadOrders } = useResource("/orders", { enabled: !!me, pollMs: view === "track" || view === "account" ? 20000 : 0 });
   const orders = useMemo(() => ordersData?.orders || [], [ordersData]);
+  /* An order page whose order is not in the list yet - straight after
+     "Order placed" the list is still the old one. Ask the shop again (a few
+     tries, a second apart) and show the loading lines meanwhile; only when
+     the fresh list still lacks it is it "Order not found" (4 Dec 2026). */
+  const [orderLookup, setOrderLookup] = useState({ id: null, done: false });
+  const wantsOrder = (view === "order" || view === "track") && !!route.param;
+  const orderReady = (() => {
+    if (!wantsOrder) return true;
+    const o = orders.find((x) => x.id === route.param);
+    if (view === "order") return !!(o && o.bill) || orders.some((x) => x.group === route.param);
+    return !!o || orders.some((x) => x.group === route.param);
+  })();
+  useEffect(() => {
+    if (!wantsOrder || !me || orderReady) return undefined;
+    if (orderLookup.id === route.param) return undefined;
+    let live = true;
+    const id = route.param;
+    setOrderLookup({ id, done: false });
+    (async () => {
+      for (let i = 0; i < 4 && live; i += 1) {
+        try { await reloadOrders(); } catch (e) { /* the next try, or "not found" */ }
+        if (!live) return;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      if (live) setOrderLookup({ id, done: true });
+    })();
+    return () => { live = false; };
+  }, [wantsOrder, me, orderReady, route.param]); // eslint-disable-line
+  /* "Order not found" only after the shop was asked again and still said no. */
+  const orderMissing = wantsOrder && !orderReady && orderLookup.id === route.param && orderLookup.done;
   const orderVariantIds = useMemo(() => [...new Set(orders.flatMap((o) => (o.items || [])
     .map(([id]) => String(id)).filter((id) => id.startsWith("v"))))], [orders]);
 
@@ -1010,7 +1043,7 @@ export default function Home({
           selectedAddress={address} onSelectAddress={pickAddress} addrBusy={addrAct.busy} addrError={addrAct.error?.message} orders={orders}
           onBrowse={() => nav("home")}
           onReorder={reorder} onTrack={(o) => nav("track", o.id)}
-          wallet={wallet} walletOn={walletOn} pointsOn={pointsOn} onWallet={walletMove} onNav={nav}
+          wallet={wallet} walletOn={walletOn} pointsOn={pointsOn} rewardsOn={rewardsOn} onWallet={walletMove} onNav={nav}
           onSection={(k) => { if (syncUrl) history.replaceState(null, "", routeToPath("account", k)); }}
           onSignOut={async () => { try { await fetch("/api/auth/logout", { method: "POST" }); } catch (e) {} setMe(null); onSignOut ? onSignOut() : nav("home"); }} />
       </main>
@@ -1050,7 +1083,7 @@ export default function Home({
             onBack={() => nav("account", "orders")} onReceipt={() => { askedReceipt.current = o.id; nav("order", o.id); }} onShop={() => nav("home")}
             onReorder={reorder}
             onRefundWallet={(amt) => walletMove(amt, { kind: "refund", title: "Refund for cancelled order", sub: `Order #${o.id}` })} />
-        ) : ready ? (
+        ) : ready && orderMissing ? (
           <NotFoundView title="Order not found" text="This order isn't on this device. Your orders are listed in your account." />
         ) : <div className="co-skel"><span /><span /></div>}
       </main>
@@ -1065,7 +1098,7 @@ export default function Home({
         )}
         {o && o.bill ? (
           <ReceiptPrinter order={o} byId={byId} onTrack={() => nav("track", o.id, { replace: true })} onShop={() => nav("home", null, { replace: true })} />
-        ) : ready ? (
+        ) : ready && orderMissing ? (
           <NotFoundView title="Order not found" text="This receipt isn't on this device. Your orders are listed in your account." />
         ) : <div className="co-skel"><span /><span /></div>}
       </main>

@@ -527,3 +527,10 @@
 @media (max-width: 1100px) { .hm-skel-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hm-skel-tiles i:nth-child(n+5) { display: none; } }
 @media (max-width: 560px) { .hm-skel-banner { height: 150px; } .hm-skel-rail i { height: 250px; } }
 @media (prefers-reduced-motion: reduce) { .hm-skel i { animation: none; } }
+
+/* Product card: real review stars and count (only when the product has reviews). */
+.hm-stars { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; font-size: 12px; color: var(--hm-muted); white-space: nowrap; }
+.hm-stars-row { position: relative; display: inline-flex; color: #d3dbe1; }
+.hm-stars-row .hm-ic { fill: currentColor; stroke: none; flex: none; }
+.hm-stars-fill { position: absolute; inset: 0; display: inline-flex; overflow: hidden; color: #f5a623; width: calc(var(--v) * 100%); }
+.hm-stars small { font-size: 12px; font-variant-numeric: tabular-nums; }

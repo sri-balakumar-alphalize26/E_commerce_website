@@ -128,7 +128,8 @@ const FEED_STEPS = 22;
 
 export default function ReceiptPrinter({ order, byId, onTrack, onShop }) {
   const [phase, setPhase] = useState("printing"); // printing | printed | rewinding | tearing | torn
-  const [sound, setSound] = useState(true);
+  /* No printer sound (4 Dec 2026): shops like Amazon play none. */
+  const [sound, setSound] = useState(false);
   const [needTap, setNeedTap] = useState(false);
   const [pulled, setPulled] = useState(false);
   const paper = useRef(null);
@@ -141,7 +142,6 @@ export default function ReceiptPrinter({ order, byId, onTrack, onShop }) {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
-  useEffect(() => { try { if (localStorage.getItem(SOUND_KEY) === "off") setSound(false); } catch (e) {} }, []);
   useEffect(() => () => { stopSound.current(); cancelAnimationFrame(follow.current.raf); }, []); // eslint-disable-line
 
   /* play the print sound from wherever the paper is now */
@@ -290,10 +290,6 @@ export default function ReceiptPrinter({ order, byId, onTrack, onShop }) {
         )}
       </div>
 
-      {needTap && sound && <button className="rc-sound-hint" onClick={() => unlockAudio().then(soundFromNow)}><Icon n="volume" size={14} />Tap for printer sound</button>}
-      <button className={"rc-sound" + (sound ? "" : " rc-muted") + (needTap && sound ? " rc-need" : "")} onClick={needTap && sound ? () => unlockAudio().then(soundFromNow) : toggleSound} aria-pressed={!sound} aria-label={sound ? "Mute printer sound" : "Unmute printer sound"}>
-        <Icon n={sound ? "volume" : "mute"} size={18} />
-      </button>
     </div>
   );
 }

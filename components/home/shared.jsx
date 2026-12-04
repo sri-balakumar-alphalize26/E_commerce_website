@@ -300,7 +300,9 @@ export const firstImage = (p) => (p.images && p.images[0]) || p.image || null;
 export const smallImage = (p) => p.thumbs?.[0] || p.thumb || firstImage(p);
 export function Thumb({ p }) {
   const src = smallImage(p);
-  return src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <ProductArt art={p.art} color={p.color} label={p.label} />;
+  /* a picture the server refuses or cannot send: draw the placeholder instead */
+  const [bad, setBad] = useState(null);
+  return src && bad !== src ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBad(src)} /> : <ProductArt art={p.art} color={p.color} label={p.label} />;
 }
 
 /* multi-image view: swipe / arrows / dots. Single image → plain image, no controls. */
@@ -308,6 +310,7 @@ export function Gallery({ p, eager = false }) {
   const imgs = p.images?.length ? p.images : p.image ? [p.image] : [];
   const track = useRef(null);
   const [idx, setIdx] = useState(0);
+  const [bad1, setBad1] = useState(null);
   const raf = useRef(0);
   const count = imgs.length;
   const onScroll = () => {
@@ -330,7 +333,7 @@ export function Gallery({ p, eager = false }) {
   /* A card is about 170px wide, so it draws the small version of each photo. */
   const small = (k) => p.thumbs?.[k] || imgs[k];
   /* The first cards on screen load their photo at once; the rest wait until they are near. */
-  if (count === 1) return <div className="hm-gal-one"><img src={small(0)} alt={p.name} loading={eager ? "eager" : "lazy"} decoding="async" /></div>;
+  if (count === 1) return <div className="hm-gal-one">{bad1 === small(0) ? (p.art === "" ? null : <ProductArt art={p.art} color={p.color} label={p.label} />) : <img src={small(0)} alt={p.name} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBad1(small(0))} />}</div>;
   return (
     <div className="hm-gal" data-count={count}
       onKeyDown={(e) => { if (e.key === "ArrowRight") go(idx + 1, e); if (e.key === "ArrowLeft") go(idx - 1, e); }}>
@@ -417,6 +420,17 @@ export function ProductCard({ p, qty, setQty, i }) {
         <div className="hm-unit">{p.unit}</div>
         <h3 className="hm-name" title={p.name}>{open ? <a href={`/product/${p.id}`} onClick={(e) => { e.preventDefault(); open(p, e.currentTarget.closest(".hm-card")?.querySelector(".hm-card-img")?.getBoundingClientRect()); }}>{p.name}</a> : p.name}</h3>
         {p.note && <div className="hm-subnote">({p.note})</div>}
+        {/* Real reviews only: a product with none shows no stars (enrich()'s
+            stand-in rating is for sorting, never shown). */}
+        {p.ratingCount >= 1 && p.rating > 0 && (
+          <div className="hm-stars" aria-label={`${p.rating} out of 5 stars, ${p.ratingCount} ${p.ratingCount === 1 ? "review" : "reviews"}`}>
+            <span className="hm-stars-row" style={{ "--v": Math.min(5, p.rating) / 5 }} aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((k) => <Icon key={k} n="star" size={12} />)}
+              <span className="hm-stars-fill">{[0, 1, 2, 3, 4].map((k) => <Icon key={k} n="star" size={12} />)}</span>
+            </span>
+            <small aria-hidden="true">({p.ratingCount.toLocaleString()})</small>
+          </div>
+        )}
         {badge?.seller?.name
           ? <div className="hm-seller" title={`Sold by ${badge.seller.name}`}>Sold by {badge.seller.name}</div>
           : !ready && sellersRoom ? <div className="hm-seller" aria-hidden="true"><span className="hm-wait hm-wait-seller" /></div> : null}

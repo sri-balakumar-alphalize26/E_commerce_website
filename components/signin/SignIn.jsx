@@ -812,11 +812,7 @@ export function SignInCard({
               {notice === "emailtaken" && (
                 <button type="button" className="si-ghost" onClick={() => go("email")}>Sign in instead</button>
               )}
-              <Field id="si-code" label="Referral code" error={errFor("ref")}
-                hint="Optional. If a friend invited you, their reward lands when you order.">
-                <input id="si-code" className="si-input si-code" autoComplete="off" placeholder="369ABCD"
-                  value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); clear(); }} />
-              </Field>
+              {/* Referral code field removed (4 Dec 2026); a code from an invite link still goes along. */}
               <label className={"si-check" + (error.field === "agree" ? " si-check-err" : "")}>
                 <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); clear(); }} />
                 <Check />
@@ -848,13 +844,7 @@ export function SignInCard({
               <div className="si-switch">
                 <button type="button" className="si-link" onClick={() => go("createemail", 1)}>Use email instead</button>
               </div>
-              <Field id="si-code" label="Referral code" error={errFor("code")}
-                hint="Optional. If a friend invited you, their reward lands when you order.">
-                <input id="si-code" className="si-input si-code"
-                  autoComplete="off" placeholder="369ABCD"
-                  value={code}
-                  onChange={(e) => { setCode(e.target.value.toUpperCase()); clear(); }} />
-              </Field>
+              {/* Referral code field removed (4 Dec 2026); a code from an invite link still goes along. */}
               <label className={"si-check" + (error.field === "agree" ? " si-check-err" : "")}>
                 <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); clear(); }} />
                 <Check />

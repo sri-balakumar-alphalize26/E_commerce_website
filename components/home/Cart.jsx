@@ -25,6 +25,8 @@ export function useRules() {
     rules: data?.rules || null,
     coupons: useMemo(() => data?.coupons || [], [data]),
     quickOn: data?.quickOn !== false,
+    /* Settings > Loyalty > Coupons & rewards. Off: no coupon boxes anywhere. */
+    couponsOn: data?.couponsOn !== false,
   };
 }
 export { useQuickOn };
@@ -317,7 +319,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
   const [toast, setToast] = useState("");
   const [paying, setPaying] = useState("");
 
-  const { rules, coupons, quickOn } = useRules();
+  const { rules, coupons, quickOn, couponsOn } = useRules();
   const one = !quickOn;
   const bill = useBill({ cart, byId, rules, coupon, addressId });
   const { groups, mrp, items, sub, feeFor, couponValid, couponOff, total, saved, blocked, count, priced } = bill;
@@ -388,6 +390,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
         </div>
 
         <aside className="ct-side">
+          {couponsOn && <>
           <button className={"ct-card ct-coupon-btn" + (couponValid ? " ct-applied" : "")} onClick={() => setCouponOpen(true)}>
             <span className="ct-coupon-ic"><Icon n={couponValid ? "check" : "ticket"} size={18} /></span>
             <span className="ct-coupon-txt">
@@ -397,6 +400,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
             <Icon n="right" size={18} />
           </button>
           <CouponCodeBox cart={cart} addressId={addressId} applied={couponValid ? coupon : null} onApply={(c) => setCoupon(c)} className="ct-card" />
+          </>}
 
           {nextFree > 0 ? (
             <div className="ct-card ct-free">
@@ -450,26 +454,7 @@ export default function CartPage({ cart, setQty, byId, recommended = [], alsoLik
             <p>Orders can be cancelled for a refund until they are packed for delivery. <a href="/cancellation-policy">Cancellation policy</a></p>
           </div>
 
-          <section className="ct-card ct-instr">
-            <h2>Delivery instructions</h2>
-            <div className="ct-instr-grid">
-              {INSTRUCTIONS.map((x) => (
-                <button key={x.key} className={"ct-instr-tile" + (instr[x.key] ? " ct-on" : "")} aria-pressed={!!instr[x.key]}
-                  onClick={() => setInstr((s) => ({ ...s, [x.key]: !s[x.key] }))}>
-                  <span className="ct-tick" aria-hidden="true"><Icon n="check" size={11} /></span>
-                  <Icon n={x.icon} size={20} />
-                  <span>{x.label}</span>
-                </button>
-              ))}
-            </div>
-            <div className={"ct-note" + (instr.note ? " ct-show" : "")}>
-              <div>
-                <textarea id="ct-note" rows={2} maxLength={140} placeholder="e.g. Leave the bag with the security desk"
-                  value={note} onChange={(e) => setNote(e.target.value)} tabIndex={instr.note ? 0 : -1} />
-                <small>{note.length}/140</small>
-              </div>
-            </div>
-          </section>
+          {/* Delivery instructions removed from the cart (4 Dec 2026). */}
         </aside>
       </div>
 
