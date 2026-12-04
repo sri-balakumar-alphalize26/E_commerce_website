@@ -54,13 +54,5 @@
         <field name="code">action = model.mart369_action_order_wa()</field>
     </record>
 
-    <!-- Hidden: edited in Settings > WhatsApp (4 Dec 2026). -->
-    <menuitem id="menu_mart369_order_wa"
-              active="False"
-              name="Order WhatsApp messages"
-              parent="mart369.menu_mart369_store"
-              action="action_mart369_order_wa"
-              groups="sales_team.group_sale_salesman"
-              sequence="32"/>
-
+    <!-- No menu: edited in Settings > WhatsApp (4 Dec 2026). -->
 </odoo>

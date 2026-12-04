@@ -141,6 +141,9 @@ class DeliverySettingsPageWhatsapp(models.AbstractModel):
             'cutoffHour': s.cutoff_hour,
             'expressDays': s.express_days,
             'autoCallRider': bool(s.auto_call_rider_on_packed),
+            # Riders called by hand: the automatic call switch does nothing,
+            # so the page doesn't offer it (4 Dec 2026).
+            'riderManual': getattr(s, 'call_rider_mode', '') == 'manual',
             'askReview': bool(s.ask_review) if 'ask_review' in s._fields else None,
             'riders': len(riders),
             'onDuty': len(riders.filtered('on_duty')),

@@ -2,14 +2,17 @@
 <templates xml:space="preserve">
 
     <t t-inherit="mart369_payment.SettingsDesk" t-inherit-mode="extension">
-        <xpath expr="//div[@t-if=&quot;state.tab === 'orders' and state.draft.orders&quot;]" position="after">
+        <xpath expr="//div[@t-if=&quot;state.tab === 'alerts'&quot;]" position="before">
 
             <!-- WhatsApp: which number speaks, and what it says - in plain words. -->
             <div t-if="state.tab === 'whatsapp' and state.draft.whatsapp" class="st-form">
                 <div class="st-field st-span2">
                     <span>Sign-in codes and order updates are sent from</span>
                     <div class="st-wa-session">
-                        <Pick label="'WhatsApp number'"
+                        <!-- Set in WhatsApp › Configuration (mart369_wa_email_link): shown, not changed here. -->
+                        <b t-if="state.draft.whatsapp.fromWaEmail"
+                           t-esc="waSpeaker() ? waSpeaker().name : ''"/>
+                        <Pick t-else="" label="'WhatsApp number'"
                               value="waSessionValue()"
                               options="waSessionOptions"
                               onChange="(v) => this.pickWaSession(v)"/>
@@ -22,6 +25,7 @@
                     <small t-if="waSpeaker() and waSpeaker().authorized" class="st-wa-number">
                         Number: <b t-esc="waSpeaker().authorized"/>
                     </small>
+                    <small t-if="state.draft.whatsapp.fromWaEmail" class="st-wa-number">Set in WhatsApp › Configuration</small>
                     <!-- Sign-in codes leave from the same number (phone_link.py), so a
                          number that is not connected locks customers out too. -->
                     <p t-if="waNotConnected()" class="st-hint st-warn-red" role="alert">
@@ -29,16 +33,6 @@
                         <button class="mart-link" t-on-click="() => this.openWaPanel()">Open WhatsApp panel</button>
                     </p>
                 </div>
-
-                <p class="st-hint st-span2">
-                    The messages a website customer gets on WhatsApp as their order moves.
-                    Switch off any you don't want, and change the words as you like.
-                </p>
-
-                <t t-call="mart369_payment.MessageSteps">
-                    <t t-set="msgGroup" t-value="'whatsapp'"/>
-                    <t t-set="msgSubject" t-value="false"/>
-                </t>
 
                 <div class="st-field st-span2 st-plain">
                     <Switch on="!!state.draft.whatsapp.invoice"
@@ -53,6 +47,17 @@
                             onChange="(v) => this.setField('whatsapp', 'card', v)"/>
                     <span>Dress up the messages: a bold headline with an emoji, the step line (✅ Placed ─ ⚪ Packed …) and the total. Off: your words only.</span>
                 </div>
+
+                <p class="st-hint st-span2">
+                    The messages a website customer gets on WhatsApp as their order moves.
+                    Switch off any you don't want, and change the words as you like.
+                </p>
+
+                <t t-call="mart369_payment.MessageSteps">
+                    <t t-set="msgGroup" t-value="'whatsapp'"/>
+                    <t t-set="msgSubject" t-value="false"/>
+                </t>
+
             </div>
 
         </xpath>

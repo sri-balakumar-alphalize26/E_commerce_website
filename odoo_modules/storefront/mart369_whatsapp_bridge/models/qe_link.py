@@ -261,10 +261,9 @@ class DeliveryRuleQe(models.Model):
                 done['products'] += 1
 
         # Staff edit delivery in the console (now his records) or in his
-        # Store menus; the website's own Odoo screens would edit copies that
-        # nothing reads any more.
-        for xmlid in ('mart369_cart.menu_mart369_delivery_desk',
-                      'mart369_cart.menu_mart369_delivery_rules',
+        # Store menus; the website's own Odoo lists would edit copies that
+        # nothing reads any more. Store > Delivery itself stays visible.
+        for xmlid in ('mart369_cart.menu_mart369_delivery_rules',
                       'mart369_cart.menu_mart369_service_areas',
                       'mart369_cart.menu_mart369_slots'):
             menu = env.ref(xmlid, raise_if_not_found=False)

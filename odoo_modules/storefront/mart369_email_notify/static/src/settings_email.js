@@ -13,9 +13,8 @@ patch(SettingsDesk.prototype, {
     get tabItems() {
         const tabs = super.tabItems;
         if (this.state.saved?.email) {
-            // Right after WhatsApp when it is there, else before Alerts.
-            const wa = tabs.findIndex((t) => t[0] === "whatsapp");
-            tabs.splice(wa >= 0 ? wa + 1 : tabs.length - 1, 0, ["email", _t("Email"), null]);
+            // In its place in the base screen's tab order (after WhatsApp).
+            this.insertTab(tabs, ["email", _t("E-mail"), null]);
         }
         return tabs;
     },

@@ -57,13 +57,5 @@
         <field name="code">action = model.mart369_action_order_mails()</field>
     </record>
 
-    <!-- Hidden: edited in Settings > Email (4 Dec 2026). -->
-    <menuitem id="menu_mart369_order_mails"
-              active="False"
-              name="Order e-mails"
-              parent="mart369.menu_mart369_store"
-              action="action_mart369_order_mails"
-              groups="sales_team.group_sale_salesman"
-              sequence="33"/>
-
+    <!-- No menu: edited in Settings > Email (4 Dec 2026). -->
 </odoo>

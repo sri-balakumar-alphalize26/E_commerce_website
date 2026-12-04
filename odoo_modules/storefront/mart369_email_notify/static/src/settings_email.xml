@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
 
     <t t-inherit="mart369_payment.SettingsDesk" t-inherit-mode="extension">
-        <xpath expr="//div[@t-if=&quot;state.tab === 'orders' and state.draft.orders&quot;]" position="after">
+        <xpath expr="//div[@t-if=&quot;state.tab === 'alerts'&quot;]" position="before">
 
             <!-- Email: the same six order steps, each with a subject and words. -->
             <div t-if="state.tab === 'email' and state.draft.email" class="st-form">
@@ -17,17 +17,18 @@
                     WhatsApp group are not e-mailed.
                 </p>
 
-                <t t-call="mart369_payment.MessageSteps">
-                    <t t-set="msgGroup" t-value="'email'"/>
-                    <t t-set="msgSubject" t-value="true"/>
-                </t>
-
                 <div class="st-field st-span2 st-plain">
                     <Switch on="!!state.draft.email.invoice"
                             label="'Attach the invoice when an order is delivered'"
                             onChange="(v) => this.setField('email', 'invoice', v)"/>
                     <span>Attach the invoice (PDF) when an order is delivered</span>
                 </div>
+
+                <t t-call="mart369_payment.MessageSteps">
+                    <t t-set="msgGroup" t-value="'email'"/>
+                    <t t-set="msgSubject" t-value="true"/>
+                </t>
+
             </div>
 
         </xpath>

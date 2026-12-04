@@ -64,6 +64,10 @@ class Mart369Config(models.Model):
     @api.model
     def _mart369_admin_settings_groups(self):
         groups = super()._mart369_admin_settings_groups()
+        if 'reviews' in groups:
+            s = self.env['sa.delivery.settings'].sudo().get_settings()
+            if 'ask_review' in s._fields:
+                groups['reviews'] = dict(groups['reviews'], askReview=bool(s.ask_review))
         config = self._get()
         Session = self.env['whatsapp.session'].sudo()
         sessions = Session.search([('active', '=', True)])
@@ -173,6 +177,15 @@ class Mart369Config(models.Model):
 
     @api.model
     def _mart369_admin_save_group(self, group, values):
+        if group == 'reviews' and isinstance(values, dict) and 'askReview' in values:
+            # "Ask for a review after delivery" lives on Settings > Reviews
+            # now (4 Dec 2026); it is the WhatsApp delivery's switch.
+            values = dict(values)
+            ask = values.pop('askReview')
+            s = self.env['sa.delivery.settings'].sudo().get_settings()
+            if 'ask_review' in s._fields and ask is not None:
+                s.write({'ask_review': bool(ask)})
+            return super()._mart369_admin_save_group(group, values)
         if group != 'whatsapp':
             return super()._mart369_admin_save_group(group, values)
         config = self._get()

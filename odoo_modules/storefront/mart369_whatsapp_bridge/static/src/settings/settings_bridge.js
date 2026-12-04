@@ -28,8 +28,8 @@ patch(SettingsDesk.prototype, {
     get tabItems() {
         const tabs = super.tabItems;
         if (this.state.saved?.whatsapp) {
-            // Before Alerts, which the base keeps last.
-            tabs.splice(tabs.length - 1, 0, ["whatsapp", _t("WhatsApp"), null]);
+            // In its place in the base screen's tab order.
+            this.insertTab(tabs, ["whatsapp", _t("WhatsApp"), null]);
         }
         return tabs;
     },

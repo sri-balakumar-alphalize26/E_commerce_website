@@ -56,12 +56,6 @@
         <field name="tag">mart369_new_customer</field>
     </record>
 
-    <menuitem id="menu_mart369_new_customer"
-              name="New customer"
-              parent="mart369.menu_mart369_sales"
-              action="action_mart369_new_customer_popup"
-              groups="base.group_system,website.group_website_designer"
-              sequence="31"/>
 
     <!-- The same button on the Customers list. -->
     <record id="view_mart369_customer_list_new" model="ir.ui.view">
