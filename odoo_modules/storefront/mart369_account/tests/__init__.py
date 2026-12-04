@@ -12,3 +12,4 @@ from . import test_review_features
 from . import test_review_console_routes
 from . import test_push
 from . import test_review_routes
+from . import test_review_list

@@ -27,7 +27,7 @@ class Mart369Config(models.Model):
              'Off: new products go in the shop at once, as before.')
     review_idle_minutes = fields.Integer(
         string='Show the welcome card again after (minutes)', default=5)
-    review_max_photos = fields.Integer(string='Most photos per item', default=5)
+    review_item_max_photos = fields.Integer(string='Most photos per item', default=5)
 
     @api.model
     def _mart369_admin_settings_groups(self):
@@ -36,7 +36,7 @@ class Mart369Config(models.Model):
         groups['review'] = {
             'required': bool(config.review_required),
             'idleMinutes': config.review_idle_minutes or 5,
-            'maxPhotos': config.review_max_photos or 5,
+            'maxPhotos': config.review_item_max_photos or 5,
             **{key: bool(config[field]) for key, field in REVIEW_SWITCHES.items()},
         }
         return groups
@@ -48,7 +48,7 @@ class Mart369Config(models.Model):
         vals = {field: bool(values[key]) for key, field in REVIEW_SWITCHES.items() if key in values}
         if 'required' in values:
             vals['review_required'] = bool(values['required'])
-        for key, field in (('idleMinutes', 'review_idle_minutes'), ('maxPhotos', 'review_max_photos')):
+        for key, field in (('idleMinutes', 'review_idle_minutes'), ('maxPhotos', 'review_item_max_photos')):
             if key in values:
                 vals[field] = max(1, int(values[key] or 1))
         if vals:
