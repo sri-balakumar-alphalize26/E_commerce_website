@@ -35,12 +35,12 @@
                         </group>
                     </group>
                     <group string="Words">
-                        <field name="mart369_wa_text_placed" string="Placed" placeholder="Order #%%(ref)s is confirmed. %%(eta)s Track it: %%(link)s" readonly="not mart369_wa_on_placed"/>
-                        <field name="mart369_wa_text_packed" string="Packed" placeholder="Order #%%(ref)s is packed and waiting for a rider. %%(link)s" readonly="not mart369_wa_on_packed"/>
-                        <field name="mart369_wa_text_shipped" string="Shipped" placeholder="Order #%%(ref)s has been shipped. %%(link)s" readonly="not mart369_wa_on_shipped"/>
-                        <field name="mart369_wa_text_out" string="Out for delivery" placeholder="Order #%%(ref)s is out for delivery. %%(eta)s %%(link)s" readonly="not mart369_wa_on_out"/>
-                        <field name="mart369_wa_text_delivered" string="Delivered" placeholder="Order #%%(ref)s has been delivered. Thank you for shopping with 369 Mart." readonly="not mart369_wa_on_delivered"/>
-                        <field name="mart369_wa_text_cancelled" string="Cancelled" placeholder="Order #%%(ref)s was cancelled. Any refund is on its way." readonly="not mart369_wa_on_cancelled"/>
+                        <field name="mart369_wa_text_placed" string="Placed" placeholder="Order #%%(ref)s is confirmed (%%(items)s). %%(eta)s Track it: %%(link)s" readonly="not mart369_wa_on_placed"/>
+                        <field name="mart369_wa_text_packed" string="Packed" placeholder="Order #%%(ref)s is packed and waiting for a rider (%%(items)s). %%(link)s" readonly="not mart369_wa_on_packed"/>
+                        <field name="mart369_wa_text_shipped" string="Shipped" placeholder="Order #%%(ref)s has been shipped (%%(items)s). %%(link)s" readonly="not mart369_wa_on_shipped"/>
+                        <field name="mart369_wa_text_out" string="Out for delivery" placeholder="Order #%%(ref)s is out for delivery (%%(items)s). %%(eta)s %%(link)s" readonly="not mart369_wa_on_out"/>
+                        <field name="mart369_wa_text_delivered" string="Delivered" placeholder="Order #%%(ref)s has been delivered (%%(items)s). Thank you for shopping with 369 Mart." readonly="not mart369_wa_on_delivered"/>
+                        <field name="mart369_wa_text_cancelled" string="Cancelled" placeholder="Order #%%(ref)s was cancelled (%%(items)s). Any refund is on its way." readonly="not mart369_wa_on_cancelled"/>
                     </group>
                 </sheet>
             </form>
@@ -54,7 +54,9 @@
         <field name="code">action = model.mart369_action_order_wa()</field>
     </record>
 
+    <!-- Hidden: edited in Settings > WhatsApp (4 Dec 2026). -->
     <menuitem id="menu_mart369_order_wa"
+              active="False"
               name="Order WhatsApp messages"
               parent="mart369.menu_mart369_store"
               action="action_mart369_order_wa"

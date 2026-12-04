@@ -84,7 +84,7 @@ class Mart369Mail(models.AbstractModel):
         }
         try:
             subject = config._mart369_mail_subject(state) % values
-            text = config._mart369_mail_text(state) % values
+            text = (config._mart369_mail_text(state) % values).replace(' ()', '')
         except (KeyError, TypeError, ValueError):
             _logger.warning('mart369: bad e-mail wording for %s', state)
             return False

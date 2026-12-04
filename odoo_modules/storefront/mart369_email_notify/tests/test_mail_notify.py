@@ -73,6 +73,12 @@ class TestMailNotify(Mart369OrderFixtures, TransactionCase):
         name = order.order_line[:1].product_id.with_context(display_default_code=False).display_name
         self.assertIn(name, text)
 
+    def test_default_wording_names_the_items(self):
+        order = self._place()
+        self._pay(order)
+        text = [s[2] for s in self.sent if 'confirmed' in s[1]][-1]
+        self.assertIn('(%s)' % order._mart369_items_line(), text)
+
     def test_order_without_website_reference_is_skipped(self):
         order = self._place()
         order.sudo().mart369_ref = False

@@ -100,6 +100,7 @@ class Mart369Whatsapp(models.AbstractModel):
                 'link': link % (order.mart369_ref or '') if '%s' in link else link,
                 'items': order._mart369_items_line(),
             }
+            body = body.replace(' ()', '')   # no items: no empty brackets
         except (KeyError, TypeError, ValueError):
             _logger.warning('mart369: bad WhatsApp wording for %s', state)
             return False

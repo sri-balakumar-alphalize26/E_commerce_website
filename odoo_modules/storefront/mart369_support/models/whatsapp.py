@@ -23,12 +23,12 @@ _logger = logging.getLogger(__name__)
 # What the customer is told, per state. Deliberately short: this is a message on
 # somebody's phone, not a page.
 MESSAGES = {
-    'placed': "Order #%(ref)s is confirmed. %(eta)s Track it: %(link)s",
-    'packed': "Order #%(ref)s is packed and waiting for a rider. %(link)s",
-    'shipped': "Order #%(ref)s has been shipped. %(link)s",
-    'out': "Order #%(ref)s is out for delivery. %(eta)s %(link)s",
-    'delivered': "Order #%(ref)s has been delivered. Thank you for shopping with 369 Mart.",
-    'cancelled': "Order #%(ref)s was cancelled. Any refund is on its way.",
+    'placed': "Order #%(ref)s is confirmed (%(items)s). %(eta)s Track it: %(link)s",
+    'packed': "Order #%(ref)s is packed and waiting for a rider (%(items)s). %(link)s",
+    'shipped': "Order #%(ref)s has been shipped (%(items)s). %(link)s",
+    'out': "Order #%(ref)s is out for delivery (%(items)s). %(eta)s %(link)s",
+    'delivered': "Order #%(ref)s has been delivered (%(items)s). Thank you for shopping with 369 Mart.",
+    'cancelled': "Order #%(ref)s was cancelled (%(items)s). Any refund is on its way.",
 }
 
 LINK_PARAM = 'mart369_support.track_url'
@@ -87,6 +87,7 @@ class Mart369Whatsapp(models.AbstractModel):
                 'link': link % (order.mart369_ref or '') if '%s' in link else link,
                 'items': order._mart369_items_line(),
             }
+            body = body.replace(' ()', '')   # no items: no empty brackets
         except (KeyError, TypeError):
             _logger.warning('mart369: bad WhatsApp wording for %s', state)
             return False

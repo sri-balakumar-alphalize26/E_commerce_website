@@ -62,6 +62,13 @@ class TestNotify(Mart369BridgeCase):
         for line in bought:
             self.assertIn(line.product_id.with_context(display_default_code=False).display_name, items)
 
+    def test_default_wording_names_the_items(self):
+        order = self._opted_in_order(ref='369M-TESTD')
+        self._pay(order)
+        body = [b for b in self._texts() if 'confirmed' in b][-1]
+        self.assertIn('(%s)' % order._mart369_items_line(), body)
+        self.assertNotIn('%(', body)
+
     def test_delivered_carries_the_invoice(self):
         order = self._opted_in_order(ref='369M-TESTI')
         self._pay(order)
