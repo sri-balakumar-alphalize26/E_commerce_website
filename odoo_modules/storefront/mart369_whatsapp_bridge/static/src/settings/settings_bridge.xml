@@ -46,6 +46,13 @@
                             onChange="(v) => this.setField('whatsapp', 'invoice', v)"/>
                     <span>Send the invoice (PDF) when an order is delivered</span>
                 </div>
+                <!-- 4 Dec 2026: bold headline, emoji step line and total. -->
+                <div class="st-field st-span2 st-plain">
+                    <Switch on="!!state.draft.whatsapp.card"
+                            label="'Dress up the messages'"
+                            onChange="(v) => this.setField('whatsapp', 'card', v)"/>
+                    <span>Dress up the messages: a bold headline with an emoji, the step line (✅ Placed ─ ⚪ Packed …) and the total. Off: your words only.</span>
+                </div>
             </div>
 
         </xpath>

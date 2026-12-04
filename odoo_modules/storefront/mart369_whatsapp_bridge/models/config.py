@@ -30,6 +30,11 @@ class Mart369Config(models.Model):
              'Empty: whichever session is connected.')
     mart369_wa_send_invoice = fields.Boolean(
         string='Send the invoice when delivered', default=True)
+    mart369_wa_card = fields.Boolean(
+        string='Dress up the messages', default=True,
+        help='Each order update gets a bold headline with an emoji, the step '
+             'line and the total, around the shop's words. Plain text, no '
+             'pictures. Off: the words only, as before.')
 
     mart369_wa_on_placed = fields.Boolean(string='Tell: placed', default=True)
     mart369_wa_on_packed = fields.Boolean(string='Tell: packed', default=True)
@@ -79,6 +84,7 @@ class Mart369Config(models.Model):
             } for s in sessions],
             'sessionId': config.mart369_wa_session_id.id or False,
             'invoice': bool(config.mart369_wa_send_invoice),
+            'card': bool(config.mart369_wa_card),
             'on': {state: config._mart369_wa_on(state) for state in WA_STATES},
             'texts': {state: config._mart369_wa_text(state)
                       for state in WA_STATES},
@@ -182,6 +188,8 @@ class Mart369Config(models.Model):
             vals['mart369_wa_session_id'] = session_id
         if 'invoice' in values:
             vals['mart369_wa_send_invoice'] = bool(values['invoice'])
+        if 'card' in values:
+            vals['mart369_wa_card'] = bool(values['card'])
         for state in WA_STATES:
             on = (values.get('on') or {})
             if state in on:

@@ -104,13 +104,47 @@ class Mart369Whatsapp(models.AbstractModel):
         except (KeyError, TypeError, ValueError):
             _logger.warning('mart369: bad WhatsApp wording for %s', state)
             return False
-        sent = self._mart369_send(order, body)
+        sent = self._mart369_send(order, body, state=state)
         if sent and state == 'delivered' and config.mart369_wa_send_invoice:
             self._mart369_send_invoice(order)
         return sent
 
+    # The look of an order update (4 Dec 2026): WhatsApp's own text styling -
+    # *bold* and emoji - around the shop's words. Plain text, no pictures or
+    # templates: a normal number sending normal messages.
+    ICONS = {'placed': '🛍️', 'packed': '📦', 'shipped': '🚚',
+             'out': '🛵', 'delivered': '🏠', 'cancelled': '❌'}
+    HEADS = {'placed': 'Order #%s is confirmed', 'packed': 'Order #%s is packed',
+             'shipped': 'Order #%s has left the store', 'out': 'Order #%s is on the way',
+             'delivered': 'Order #%s was delivered', 'cancelled': 'Order #%s is cancelled'}
+    DONE = {'placed': 1, 'packed': 2, 'shipped': 3, 'out': 3, 'delivered': 4}
+
     @api.model
-    def _mart369_send(self, order, body):
+    def _mart369_styled(self, order, state, body):
+        """The shop's words with a bold headline, the step line and the
+        total - or the words alone when "Dress up the messages" is off."""
+        config = self.env['mart369.config'].sudo()._get()
+        if not state or state not in self.HEADS or not config.mart369_wa_card:
+            return body
+        ref = order.mart369_ref or ''
+        out = ['*%s %s*' % (self.ICONS[state], self.HEADS[state] % ref)]
+        done = self.DONE.get(state)
+        if done:
+            names = ('Placed', 'Packed', 'On the way', 'Delivered')
+            out.append(' ─ '.join(
+                ('✅ ' if i < done else '⚪ ') + n for i, n in enumerate(names)))
+        out += ['', body.strip()]
+        lines = order.order_line.filtered(
+            lambda l: not l.display_type and not getattr(l, 'is_delivery', False)
+            and l.price_total >= 0 and l.product_uom_qty > 0)
+        currency = order.currency_id
+        total = '%s %s' % (currency.name, '{:,.{p}f}'.format(
+            order.amount_total, p=currency.decimal_places))
+        out += ['', '🧾 %s item%s · *%s*' % (
+            len(lines), '' if len(lines) == 1 else 's', total)]
+        return '\n'.join(out)
+
+    def _mart369_send(self, order, body, state=None):
         """Through the session, and queued counts as sent."""
         number = self._mart369_number(order)
         session = self._mart369_session()
@@ -118,6 +152,10 @@ class Mart369Whatsapp(models.AbstractModel):
             _logger.info('mart369: no WhatsApp session to tell %s about %s',
                          order.partner_id.display_name, order.mart369_ref)
             return False
+        try:
+            body = self._mart369_styled(order, state, body)
+        except Exception:  # noqa: BLE001 - the plain words still go
+            _logger.exception('mart369: could not style the update for %s', order.mart369_ref)
         try:
             session.send_message(number, body)
             return True
