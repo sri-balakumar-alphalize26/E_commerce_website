@@ -511,10 +511,27 @@ class SaleOrder(models.Model):
             return False
         try:
             self.with_context(mart369_placing=True).action_confirm()
-        except Exception:  # noqa: BLE001 - see the docstring
+        except Exception as err:  # noqa: BLE001 - see the docstring
             _logger.exception(
                 'mart369: order %s was paid for but could not be confirmed',
                 self.mart369_ref)
+            # Not silent any more (4 Dec 2026): a paid order that did not
+            # reach the Store gets a note and a to-do for the staff, so
+            # somebody confirms it by hand instead of the customer waiting.
+            try:
+                why = str(getattr(err, 'args', [err])[0] if getattr(err, 'args', None) else err)[:300]
+                order = self.sudo()
+                order.message_post(body=self.env._(
+                    'Paid on the website but could not be confirmed, so it is not on the '
+                    'Store counter yet: %s. Please check it and press Confirm.', why))
+                order.activity_schedule(
+                    'mail.mail_activity_data_todo',
+                    summary=self.env._('Paid order %s not on the Store counter', self.mart369_ref),
+                    note=why,
+                    user_id=(order.user_id or order.company_id.partner_id.user_ids[:1]
+                             or self.env.ref('base.user_admin', raise_if_not_found=False)).id)
+            except Exception:  # noqa: BLE001 - the alert must not break placing
+                _logger.exception('mart369: could not flag order %s for staff', self.mart369_ref)
             return False
         self._mart369_invoice()
         return True
