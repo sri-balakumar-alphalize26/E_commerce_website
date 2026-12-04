@@ -5,38 +5,44 @@
          Customers (20, added by mart369_auth). -->
     <menuitem id="menu_mart369_product_builder"
               name="Product Page"
-              parent="mart369.menu_mart369_store"
+              parent="mart369.menu_mart369_pages"
               action="action_mart369_product_editor"
-              sequence="20"/>
+              sequence="20"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_products"
-              name="Product pages"
-              parent="mart369.menu_mart369_store"
+              name="Product page list"
+              parent="mart369.menu_mart369_pages"
               action="action_mart369_products"
-              sequence="21"/>
+              sequence="30"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_product_builder_advanced"
               name="Product Page (all settings)"
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_product_builder"
-              sequence="55"/>
+              sequence="120"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_product_fields"
               name="Product Page Fields"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_product_field"
-              sequence="70"/>
+              sequence="90"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_product_sections"
               name="Product Page Sections"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_product_section"
-              sequence="80"/>
+              sequence="100"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_product_category_value"
               name="Wording by Category"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_product_category_value"
-              sequence="90"/>
+              sequence="110"
+              groups="base.group_system,website.group_website_designer"/>
 
 </odoo>

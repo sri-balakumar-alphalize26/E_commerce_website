@@ -34,22 +34,22 @@
     <menuitem id="menu_mart369_store"
               name="Store"
               parent="menu_mart369_root"
-              sequence="10"/>
+              sequence="20"/>
 
     <menuitem id="menu_mart369_sales"
               name="Sales"
               parent="menu_mart369_root"
-              sequence="20"/>
+              sequence="10"/>
 
     <menuitem id="menu_mart369_money"
               name="Money"
               parent="menu_mart369_root"
-              sequence="30"/>
+              sequence="40"/>
 
     <menuitem id="menu_mart369_catalogue"
               name="Catalogue"
               parent="menu_mart369_root"
-              sequence="40"/>
+              sequence="30"/>
 
     <!--
         The innards of the two builders - home page bands, banners, tiles and
@@ -61,7 +61,7 @@
     <menuitem id="menu_mart369_pages"
               name="Page building"
               parent="menu_mart369_root"
-              sequence="50"/>
+              sequence="60"/>
 
     <!--
         A container for the settings screens each module adds. Generic, so it

@@ -133,7 +133,11 @@ class Mart369HomeSection(models.Model):
         Template = self.env['product.template']
         domain = Domain(Template._mart369_listed_domain())
         config = self.env['mart369.config'].sudo()._get()
-        if config.hide_out_of_stock and 'free_qty' in Template._fields:
+        # The shop-wide "Show only products in stock" (Settings) applies to
+        # the home rows too, so a product hidden in the shop is never shown
+        # on the home page as sold out (4 Dec 2026).
+        hide = config.hide_out_of_stock or getattr(config, 'require_stock', False)
+        if hide and 'free_qty' in Template._fields:
             domain &= Domain([('free_qty', '>', 0)])
         return domain
 

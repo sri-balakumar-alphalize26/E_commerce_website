@@ -167,14 +167,14 @@
               parent="mart369.menu_mart369_sales"
               action="action_mart369_address_desk"
               groups="sales_team.group_sale_salesman"
-              sequence="80"/>
+              sequence="90"/>
 
     <menuitem id="menu_mart369_addresses_all"
               name="Addresses (all views)"
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_addresses"
               groups="sales_team.group_sale_salesman"
-              sequence="30"/>
+              sequence="10"/>
 
     <!-- ================= the customer profile's address tab =================
          mart369_auth shows child_ids there, which also lists invoice contacts

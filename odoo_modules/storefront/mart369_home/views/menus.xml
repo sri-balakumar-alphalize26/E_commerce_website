@@ -4,52 +4,52 @@
     <!-- The front door: pick a page, then edit it. -->
     <menuitem id="menu_mart369_home_builder"
               name="Home Page"
-              parent="mart369.menu_mart369_store"
+              parent="mart369.menu_mart369_pages"
               action="action_mart369_home_pages"
-              sequence="10"/>
+              sequence="10"
+              groups="base.group_system,website.group_website_designer"/>
 
     <!-- The form-based screens, for anything the builder does not expose. -->
     <menuitem id="menu_mart369_home_version"
               name="Saved Home Pages"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_home_version"
-              sequence="10"/>
+              sequence="40"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_home_config"
               name="Home Page Settings"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_home_config"
-              sequence="20"/>
+              sequence="140"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_home_section"
               name="Home Sections"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_home_section"
-              sequence="30"/>
+              sequence="50"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_home_banner"
               name="Banners"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_home_banner"
-              sequence="40"/>
+              sequence="60"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_home_tile"
               name="Category Tiles"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_home_tile"
-              sequence="50"/>
+              sequence="70"
+              groups="base.group_system,website.group_website_designer"/>
 
     <menuitem id="menu_mart369_home_tab"
               name="Tabs"
               parent="mart369.menu_mart369_pages"
               action="action_mart369_home_tab"
-              sequence="60"/>
-
-    <!-- Also reachable from where a website admin would look for it. -->
-    <menuitem id="menu_mart369_home_root"
-              name="369 Mart Home Page"
-              parent="website.menu_website_global_configuration"
-              action="action_mart369_home_pages"
-              sequence="58"/>
+              sequence="80"
+              groups="base.group_system,website.group_website_designer"/>
 
 </odoo>

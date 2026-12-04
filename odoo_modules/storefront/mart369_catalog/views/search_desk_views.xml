@@ -29,6 +29,6 @@
               parent="mart369.menu_mart369_catalogue"
               action="action_mart369_search_desk"
               groups="base.group_system,website.group_website_designer"
-              sequence="20"/>
+              sequence="30"/>
 
 </odoo>

@@ -433,6 +433,6 @@
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_customers"
               groups="base.group_system"
-              sequence="30"/>
+              sequence="50"/>
 
 </odoo>

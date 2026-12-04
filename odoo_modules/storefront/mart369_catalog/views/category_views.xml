@@ -163,7 +163,7 @@
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_catalog"
               groups="base.group_system"
-              sequence="40"/>
+              sequence="30"/>
 
     <!-- Brand is a box in the product editor on the 369 Mart tab (it is in
          mart369_product's box list). Only put on the view, invisibly, so the

@@ -14,6 +14,6 @@
               parent="mart369.menu_mart369_store"
               action="action_mart369_staff_desk"
               groups="mart369_roles.group_owner"
-              sequence="95"/>
+              sequence="40"/>
 
 </odoo>

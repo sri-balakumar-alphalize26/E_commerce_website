@@ -176,8 +176,25 @@ class Mart369HomeMode(models.Model):
                            self.tile_ids._live().sorted('sequence')],
             'sections': [s for s in (sec._serialize(price_ctx) for sec in sections)
                          if s],
-            'freeDeliveryAt': self.free_delivery_at,
+            'freeDeliveryAt': self._free_delivery_at(),
         }
+
+    def _free_delivery_at(self):
+        """The amount the "add X more for free delivery" nudge counts to: the
+        delivery fee rule's "Free above" when the cart module has one for this
+        mode (what the cart really charges by), else this mode's own number
+        (4 Dec 2026: the two could disagree)."""
+        self.ensure_one()
+        if 'mart369.delivery.rule' in self.env:
+            try:
+                rules = self.env['mart369.delivery.rule'].sudo()._mart369_rules()
+                quick_on = bool(getattr(self.env.company.sudo(), 'mart369_quick_on', True))
+                rule = rules.get('all' if (self.key == 'all' or not quick_on) else 'quick')
+                if rule and getattr(rule, 'free_above', None) is not None:
+                    return rule.free_above or 0.0
+            except Exception:  # noqa: BLE001 - the mode's own number then
+                pass
+        return self.free_delivery_at
 
     def _price_context(self, sections):
         """Prices for every product these sections will show, in one pass."""
@@ -280,7 +297,7 @@ class Mart369HomeMode(models.Model):
         """The app's own payload for this tab, hidden bands included."""
         self.ensure_one()
         return dict(self._drawable(lambda records: records._kept()),
-                    freeDeliveryAt=self.free_delivery_at)
+                    freeDeliveryAt=self._free_delivery_at())
 
     def _trash_preview_map(self):
         """Everything in the Trash, drawn rather than described.

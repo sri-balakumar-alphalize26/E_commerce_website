@@ -64,6 +64,6 @@
               parent="mart369.menu_mart369_advanced"
               action="action_mart369_searches"
               groups="base.group_system"
-              sequence="45"/>
+              sequence="170"/>
 
 </odoo>

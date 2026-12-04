@@ -1,10 +1,10 @@
 {
     'name': '369 Mart: New Orders Board',
-    'version': '19.0.1.1.2',
+    'version': '19.0.1.1.4',
     'category': 'Website',
-    'summary': "369 Mart › Sales › Orders opens on the shop counter: Counter ⇄ All orders",
+    'summary': "369 Mart â€º Sales â€º Orders opens on the shop counter: Counter â‡„ All orders",
     'description': """
-369 Mart › Sales › Orders: one entry, opening on the Counter - the Store's
+369 Mart â€º Sales â€º Orders: one entry, opening on the Counter - the Store's
 counter screen (sales_automation_store) with New, Quick and Express tabs - and a
 toggle at the top to All orders (mart369_order's desk) and back.
 
