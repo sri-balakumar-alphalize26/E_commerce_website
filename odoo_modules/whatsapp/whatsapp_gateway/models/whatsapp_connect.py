@@ -506,6 +506,7 @@ class WhatsAppConnect(models.AbstractModel):
             if state['connected']:
                 raise UserError(_("%(number)s is already connected: %(session)s.",
                                   number=self._pretty(number), session=session.name))
+            self._halfway(vals, session, number)
             return state                    # left halfway: go on with it
         off = self._off_session(number)
         if off and not vals.get('turn_on'):
@@ -621,6 +622,10 @@ class WhatsAppConnect(models.AbstractModel):
         """Hook: what belongs to the new session."""
 
     @api.model
+    def _halfway(self, vals, session, number):
+        """Hook: a number left halfway is added again; what was typed now still counts."""
+
+    @api.model
     def _may_return(self, session, vals):
         """Hook: may this removed session of the same number be used again?"""
         return True
@@ -679,7 +684,7 @@ class WhatsAppConnect(models.AbstractModel):
         return out
 
     @api.model
-    def state(self, session_id):
+    def state(self, session_id, _rekeyed=False):
         """Step 2: connected, or the QR to scan."""
         self._check_admin()
         session = self.env['whatsapp.session'].sudo().browse(int(session_id or 0)).exists()
@@ -702,11 +707,14 @@ class WhatsAppConnect(models.AbstractModel):
                 qr = str(body.get('qr') or '')
                 out['qr'] = qr if qr.startswith('data:image/') else ''
                 out['wrong'] = body.get('state') == 'wrong_number'
+                # a code to type on the phone is shown instead of the QR while it lasts
+                out['code'] = str(body.get('pairing_code') or '')
+                out['code_left'] = int(body.get('code_left') or 0)
                 # scanned: the phone is linked, Odoo is a moment behind (27 Nov 2026)
                 out['scanned'] = body.get('state') == 'open'
                 if not session.active:
                     out['error'] = _("This number is turned off. Turn it on first.")
-                elif not out['qr']:
+                elif not out['qr'] and not out['code']:
                     out['error'] = {
                         'open': '' if out['scanned'] else _("The panel says this number is connected already. If it does not go on, press Load Settings on its page."),
                         'missing': _("The gateway does not know this number. Use Full reset on its page."),
@@ -714,9 +722,44 @@ class WhatsAppConnect(models.AbstractModel):
                     }.get(body.get('state'), '')
             except UserError as err:
                 out['error'] = self._last_line(err)
+        # The panel dropped this number's key (removed from the database there, or
+        # reset): ask it for a new one here, so nobody has to go to the panel.
+        if not _rekeyed and session.authorized_number and 'not registered in the WhatsApp panel' in (out['error'] or ''):
+            try:
+                self._new_key(session, session.authorized_number, session.company_id or self.env.company)
+                return self.state(session.id, _rekeyed=True)
+            except UserError as err:
+                out['error'] = _("The panel no longer knew this number's key and a new one could not be fetched: %s",
+                                 self._last_line(err))
         if out['wrong'] or out['error']:
             self._keep_try('scan', session.authorized_number, out['error'] or _("Scanned with another phone"))
         return out
+
+    @api.model
+    def pairing_code(self, session_id):
+        """Step 2 by code: WhatsApp's "Link with phone number instead".
+
+        The panel asks the gateway for an 8-letter code for this session's own
+        number (never another one) and shows it in place of the QR while it lasts."""
+        self._check_admin()
+        session = self.env['whatsapp.session'].sudo().browse(int(session_id or 0)).exists()
+        if not session:
+            raise UserError(_("That WhatsApp session is no longer there."))
+        body = session._gateway_call('POST', '/v1/pairing-code', payload={}, timeout=(5, 40)) or {}
+        out = self.state(session.id)
+        if body.get('error') and not out.get('connected'):
+            out['error'] = str(body['error'])
+        return out
+
+    @api.model
+    def qr_instead(self, session_id):
+        """Drop the code: the QR shows again."""
+        self._check_admin()
+        session = self.env['whatsapp.session'].sudo().browse(int(session_id or 0)).exists()
+        if not session:
+            raise UserError(_("That WhatsApp session is no longer there."))
+        session._gateway_call('POST', '/v1/pairing-code', payload={'clear': True}, timeout=(5, 15))
+        return self.state(session.id)
 
     @api.model
     def check_connection(self):
