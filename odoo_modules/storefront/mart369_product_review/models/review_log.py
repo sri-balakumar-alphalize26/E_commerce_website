@@ -5,6 +5,8 @@ team report and the published list. Lines are written by the module, never
 edited from a screen.
 """
 
+import pytz
+
 from odoo import fields, models
 
 ACTIONS = [
@@ -79,6 +81,12 @@ class Mart369ProductReviewLog(models.Model):
             'label': dict(ACTIONS).get(self.action, self.action),
             'detail': self.detail or '',
             'at': fields.Datetime.to_string(self.create_date),
+            # for the downloaded report: a real name and the reader's own time, as text
+            # Excel shows whole ("05 Dec 2026, 02:22 PM"), never ####
+            'whoName': self.user_id.name or '',
+            'atLocal': pytz.utc.localize(self.create_date).astimezone(
+                pytz.timezone(me.tz or self.env.company.partner_id.tz or 'UTC')).strftime('%d %b %Y, %I:%M %p')
+                if self.create_date else '',
             'canPutBack': bool(self.undo_data) and not self.put_back,
             'putBack': bool(self.put_back),
         }

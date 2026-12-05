@@ -718,7 +718,7 @@ async function report(){if(!ADMIN())return;if(!rFrom)[rFrom,rTo]=rRange(0);
  $('rFeed').innerHTML=RP.rows.slice(0,60).map(f=>`<div>${av(f.who)}${thumb(tpl(f.productId),28)}<span>${esc(f.label)} ${esc(f.product)}${f.detail?': '+esc(f.detail):''}</span><time>${hm(f.at)}</time></div>`).join('')||'<div class="hint">Nothing in this period.</div>'}
 seg('rTm',(v,b)=>{const i=[...$('rTm').children].indexOf(b);const box=$('rCustom');if(i===3){box.hidden=false;return}box.hidden=true;[rFrom,rTo]=rRange(i);report()});
 $('rCustom').querySelectorAll('input').forEach(el=>el.onchange=()=>{const a=$('rA').value,b=$('rB').value;if(a&&b){rFrom=a;rTo=b;report()}});
-$('rXls').onclick=()=>{if(!RP)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[['When','Who','What','Product','Detail'],...RP.rows.map(r=>[r.at,r.who,r.label,r.product,r.detail])].map(r=>r.map(q).join(',')).join('\r\n');
+$('rXls').onclick=()=>{if(!RP)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[['When','Who','What','Product','Detail'],...RP.rows.map(r=>[r.atLocal||r.at,r.whoName||r.who,r.label,r.product,r.detail])].map(r=>r.map(q).join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download=`review-report-${rFrom}-${rTo}.csv`;a.click()};
 
 /* each reviewer gets their own dashboard */
