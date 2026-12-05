@@ -865,6 +865,89 @@ async function askQr(n, wait, ask = evo, gap = STILL_CLOSED) {
   return '';
 }
 
+/**
+ * Link by code instead of QR: WhatsApp's "Link with phone number instead".
+ * Evolution gives the 8-letter code when /instance/connect is asked with the
+ * number while the instance is closed; a QR link that is already waiting is
+ * logged out first. The number is always the one written down for this slot,
+ * never one typed by the person. Asked only on a click, once in half a minute
+ * per number (the same guard as the QR, see STILL_CLOSED); a code is kept
+ * for 150 seconds and shown instead of the QR while it lasts.
+ */
+const CODE_MODE = 180000, CODE_GAP = 30000;
+const pairCodes = new Map();
+function codeMode(n) {
+  const c = pairCodes.get(n.id);
+  if (c && Date.now() - c.at < CODE_MODE) return c;
+  pairCodes.delete(n.id);
+  return null;
+}
+function prettyCode(code) {
+  const c = String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  return c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c;
+}
+async function evoState(n, ask = evo) {
+  return (((await ask(`/instance/connectionState/${n.instance_name}`)).data || {}).instance || {}).state || '';
+}
+/** The code Evolution shows now. It renews with every QR round, so it is read each time, never kept. */
+async function readCode(n, ask = evo) {
+  if (await evoState(n, ask) !== 'connecting') return '';
+  const c = await ask(`/instance/connect/${n.instance_name}`);   // 'connecting': only reads, starts nothing
+  return prettyCode(((c.data || {}).pairingCode) || ((c.data || {}).qrcode || {}).pairingCode);
+}
+async function currentCode(n) {
+  const m = codeMode(n);
+  if (!m) return null;
+  try { const code = await readCode(n); if (code) m.code = code; } catch (err) { /* keep the last one */ }
+  return m.code ? m : null;
+}
+function codeLeft(m) {
+  return m ? Math.max(0, Math.round((CODE_MODE - (Date.now() - m.at)) / 1000)) : 0;
+}
+async function askPairingCode(n, ask = evo) {
+  const number = digits(n.authorized_number || '');
+  if (!number) throw new Error('No phone number is written down for this slot.');
+  const had = codeMode(n);
+  if (had && had.code && Date.now() - had.at < CODE_GAP) return had;
+  const s = await evoState(n, ask);
+  if (s === 'open') return null;
+  linkStarted.set(n.id, Date.now());
+  if (s === 'close') {
+    await ask(`/instance/connect/${n.instance_name}?number=${number}`);
+  } else {
+    // A QR link is waiting and Evolution keeps it without a number. Start it
+    // clean with the number, as "Reset and scan again" does: nothing is linked yet.
+    try { await ask(`/instance/logout/${n.instance_name}`, 'DELETE'); } catch (err) { /* not linked */ }
+    try { await ask(`/instance/delete/${n.instance_name}`, 'DELETE'); } catch (err) { /* may not exist */ }
+    // Evolution removes the name a moment after it answers: make it again only once it is gone,
+    // and never leave the number without an instance (then a plain one, as Reset makes).
+    let made = false;
+    for (let i = 0; i < 20 && !made; i++) {
+      await pause(500);
+      const gone = ((await ask(`/instance/connectionState/${n.instance_name}`)).data || {}).instance == null;
+      if (!gone && i < 19) continue;
+      const r = await ask('/instance/create', 'POST', { instanceName: n.instance_name, qrcode: true, number, integration: 'WHATSAPP-BAILEYS' });
+      made = !!r.ok;
+    }
+    if (!made) {
+      await ask('/instance/create', 'POST', { instanceName: n.instance_name, qrcode: true, integration: 'WHATSAPP-BAILEYS' });
+    }
+    await applyHook({ ...n, webhook_applied: false });
+    if (!made) throw new Error('The gateway could not start a code now. The QR still works; try the code again in a minute.');
+  }
+  const got = { at: Date.now(), code: '' };
+  pairCodes.set(n.id, got);
+  for (let i = 0; i < 30 && !got.code; i++) {
+    await pause(500);
+    try { got.code = await readCode(n, ask); } catch (err) { /* again */ }
+  }
+  if (!got.code) {
+    pairCodes.delete(n.id);
+    throw new Error('The gateway gave no code this time. Try again in a moment, or use the QR.');
+  }
+  return got;
+}
+
 async function refreshNumber(n) {
   try {
     const map = await fetchInstanceMap();
@@ -1261,7 +1344,7 @@ const FREE_NUMBERS = `SELECT n.* FROM wap_number n WHERE n.active AND n.company_
 const offerKey = row => `${row.server_id}:${row.db_name}`;
 const FREE_FOR_DB = `SELECT n.* FROM wap_number n WHERE n.active AND n.company_id IS NOT DISTINCT FROM $1
         AND NOT EXISTS (SELECT 1 FROM wap_database x WHERE x.number_id = n.id)
-        AND (n.offer_to = '*' OR n.offer_to = $2)
+        AND (n.offer_to = '*' OR n.offer_to = $2 OR COALESCE(n.offer_to, '') = '')
       ORDER BY (n.pair_state = 'open') DESC, n.label`;
 
 /**
@@ -1280,9 +1363,11 @@ async function whereIs(row, number, all) {
        FROM wap_number n WHERE n.authorized_number = $1 ORDER BY n.active DESC, n.id DESC`, [number]);
   if (!rows.length) return { where: 'new' };
   if (rows.some(n => n.taken)) return { where: 'elsewhere' };
-  // free only where offered: another client database never gets it by typing it
+  // free only for the same vendor: another vendor's database never gets it by typing it.
+  // Not offered to anyone ('') counts as free for the vendor's own databases, so a
+  // number removed from a database can be added again there, or in another one (5 Dec 2026).
   const free = rows.find(n => n.active && n.company_id === row.company_id
-                              && (n.offer_to === '*' || n.offer_to === offerKey(row)));
+                              && (!n.offer_to || n.offer_to === '*' || n.offer_to === offerKey(row)));
   return free ? { where: 'free', row: free } : { where: 'elsewhere' };
 }
 
@@ -1516,7 +1601,7 @@ app.post('/v1/self', async (req, res) => {
     if (who.off && who.off !== 'odoo') return refuse('the panel administrator turned this number off');
     await pool.query(`UPDATE wap_database SET off_by = '' WHERE id = $1`, [row.id]);
   } else if (what === 'remove') {
-    if ((await siblings(row)).length < 2) return refuse('This is the only number of the database; it cannot be removed.', 409);
+    // The last number may be removed too: the database is left with none until a new one is connected.
     await dropRow(row);
   } else {
     return refuse('do: off, on, remove, restart, unlink, reset, rename or footer', 400);
@@ -1642,7 +1727,12 @@ app.get('/v1/qr', async (req, res) => {
   n = await refreshNumber(n);
   const out = { state: n.gateway_error ? 'unreachable' : n.pair_state, authorized_number: n.authorized_number, qr: '' };
   if (!n.authorized_number) return res.status(403).json({ error: 'Refused', detail: 'this number is connected in the panel' });
-  if (['open', 'missing', 'unreachable'].includes(out.state)) return res.json(out);
+  if (['open', 'missing', 'unreachable'].includes(out.state)) { pairCodes.delete(n.id); return res.json(out); }
+  const pc = await currentCode(n);
+  if (pc) {
+    res.set('Cache-Control', 'no-store');
+    return res.json({ ...out, pairing_code: pc.code, code_left: codeLeft(pc) });
+  }
   const last = qrAsked.get(n.id);
   if (last && Date.now() - last.at < 4000) return res.json({ ...out, qr: last.qr });
   // the gateway may need a moment before it has one; everybody who asks waits for the same
@@ -1658,6 +1748,36 @@ app.get('/v1/qr', async (req, res) => {
   if (out.qr) qrAsked.set(n.id, { at: Date.now(), qr: out.qr });
   await log({ databaseId: row.id, db: row.db_name, ip: clientIp(req), endpoint: '/v1/qr', status: 'read' });
   res.set('Cache-Control', 'no-store');
+  res.json(out);
+});
+
+/**
+ * POST /v1/pairing-code - an 8-letter code for THIS key's number, typed on the
+ * phone under Linked devices > Link with phone number instead. {"clear": true}
+ * drops the code so the QR shows again.
+ */
+app.post('/v1/pairing-code', async (req, res) => {
+  const who = await identify(req);
+  if (who.error) return res.status(403).json({ error: 'Refused', detail: who.error });
+  const row = who.row;
+  let n = row.number_id ? await loadNumber(row.number_id) : null;
+  if (!n || !n.active) return res.status(403).json({ error: 'Refused', detail: 'no WhatsApp number assigned, or it is switched off' });
+  if (!n.authorized_number) return res.status(403).json({ error: 'Refused', detail: 'this number is connected in the panel' });
+  res.set('Cache-Control', 'no-store');
+  if (req.body && req.body.clear) {
+    pairCodes.delete(n.id);
+    return res.json({ cleared: true });
+  }
+  n = await refreshNumber(n);
+  const out = { state: n.gateway_error ? 'unreachable' : n.pair_state, authorized_number: n.authorized_number };
+  if (['open', 'missing', 'unreachable'].includes(out.state)) return res.json(out);
+  try {
+    const got = await askPairingCode(n);
+    if (got) { out.pairing_code = got.code; out.code_left = codeLeft(got); }
+  } catch (err) {
+    out.error = err.message;
+  }
+  await log({ databaseId: row.id, db: row.db_name, ip: clientIp(req), endpoint: '/v1/pairing-code', status: out.pairing_code ? 'read' : 'none' });
   res.json(out);
 });
 
@@ -2734,7 +2854,7 @@ app.get('/database/:id', requireLogin, scopeDatabase('id'), async (req, res) => 
             ${x.off_by ? `<span class="pill no">OFF${x.off_by === 'odoo' ? ' (from Odoo)' : ''}</span>` : ''}
             ${x.active ? '' : '<span class="pill no">STOPPED</span>'}
             ${statePill(n ? n.pair_state : 'none')}
-            ${n ? `<a class="btn ${n.pair_state === 'open' ? '' : 'primary'}" href="/number/${n.id}/qr">${n.pair_state === 'open' ? 'Connection' : 'Scan QR'}</a>` : ''}
+            ${n ? `<a class="btn ${n.pair_state === 'open' ? '' : 'primary'}" href="/number/${n.id}/qr">${n.pair_state === 'open' ? 'Connection' : 'Connect'}</a>` : ''}
             ${isAdmin && n ? `<form method="post" action="/database/${x.id}/number/toggle" style="margin:0"
                 ${x.off_by ? '' : `onsubmit="return confirm('Turn off ${esc(fmtNumber(n.authorized_number))}? It sends nothing and its groups get no answer until it is turned on. The phone stays linked; the other numbers go on.')"`}>
               <button class="${x.off_by ? 'primary' : ''}">${x.off_by ? 'Turn on' : 'Turn off'}</button></form>` : ''}
@@ -2825,7 +2945,7 @@ app.get('/database/:id', requireLogin, scopeDatabase('id'), async (req, res) => 
         <form method="post" action="/database/${d.id}/number/add">
           ${phoneField('new_number', 'Country', { like: (withNumber.map(x => x.n && x.n.authorized_number).find(Boolean)) || '', required: true })}
           <label>Area / employee<input name="label" maxlength="60" placeholder="Deira - Ravi"></label>
-          <button class="primary">Add number and scan</button>
+          <button class="primary">Add number and connect</button>
         </form>
       </details>
       <form method="post" action="/database/${d.id}/own-numbers" class="own-max">
@@ -3226,7 +3346,7 @@ app.get('/numbers', requireLogin, requireVendorOrAdmin, async (req, res) => {
         <td>${statePill(n.pair_state)}</td>
         <td>${n.dbs ? esc(n.dbs) : `<span class="muted">none${n.offer_to === '*' ? ' &middot; offered to every database'
           : n.offer_to ? ' &middot; offered to ' + esc(n.offer_to.split(':').slice(1).join(':')) : ' &middot; offered to nobody'}</span>`}</td>
-        <td class="right"><a class="btn" href="/number/${n.id}/qr">${n.pair_state === 'open' ? 'Connection' : 'Scan QR'}</a></td>
+        <td class="right"><a class="btn" href="/number/${n.id}/qr">${n.pair_state === 'open' ? 'Connection' : 'Connect'}</a></td>
       </tr>`).join('')}
     </table>` : `<div class="card"><p>No numbers yet.</p>${isAdmin ? '<a class="btn primary" href="/numbers/new">Add the first number</a>' : ''}</div>`}`);
 });
@@ -3454,12 +3574,16 @@ app.get('/number/:id/qr', requireLogin, scopeNumber('id'), async (req, res) => {
   const isClient = req.session.role === 'client';
   const backHref = isClient ? '/me' : `/number/${n.id}`;
   let qr = '';
-  if (n.pair_state !== 'open' && n.pair_state !== 'missing') {
+  if (n.pair_state === 'open' || n.pair_state === 'missing') pairCodes.delete(n.id);
+  const pc = (n.pair_state === 'open' || n.pair_state === 'missing') ? null : await currentCode(n);
+  const codeBad = req.query.codebad ? String(req.query.codebad).slice(0, 200) : '';
+  if (!pc && n.pair_state !== 'open' && n.pair_state !== 'missing') {
     try {
       qr = await askQr(n, 8000);
     } catch (err) { /* leave qr empty */ }
   }
   const allowed = fmtNumber(n.authorized_number);
+  const left = codeLeft(pc);
   page(req, res, n.label, `
     <h1>${esc(n.label)} <span class="muted">— WhatsApp connection</span></h1>
     <p class="muted">Used by ${dbs.length ? dbs.map(d => '<code>' + esc(d.db_name) + '</code>').join(' ') : 'no database yet'}.</p>
@@ -3494,7 +3618,22 @@ app.get('/number/:id/qr', requireLogin, scopeNumber('id'), async (req, res) => {
         <p>${statePill(n.pair_state)}</p>
         ${n.pair_state === 'missing' ? `<p class="bad">The gateway has no instance called <code>${esc(n.instance_name)}</code>.</p>
           ${isClient ? '<p class="muted">Ask your vendor or the administrator to reset it.</p>' : ''}`
-        : qr ? `
+        : pc ? `
+          <p>Type this code on the phone holding <b class="big">${esc(allowed)}</b>:</p>
+          <div class="pair-code" aria-label="Code">${esc(pc.code).split('').map(ch => ch === '-' ? '<b>-</b>' : `<span>${ch}</span>`).join('')}</div>
+          <ol class="pair-steps">
+            <li>Open <b>WhatsApp</b> on that phone</li>
+            <li>Android: tap <b>Menu</b> &middot; iPhone: tap <b>Settings</b></li>
+            <li>Tap <b>Linked devices</b>, then <b>Link a device</b></li>
+            <li>Tap <b>Link with phone number instead</b> and type this code</li>
+          </ol>
+          <p class="muted">Type it soon: WhatsApp renews the code now and then, and this page always shows the current one. It turns to Connected by itself.</p>
+          <form method="post" action="/number/${n.id}/code" style="display:inline" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Getting a new code…'">${(() => {
+            const wait = Math.max(0, Math.ceil(left - (CODE_MODE - CODE_GAP) / 1000));
+            return wait ? `<button disabled data-wait="${wait}" data-label="New code">New code in ${wait}s</button>` : '<button>New code</button>';
+          })()}</form>
+          <form method="post" action="/number/${n.id}/code/clear" style="display:inline"><button>Scan QR instead</button></form>
+        ` : qr ? `
           <p>Scan this with the phone holding <b class="big">${esc(allowed) || 'the number for this database'}</b>:</p>
           <p class="muted">WhatsApp &rarr; <b>Linked devices</b> &rarr; <b>Link a device</b></p>
           <div class="qr-box"><img class="qr" src="${esc(qr)}" alt="WhatsApp QR code"></div>
@@ -3502,6 +3641,9 @@ app.get('/number/:id/qr', requireLogin, scopeNumber('id'), async (req, res) => {
           <p class="muted">The code expires in under a minute. It renews
           itself — leave it open and point the camera again. Any other phone is
           refused.</p>
+          ${codeBad ? `<p class="bad">${esc(codeBad)}</p>` : ''}
+          <form method="post" action="/number/${n.id}/code" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Getting a code…'"><button class="primary">Use code instead</button></form>
+          <p class="muted">No camera at hand? A code typed on the phone links it the same way.</p>
         ` : `<p class="bad">No QR yet.</p><p class="muted">The gateway may still be starting. Wait and reload.</p>`}
         <form method="post" action="/number/${n.id}/restart" style="margin-top:14px"><button>Reload the code</button></form>
         <a class="btn" href="${backHref}">Back</a>
@@ -3518,6 +3660,20 @@ app.get('/number/:id/qr', requireLogin, scopeNumber('id'), async (req, res) => {
         </form>
       </div>`}
       <noscript><meta http-equiv="refresh" content="12"></noscript>`}`);
+});
+
+app.post('/number/:id/code', requireLogin, scopeNumber('id'), async (req, res) => {
+  const n = await refreshNumber(req.number);
+  let bad = '';
+  if (n.pair_state !== 'open' && n.pair_state !== 'missing') {
+    try { await askPairingCode(n); } catch (err) { bad = err.message; }
+  }
+  res.redirect(`/number/${n.id}/qr` + (bad ? '?codebad=' + encodeURIComponent(bad) : ''));
+});
+
+app.post('/number/:id/code/clear', requireLogin, scopeNumber('id'), async (req, res) => {
+  pairCodes.delete(req.number.id);
+  res.redirect(`/number/${req.number.id}/qr`);
 });
 
 app.post('/number/:id/restart', requireLogin, scopeNumber('id'), async (req, res) => {

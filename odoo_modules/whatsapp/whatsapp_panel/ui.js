@@ -151,6 +151,8 @@ details.num-add{margin:16px 0}
 .phone.good .ph-hint{color:var(--accent)}
 
 .qr{display:block;width:280px;max-width:100%;margin:0 auto;padding:10px;background:#fff;color:#333;border-radius:14px}
+.pair-code{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin:16px 0;padding:18px 8px;border-radius:12px;background:rgba(127,127,127,.12)}.pair-code span{width:42px;height:52px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;font:700 22px/1 system-ui,sans-serif}.pair-code b{font-size:22px}
+.pair-steps{margin:8px 0 12px;padding-left:22px}.pair-steps li{margin:4px 0}
 .qr-box{position:relative;width:280px;max-width:100%;margin:18px auto;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line),0 18px 50px -22px rgba(37,211,102,.6)}
 .qr-box::after{content:"";position:absolute;left:0;right:0;top:0;height:34%;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(37,211,102,.28));border-bottom:2px solid rgba(18,160,80,.85);animation:scan 2.8s ease-in-out infinite}
 .qr-time{height:3px;max-width:280px;margin:0 auto 12px;border-radius:3px;background:var(--line);overflow:hidden}
@@ -388,6 +390,15 @@ const SCRIPT = `<script>
     var caps = doc.querySelector('.caps');
     ['keydown', 'keyup'].forEach(function (n) { pw.addEventListener(n, function (e) { caps.hidden = !(e.getModifierState && e.getModifierState('CapsLock')); }); });
   }
+
+  // ---- pairing code: "New code" turns on again by itself after its wait
+  setInterval(function () {
+    doc.querySelectorAll('button[data-wait]').forEach(function (b) {
+      var left = (+b.getAttribute('data-wait') || 0) - 1;
+      if (left <= 0) { b.removeAttribute('data-wait'); b.disabled = false; b.textContent = b.getAttribute('data-label') || 'New code'; }
+      else { b.setAttribute('data-wait', left); b.textContent = (b.getAttribute('data-label') || 'New code') + ' in ' + left + 's'; }
+    });
+  }, 1000);
 
   // ---- QR page: the code renews itself without the whole page blinking
   var live = doc.getElementById('qr-live');
