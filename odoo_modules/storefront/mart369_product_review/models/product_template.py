@@ -74,9 +74,14 @@ class ProductTemplate(models.Model):
                               else _('You do not have access to this.'))
 
     def _mart369_review_log(self, action, detail='', undo=None):
-        self.env['mart369.product.review.log'].sudo().create(
-            [{'product_id': p.id, 'action': action, 'detail': (detail or '')[:250],
-              'undo_data': json.dumps(undo) if undo else False} for p in self])
+        Log = self.env['mart369.product.review.log'].sudo()
+        detail = (detail or '')[:250]
+        # a double tap logs once: the same thing by the same person within 3 s (5 Dec 2026)
+        recent = fields.Datetime.now() - timedelta(seconds=3)
+        twice = set(Log.search([('product_id', 'in', self.ids), ('action', '=', action), ('detail', '=', detail),
+                                ('user_id', '=', self.env.user.id), ('create_date', '>=', recent)]).product_id.ids)
+        Log.create([{'product_id': p.id, 'action': action, 'detail': detail,
+                     'undo_data': json.dumps(undo) if undo else False} for p in self if p.id not in twice])
 
     def _mart369_ready_problems(self):
         """Plain words, one per switch that is on and fails. Empty: ready.

@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Product Review',
-    'version': '19.0.1.2.1',
+    'version': '19.0.1.2.3',
     'category': 'Website',
     'summary': 'A reviewer checks every new product before it goes in the shop.',
     'description': """
