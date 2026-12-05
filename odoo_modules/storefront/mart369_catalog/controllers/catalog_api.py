@@ -60,6 +60,9 @@ class Mart369CatalogApi(http.Controller):
         config = request.env['mart369.config'].sudo()._get()
         max_age = max(config.cache_seconds or 0, 0)
         if 'mart369.deal' in request.env:
+            max_age = request.env['mart369.deal'].sudo()._mart369_cache_seconds(max_age)
+            if not max_age:
+                return request.make_json_response(payload, headers=[('Cache-Control', 'no-store')])
             edge = request.env['mart369.deal'].sudo()._mart369_next_edge()
             if edge:
                 seconds = (edge - fields.Datetime.now()).total_seconds()
@@ -279,13 +282,7 @@ class Mart369CatalogApi(http.Controller):
         savings" home row uses, so the two agree.
         """
         Template = request.env['product.template'].sudo()
-        # Narrow in SQL first: most of the catalogue has no compare price at all.
         listed = Template._mart369_listed_domain()
-        candidates = Template.search(listed + [
-            ('compare_list_price', '>', 0.0),
-        ], limit=max(BROWSE_LIMIT * 2, 240))
-        hand_priced = candidates.filtered(
-            lambda t: t.compare_list_price > t.list_price > 0)
 
         on_deal = Template.browse()
         if 'mart369.deal' in request.env:
@@ -293,7 +290,10 @@ class Mart369CatalogApi(http.Controller):
             if wanted:
                 on_deal = Template.search([('id', 'in', wanted)] + listed)
 
-        deals = (hand_priced | on_deal)
+        # Only deals from the Deals desk (5 Dec 2026): with every deal switched
+        # off the page is empty. A product priced under its own M.R.P. still
+        # shows its "% OFF" on its card everywhere - it is just not an offer.
+        deals = on_deal
         # Ranked on what a shopper actually saves, which for a deal is only
         # knowable by pricing it - the whole point of the pricer.
         priced = request.env['mart369.serializable'].sudo()._price_context_for(deals)
@@ -311,6 +311,7 @@ class Mart369CatalogApi(http.Controller):
         # products and open-ended deals), and the page then shows no timer.
         # UTC with a Z, so the browser does not read it as its own local time.
         if 'mart369.deal' in request.env:
+            payload['dealNames'] = request.env['mart369.deal'].sudo()._mart369_names_for(deals.ids)
             end = request.env['mart369.deal'].sudo()._mart369_soonest_end(deals.ids)
             if end:
                 payload['endsAt'] = end.strftime('%Y-%m-%dT%H:%M:%SZ')

@@ -62,6 +62,9 @@ class Mart369HomeApi(http.Controller):
         if not quick_on and isinstance(payload.get('all'), dict):
             payload.pop('quick', None)
         max_age = max(config.cache_seconds or 0, 0)
+        if 'mart369.deal' in request.env:
+            # a deal on the page is never kept: switched off, it goes at once
+            max_age = request.env['mart369.deal'].sudo()._mart369_cache_seconds(max_age)
         return request.make_json_response(payload, headers=[
-            ('Cache-Control', 'public, max-age=%d' % max_age),
+            ('Cache-Control', 'public, max-age=%d' % max_age if max_age else 'no-store'),
         ])
