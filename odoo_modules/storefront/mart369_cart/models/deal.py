@@ -376,6 +376,17 @@ class Mart369Deal(models.Model):
         return list({t.id for d in deals for t in d._deal_templates()}) if deals else []
 
     @api.model
+    def _mart369_names_for(self, template_ids):
+        """The names of the live deals on these products, biggest first (5 Dec 2026).
+
+        The offers page titles itself with them ("Weekend electronics"). Only
+        the name: the note is for staff."""
+        wanted = set(template_ids or [])
+        deals = self._mart369_live_deals().filtered(
+            lambda d: wanted & set(d._deal_templates().ids))
+        return [d.name for d in deals.sorted(lambda d: -(d.value or 0.0)) if d.name]
+
+    @api.model
     def _mart369_soonest_end(self, template_ids):
         """When the first live deal on any of these products ends, or None.
 
@@ -390,6 +401,20 @@ class Mart369Deal(models.Model):
         ends = [deal.ends_on for deal in self._mart369_live_deals()
                 if deal.ends_on and wanted & set(deal._deal_templates().ids)]
         return min(ends) if ends else None
+
+    @api.model
+    def _mart369_cache_seconds(self, max_age):
+        """How long a shop page may be kept (5 Dec 2026). 0 = not at all.
+
+        While a deal runs, or just after one was switched on or off, nothing
+        is kept: a page kept with a deal on it would go on showing the deal
+        after it was switched off. With no deal about, the shop's own window.
+        """
+        recent = fields.Datetime.now() - timedelta(seconds=max(max_age, 0) + 5)
+        deals = self.sudo().with_context(active_test=False)
+        if deals.search_count([('live', '=', True)], limit=1)                 or deals.search_count([('write_date', '>=', recent)], limit=1):
+            return 0
+        return max_age
 
     @api.model
     def _mart369_next_edge(self):
