@@ -69,6 +69,21 @@ class WhatsAppConnectEmployee(models.AbstractModel):
             Link.create(dict(values, employee_id=employee.id))
 
     @api.model
+    def _halfway(self, vals, session, number):
+        """Added again before it was linked (5 Dec 2026): the employee typed now is
+        kept, unless the number has one already."""
+        super()._halfway(vals, session, number)
+        if vals.get('for_company'):
+            return
+        if not (int(vals.get('employee_id') or 0) or (vals.get('employee_name') or '').strip()):
+            return
+        if self.env['wa.employee.session'].sudo().search([('session_id', '=', session.id), ('active', '=', True)], limit=1):
+            return
+        vals['company'] = session.company_id or self.env.company
+        self._before(vals, number)
+        self._after(vals, session, number)
+
+    @api.model
     def _state_extra(self, session):
         link = self.env['wa.employee.session'].sudo().search([('session_id', '=', session.id), ('active', '=', True)], limit=1)
         return dict(super()._state_extra(session), employee=link.employee_id.name or '')
