@@ -102,10 +102,10 @@
                             <div t-if="state.companyOpen" class="o_wa_menu">
                                 <div class="o_wa_options" role="listbox">
                                     <button type="button" role="option" t-foreach="state.data.companies" t-as="c" t-key="c.id"
-                                            t-att-aria-selected="String(c.id) === String(state.company) ? 'true' : 'false'"
-                                            t-att-class="{ 'fw-bold': String(c.id) === String(state.company) }"
+                                            t-att-aria-selected="('' + c.id) === ('' + state.company) ? 'true' : 'false'"
+                                            t-att-class="{ 'fw-bold': ('' + c.id) === ('' + state.company) }"
                                             t-on-mousedown.prevent="() => this.pickCompany(c)">
-                                        <span t-esc="c.name"/><span t-if="String(c.id) === String(state.company)" class="text-success">&#10003;</span>
+                                        <span t-esc="c.name"/><span t-if="('' + c.id) === ('' + state.company)" class="text-success">&#10003;</span>
                                     </button>
                                 </div>
                             </div>
@@ -145,14 +145,15 @@
                     </div>
                     <button type="submit" class="btn btn-primary o_wa_go" t-att-disabled="!ready1">
                         <i t-if="state.busy" class="fa fa-spinner fa-spin me-2"/>
-                        <t t-if="state.busy and state.confirm">Adding it to the panel and fetching its key…</t><t t-elif="state.busy">Preparing the number…</t><t t-elif="state.confirm">Save and scan</t><t t-elif="state.turnOn">Turn on and scan</t><t t-elif="state.picked and state.picked.connected"><t t-if="state.data.has_groups">Next: groups</t><t t-else="">Next</t></t><t t-else="">Next: scan</t>
+                        <t t-if="state.busy and state.confirm">Adding it to the panel and fetching its key…</t><t t-elif="state.busy">Preparing the number…</t><t t-elif="state.confirm">Save and next</t><t t-elif="state.turnOn">Turn on and next</t><t t-elif="state.picked and state.picked.connected"><t t-if="state.data.has_groups">Next: groups</t><t t-else="">Next</t></t><t t-else="">Next</t>
                     </button>
                 </form>
 
                 <!-- 2 -->
                 <div t-if="state.step === 'scan'" class="o_wa_scan">
                     <p t-if="state.saved" class="text-success small">&#10003; In the panel under <t t-esc="state.data.database"/> &#160; &#10003; Key fetched &#160; &#10003; Saved</p>
-                    <p>Scan with the phone that has</p>
+                    <p t-if="state.session.code">Type this code on the phone that has</p>
+                    <p t-else="">Scan with the phone that has</p>
                     <p class="o_wa_big" t-esc="state.session.number"/>
                     <div t-if="state.session.wrong" class="alert alert-danger" role="alert">
                         Another phone was scanned and was logged out. Only <b t-esc="state.session.number"/> can be connected here.
@@ -161,22 +162,47 @@
                     <div class="o_wa_qr">
                         <div t-if="state.scanned" class="o_wa_wait o_wa_scanned" role="status">
                             <div><i class="fa fa-spinner fa-spin fa-2x"/></div>
-                            <div class="mt-2"><b>&#10003; Scanned.</b> Connecting <t t-esc="state.session.number"/>…</div>
+                            <div class="mt-2"><b>&#10003; <t t-if="state.session.code">Code accepted.</t><t t-else="">Scanned.</t></b> Connecting <t t-esc="state.session.number"/>…</div>
                             <div class="small">Keep this page open.</div>
                             <t t-if="state.showQrAgain">
                                 <div class="small text-warning mt-2">Still connecting. Check that the phone has internet.</div>
                                 <button type="button" class="btn btn-sm btn-secondary mt-2" t-on-click="qrAgain">Show QR again</button>
                             </t>
                         </div>
-                        <img t-elif="state.session.qr" t-att-src="state.session.qr" alt="WhatsApp QR code"/>
+                        <div t-elif="state.codeBusy" class="o_wa_wait" role="status"><i class="fa fa-spinner fa-spin fa-2x"/><div class="mt-2">Getting a code…</div></div>
+                        <div t-elif="state.session.code" class="o_wa_code" aria-label="Code">
+                            <t t-foreach="codeBoxes" t-as="ch" t-key="ch_index"><b t-if="ch === '-'">-</b><span t-else="" t-esc="ch"/></t>
+                        </div>
+                        <div t-elif="state.session.qr">
+                            <div class="o_wa_qrbox"><img t-att-src="state.session.qr" alt="WhatsApp QR code"/></div>
+                            <div class="o_wa_qrtime" aria-hidden="true"><i t-key="state.session.qr"/></div>
+                        </div>
                         <div t-else="" class="o_wa_wait"><i class="fa fa-spinner fa-spin"/> Getting the QR code…</div>
                     </div>
-                    <ol class="o_wa_how">
-                        <li>Open WhatsApp on that phone</li>
-                        <li><b>Linked devices</b> → <b>Link a device</b></li>
-                        <li>Point it at this code</li>
-                    </ol>
-                    <p class="text-muted small">The code renews itself. This page goes on when the phone is connected.</p>
+                    <t t-if="state.session.code and !state.scanned">
+                        <ol class="o_wa_how">
+                            <li>Open WhatsApp on that phone</li>
+                            <li>Android: tap <b>Menu</b> · iPhone: tap <b>Settings</b></li>
+                            <li><b>Linked devices</b> → <b>Link a device</b></li>
+                            <li>Tap <b>Link with phone number instead</b> and type this code</li>
+                        </ol>
+                        <p class="text-muted small">Type it soon: WhatsApp renews the code now and then, and this page always shows the current one. It goes on when the phone is connected.</p>
+                        <button type="button" class="btn btn-primary me-2" t-on-click="useCode" t-att-disabled="state.codeBusy or state.codeWait > 0">
+                            <t t-if="state.codeBusy"><i class="fa fa-spinner fa-spin"/> Getting a new code…</t><t t-elif="state.codeWait > 0">New code in <t t-esc="state.codeWait"/>s</t><t t-else="">New code</t>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" t-on-click="qrInstead" t-att-disabled="state.codeBusy">Scan QR instead</button>
+                    </t>
+                    <t t-elif="!state.scanned">
+                        <ol class="o_wa_how">
+                            <li>Open WhatsApp on that phone</li>
+                            <li><b>Linked devices</b> → <b>Link a device</b></li>
+                            <li>Point it at this code</li>
+                        </ol>
+                        <p class="text-muted small">The code renews itself. This page goes on when the phone is connected.</p>
+                        <button type="button" class="btn btn-primary mt-2" t-on-click="useCode" t-att-disabled="state.codeBusy">
+                            <t t-if="state.codeBusy"><i class="fa fa-spinner fa-spin"/> Getting a code…</t><t t-else="">Use code instead</t>
+                        </button>
+                    </t>
                 </div>
 
                 <!-- 3 -->
