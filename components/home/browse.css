@@ -335,6 +335,8 @@ html.ls-lock { overflow: hidden; }
 .of-coupon-r button.of-copied em { background: var(--hm-green); animation: hm-pop 240ms var(--hm-ease) both; }
 .of-deals-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; }
 .of-deals-head h2 { margin: 0; }
+.of-shelf + .of-shelf { margin-top: 28px; }
+.of-shelf-title { font-size: 17px; margin: 0 0 12px; }
 
 /* ---------------- buy again ---------------- */
 .ba-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; margin-bottom: 20px; }

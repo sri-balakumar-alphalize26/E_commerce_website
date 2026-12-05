@@ -1011,10 +1011,12 @@ export default function ProductDetail({
               </button>
             )}
 
+            {p.deal && priced && <div className="hm-deal-tag pd-deal-tag">Limited time deal</div>}
             <div className="pd-price">
               {priced ? <b key={"p" + p.id} className={variants.length > 1 ? "pd-roll" : undefined}><bdi dir="ltr">{money(p.price)}</bdi></b> : <b className="pd-ask">Price on request</b>}
-              {!priced ? null : p.mrp ? <><s>MRP <bdi dir="ltr">{money(p.mrp)}</bdi></s><em key={"o" + p.id}>{off}% OFF</em></> : <small>MRP incl. of all taxes</small>}
+              {!priced ? null : p.mrp ? <><s>{p.deal ? "Was" : "MRP"} <bdi dir="ltr">{money(p.mrp)}</bdi></s><em key={"o" + p.id}>{off}% OFF</em></> : <small>MRP incl. of all taxes</small>}
             </div>
+            {p.deal && p.listMrp && priced ? <div className="hm-listmrp">M.R.P. <s><bdi dir="ltr">{money(p.listMrp)}</bdi></s></div> : null}
             {p.low ? <p className="pd-low">Only {p.low} left — order soon</p> : null}
             {attrs.length > 0 && variants.length > 1
               ? <VariantPicker p={p} variants={variants} attrs={attrs} cart={cart} onVariant={onVariant} />

@@ -914,7 +914,10 @@ export function OffersPage({ cart, setQty }) {
      has passed the edge too) and the ended products drop off the page. */
   const timer = useCountdown(data?.endsAt, () => setTimeout(reload, 1500));
   const loading = fetching && !data;
-  const best = deals[0]?.off || 0;
+  /* The headline counts the shop's own deals when there are any, so it says
+     the % the shop set, not a bigger one from a product priced under M.R.P. */
+  const headline = deals.some((p) => p.deal) ? deals.filter((p) => p.deal) : deals;
+  const best = Math.max(0, ...headline.map((p) => p.off || 0));
   const shown = deals.filter((p) => p.off >= min);
   const copy = async (code) => {
     try { await navigator.clipboard.writeText(code); } catch (e) { /* clipboard blocked: still show the state */ }
@@ -984,9 +987,19 @@ export function OffersPage({ cart, setQty }) {
             <button className="ls-primary" onClick={() => setMin(0)}>Show all deals</button>
           </div>
         ) : (
-          <div className="ls-grid" key={min}>
-            {shown.map((p, i) => <ProductCard key={p.id} p={p} i={i % 12} qty={cart[p.id] || 0} setQty={setQty} />)}
-          </div>
+          /* Two shelves, the Amazon/Flipkart way (5 Dec 2026): the shop's
+             running deals first, then products simply priced under M.R.P. */
+          <>
+            {[["Limited time deals", shown.filter((p) => p.deal)],
+              ["Price drops", shown.filter((p) => !p.deal)]].map(([title, list]) => list.length > 0 && (
+              <div key={title} className="of-shelf">
+                {shown.some((p) => p.deal) && <h3 className="of-shelf-title">{title}</h3>}
+                <div className="ls-grid" key={min}>
+                  {list.map((p, i) => <ProductCard key={p.id} p={p} i={i % 12} qty={cart[p.id] || 0} setQty={setQty} />)}
+                </div>
+              </div>
+            ))}
+          </>
         )}
       </section>
     </div>

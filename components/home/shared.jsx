@@ -412,7 +412,9 @@ export function ProductCard({ p, qty, setQty, i }) {
             </button>
           ) : priced ? <QtyControl qty={qty} id={p.id} name={p.name} max={maxOf(p)} onChange={(n) => setQty(p.id, n)} /> : null}
         </div>
-        {off >= 10 && !oos && !p.tag && <span className="hm-off">{off}% OFF</span>}
+        {p.deal && off > 0 && !oos
+          ? <span className="hm-off hm-deal">{off}% OFF</span>
+          : off >= 10 && !oos && !p.tag && <span className="hm-off">{off}% OFF</span>}
         {p.tag && <span className="hm-off hm-new">{p.tag}</span>}
         {oos && <span className="hm-oos-tag">Out of stock</span>}
       </div>
@@ -420,6 +422,7 @@ export function ProductCard({ p, qty, setQty, i }) {
         <div className="hm-unit">{p.unit}</div>
         <h3 className="hm-name" title={p.name}>{open ? <a href={`/product/${p.id}`} onClick={(e) => { e.preventDefault(); open(p, e.currentTarget.closest(".hm-card")?.querySelector(".hm-card-img")?.getBoundingClientRect()); }}>{p.name}</a> : p.name}</h3>
         {p.note && <div className="hm-subnote">({p.note})</div>}
+        {p.deal && priced && !oos && <div className="hm-deal-tag">Limited time deal</div>}
         {/* Real reviews only: a product with none shows no stars (enrich()'s
             stand-in rating is for sorting, never shown). */}
         {p.ratingCount >= 1 && p.rating > 0 && (
@@ -439,6 +442,7 @@ export function ProductCard({ p, qty, setQty, i }) {
           {p.mrp && priced ? <s><bdi dir="ltr">{money(p.mrp)}</bdi></s> : null}
           {p.perUnit && <small>({p.perUnit})</small>}
         </div>
+        {p.deal && p.listMrp && priced ? <div className="hm-listmrp">M.R.P. <s><bdi dir="ltr">{money(p.listMrp)}</bdi></s></div> : null}
         <div className="hm-meta">
           <span className="hm-modes">
             {/* Out of stock: never Quick - only the product's own Express promise, if it has one. */}
