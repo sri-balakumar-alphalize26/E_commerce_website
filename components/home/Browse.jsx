@@ -706,8 +706,11 @@ export function SearchResults({ q, cart, setQty, mode = "quick" }) {
   const found = useMemo(() => searchCatalog(all, term, one), [all, term, one]);
   const pref = mode === "all" ? "express" : "quick";
   const firstScope = found[pref].length || !found[otherScope(pref)].length ? pref : otherScope(pref);
-  const [scope, setScope] = useState(firstScope);
+  const [picked, setScope] = useState(firstScope);
   useEffect(() => { setScope(firstScope); }, [term, one]); // eslint-disable-line
+  /* Quick and Express off (5 Dec 2026): always the one list, whenever the
+     results arrive - never "No Quick results" with Express underneath. */
+  const scope = one ? "express" : picked;
   const other = otherScope(scope);
   const items = found[scope];
   const F = useProductFilters(items);
@@ -852,7 +855,7 @@ export function SearchResults({ q, cart, setQty, mode = "quick" }) {
         )}
       </section>
 
-      {found[other].length > 0 && (
+      {!one && found[other].length > 0 && (
         <section className={"sp-sec sp-alt sp-alt-" + other} key={"alt-" + other + term}>
           <div className="sp-sec-head">
             <h2>Showing results for <q>{q}</q> in <ScopeWord scope={other} /></h2>
@@ -913,6 +916,7 @@ export function OffersPage({ cart, setQty }) {
   /* At zero the deal has ended: ask again (a beat late, so the shop's clock
      has passed the edge too) and the ended products drop off the page. */
   const timer = useCountdown(data?.endsAt, () => setTimeout(reload, 1500));
+  const dealNames = Array.isArray(data?.dealNames) ? data.dealNames : [];
   const loading = fetching && !data;
   /* The headline counts the shop's own deals when there are any, so it says
      the % the shop set, not a bigger one from a product priced under M.R.P. */
@@ -929,7 +933,10 @@ export function OffersPage({ cart, setQty }) {
       <header className="of-hero">
         <div>
           <span className="of-kicker"><Icon n="pct" size={14} />Deals of the day</span>
-          <h1>{best > 0 ? `Up to ${best}% off across ${shopName}` : `Today's deals at ${shopName}`}</h1>
+          {/* the deal's own name when there is one (5 Dec 2026), e.g. "Weekend electronics" */}
+          <h1>{dealNames.length === 1
+            ? (best > 0 ? `${dealNames[0]}: up to ${best}% off` : dealNames[0])
+            : best > 0 ? `Up to ${best}% off across ${shopName}` : `Today's deals at ${shopName}`}</h1>
           <p>{timer ? "These deals end soon." : "Fresh deals, picked for you."}</p>
         </div>
         {timer && (
@@ -990,7 +997,7 @@ export function OffersPage({ cart, setQty }) {
           /* Two shelves, the Amazon/Flipkart way (5 Dec 2026): the shop's
              running deals first, then products simply priced under M.R.P. */
           <>
-            {[["Limited time deals", shown.filter((p) => p.deal)],
+            {[[dealNames.length ? dealNames.join(" · ") : "Limited time deals", shown.filter((p) => p.deal)],
               ["Price drops", shown.filter((p) => !p.deal)]].map(([title, list]) => list.length > 0 && (
               <div key={title} className="of-shelf">
                 {shown.some((p) => p.deal) && <h3 className="of-shelf-title">{title}</h3>}
