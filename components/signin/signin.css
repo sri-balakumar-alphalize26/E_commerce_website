@@ -429,7 +429,7 @@ p .si-link { display: inline; min-height: 0; padding: 2px 4px; margin: -2px -4px
 .si-stage:has(.cp-panel) { overflow: visible; }
 
 /* ---------------- two-panel sign-in card (SignInPage) ---------------- */
-.sp-page {
+.sip-page {
   min-height: 100vh; display: grid; place-items: center; padding: 32px 16px;
   background: #f2f6f9; font-family: var(--font-inter, "Inter"), system-ui, sans-serif;
 }
@@ -485,7 +485,7 @@ p .si-link { display: inline; min-height: 0; padding: 2px 4px; margin: -2px -4px
 .si-invalid .si-float-label { color: var(--si-err); }
 
 @media (max-width: 760px) {
-  .sp-page { padding: 0; place-items: start stretch; background: #fff; }
+  .sip-page { padding: 0; place-items: start stretch; background: #fff; }
   .sp-card { grid-template-columns: 1fr; border-radius: 0; box-shadow: none; max-width: none; }
   .sp-panel { flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px; }
   .sp-logo img, .sp-logo .brand-logo { height: 44px; max-width: 150px; }

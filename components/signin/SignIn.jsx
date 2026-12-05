@@ -995,7 +995,7 @@ export default function SignInPage({ banner, ...props }) {
   const { name: shopName } = useBrand();
   const [title, line] = panelText(step[0], step[1], shopName);
   return (
-    <div className="sp-page">
+    <div className="sip-page">
       <div className="sp-card">
         <aside className="sp-panel" aria-label={`${shopName} account`}>
           <a className="sp-logo" href="/" aria-label={`${shopName} home`}>
