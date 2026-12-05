@@ -1363,6 +1363,11 @@ async function whereIs(row, number, all) {
        FROM wap_number n WHERE n.authorized_number = $1 ORDER BY n.active DESC, n.id DESC`, [number]);
   if (!rows.length) return { where: 'new' };
   if (rows.some(n => n.taken)) return { where: 'elsewhere' };
+  // Not linked and in no database (5 Dec 2026): free for any vendor's database.
+  // Linking it is the proof: only the phone of this number can scan or type the
+  // code, any other phone is logged out (checkPairing). It moves to that vendor.
+  const loose = rows.find(n => n.active && n.pair_state !== 'open');
+  if (loose && loose.company_id !== row.company_id) return { where: 'free', row: loose, fromVendor: loose.company_id };
   // free only for the same vendor: another vendor's database never gets it by typing it.
   // Not offered to anyone ('') counts as free for the vendor's own databases, so a
   // number removed from a database can be added again there, or in another one (5 Dec 2026).
@@ -1423,7 +1428,8 @@ const switchCodes = new Map();          // `${dbRowId}:${number}` -> {code, unti
 async function switchable(row, number) {
   if (!row || !row.company_id) return null;
   const { rows } = await pool.query(
-    `SELECT * FROM wap_number WHERE authorized_number = $1 AND active AND company_id = $2 ORDER BY id DESC LIMIT 1`,
+    // any vendor (5 Dec 2026): the code sent to the phone itself is the proof
+    `SELECT * FROM wap_number WHERE authorized_number = $1 AND active ORDER BY (company_id = $2) DESC, id DESC LIMIT 1`,
     [number, row.company_id]);
   if (!rows.length) return null;
   const n = rows[0];
@@ -1511,7 +1517,7 @@ app.post('/v1/numbers/switch', async (req, res) => {
     else await pool.query('UPDATE wap_database SET number_id = NULL WHERE id = $1', [d.id]);
     await log({ databaseId: null, db: d.db_name, ip: clientIp(req), phone: w.number, endpoint: '/v1/numbers/switch', status: 'number switched away', detail: `to ${w.row.db_name} by ${by}` });
   }
-  await pool.query('UPDATE wap_number SET offer_to = $1 WHERE id = $2', [offerKey(w.row), w.n.id]);
+  await pool.query('UPDATE wap_number SET offer_to = $1, company_id = $2 WHERE id = $3', [offerKey(w.row), w.row.company_id, w.n.id]);
   await log({ databaseId: w.row.id, db: w.row.db_name, ip: clientIp(req), phone: w.number, endpoint: '/v1/numbers/switch', status: 'number switched here', detail: `from ${old.map(d => d.db_name).join(', ') || 'no database'} by ${by}` });
   const note = `✅ This WhatsApp number was moved from "${old.map(d => d.db_name).join('", "') || 'the panel'}" to "${w.row.db_name}" by ${by} on ${when}.`;
   evo('/message/sendText/' + w.n.instance_name, 'POST', { number: w.number, text: note }).catch(() => {});
@@ -1560,6 +1566,10 @@ async function addOwnNumber(row, body, ip) {
   if (it.where === 'elsewhere') return refuse(`+${number} is already used elsewhere.`);
   if (it.where === 'free') {
     numberId = it.row.id;
+    if (it.fromVendor !== undefined && it.row.company_id !== row.company_id) {
+      await pool.query('UPDATE wap_number SET company_id = $1, offer_to = $2 WHERE id = $3', [row.company_id, offerKey(row), numberId]);
+      await log({ databaseId: row.id, db: row.db_name, ip, phone: number, endpoint: '/v1/numbers', status: 'number taken from another vendor', detail: 'not linked, in no database; the phone links it' });
+    }
     // a switched or freed number takes the name it gets in its new database
     if (label) await pool.query('UPDATE wap_number SET label = $1 WHERE id = $2', [label, numberId]);
   } else {
