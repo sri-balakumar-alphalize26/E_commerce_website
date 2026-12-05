@@ -18,7 +18,7 @@ export class ConnectNumber extends Component {
         this.dialog = useService("dialog");
         this.state = useState({
             switching: false, switchCode: "", switchError: "", switchBusy: false, companyOpen: false, groupsLoading: false,
-            scanned: false, scannedSince: 0, showQrAgain: false,
+            scanned: false, scannedSince: 0, showQrAgain: false, codeBusy: false, codeWait: 0,
             ready: false, step: "number", busy: false, error: "", data: {},
             countrySearch: "", countryOpen: false, country: null, number: "", check: "", checkError: "", look: null, confirm: false, turnOn: null, showKey: false, saved: false,
             company: 0, label: "", key: "", values: {}, picked: null,
@@ -27,7 +27,14 @@ export class ConnectNumber extends Component {
         this.timer = null;
         this.asked = 0;
         onWillStart(() => this.load());
+        // "New code in 25s": counts down between the panel's answers
+        this.codeTick = setInterval(() => {
+            if (this.state.codeWait > 0) {
+                this.state.codeWait--;
+            }
+        }, 1000);
         onWillUnmount(() => {
+            clearInterval(this.codeTick);
             this.stopTimer();
             clearTimeout(this.lookTimer);
         });
@@ -416,6 +423,8 @@ export class ConnectNumber extends Component {
     // ------------------------------------------------------------ 2. scan
     useSession(session) {
         this.state.session = session;
+        // a new code may be asked 30 s after the last one (the panel's code lasts 180 s)
+        this.state.codeWait = session.code ? Math.max(0, Math.ceil((session.code_left || 0) - 150)) : 0;
         if (session.connected) {
             this.state.scanned = false;
             this.stopTimer();
@@ -434,7 +443,37 @@ export class ConnectNumber extends Component {
         this.state.step = "scan";
         this.stopTimer();
         this.timer = setTimeout(() => this.poll(), this.state.scanned ? 1000
-            : session.qr ? 2500 : session.first ? 50 : session.error ? 3000 : 1000);
+            : session.qr || session.code ? 2500 : session.first ? 50 : session.error ? 3000 : 1000);
+    }
+    // a code to type on the phone, in place of the QR
+    async useCode() {
+        if (!this.state.session || this.state.codeBusy) {
+            return;
+        }
+        this.state.codeBusy = true;
+        this.stopTimer();
+        try {
+            this.useSession(await this.call("pairing_code", [this.state.session.id]));
+        } catch (err) {
+            this.state.session.error = this.message(err);
+            this.timer = setTimeout(() => this.poll(), 3000);
+        }
+        this.state.codeBusy = false;
+    }
+    async qrInstead() {
+        if (!this.state.session) {
+            return;
+        }
+        this.stopTimer();
+        try {
+            this.useSession(await this.call("qr_instead", [this.state.session.id]));
+        } catch (err) {
+            this.state.session.error = this.message(err);
+            this.timer = setTimeout(() => this.poll(), 3000);
+        }
+    }
+    get codeBoxes() {
+        return String((this.state.session && this.state.session.code) || "").split("");
     }
     qrAgain() {
         this.state.scanned = false;
@@ -452,7 +491,7 @@ export class ConnectNumber extends Component {
         try {
             const before = this.state.session.qr;
             const session = await this.call("state", [this.state.session.id]);
-            if (!session.connected && !session.qr && !session.wrong && !session.error) {
+            if (!session.connected && !session.qr && !session.code && !session.wrong && !session.error) {
                 session.qr = before;         // the panel renews it in a moment
             }
             this.useSession(session);

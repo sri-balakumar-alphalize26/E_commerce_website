@@ -35,8 +35,20 @@
     .o_wa_picked { border: 2px solid $success; }
     .o_wa_or { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid $border-color; font-weight: 700; }
     .o_wa_scan { text-align: center; }
+    .o_wa_code { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; padding: 18px 8px; border-radius: 12px; background: $o-gray-100;
+        span { width: 42px; height: 52px; display: grid; place-items: center; border: 1px solid $o-gray-300; border-radius: 8px; background: $o-white; font-size: 22px; font-weight: 700; }
+        b { font-size: 22px; } }
     .o_wa_big { font-size: 1.5rem; font-weight: 800; }
-    .o_wa_qr { display: grid; place-items: center; min-height: 296px; img { width: 280px; max-width: 100%; padding: 10px; border-radius: 12px; background: #fff; } }
+    .o_wa_qr { display: grid; place-items: center; min-height: 296px; img { width: 280px; max-width: 100%; padding: 10px; border-radius: 12px; background: #fff; display: block; } }
+    // the QR renews itself: a green line sweeps over it, as in the panel
+    .o_wa_qrbox { position: relative; overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 18px 50px -22px rgba(37, 211, 102, .6);
+        &::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 34%; pointer-events: none;
+            background: linear-gradient(180deg, transparent, rgba(37, 211, 102, .28)); border-bottom: 2px solid rgba(18, 160, 80, .85);
+            animation: o_wa_scan 2.8s ease-in-out infinite; } }
+    // how long this QR lasts: the bar runs down and starts again with each new QR
+    .o_wa_qrtime { height: 3px; max-width: 280px; margin: 10px auto 0; border-radius: 3px; background: $o-gray-300; overflow: hidden;
+        i { display: block; height: 100%; background: #25d366; transform-origin: left; animation: o_wa_drain 20s linear forwards; } }
+    @media (prefers-reduced-motion: reduce) { .o_wa_qrbox::after { display: none; } }
     .o_wa_how { display: inline-block; text-align: left; margin: 12px auto; }
     .o_wa_groups { max-height: 380px; overflow: auto; border: 1px solid $border-color; border-radius: 10px;
         label { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0; border-bottom: 1px solid $border-color; cursor: pointer; }
@@ -51,3 +63,5 @@
     .o_wa_after { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 }
 @media (max-width: 575px) { .o_wa_connect { padding: 0; .o_wa_card { border: 0; border-radius: 0; padding: 16px; min-height: 100%; } } }
+@keyframes o_wa_scan { 0% { transform: translateY(-100%); } 100% { transform: translateY(300%); } }
+@keyframes o_wa_drain { to { transform: scaleX(0); } }
