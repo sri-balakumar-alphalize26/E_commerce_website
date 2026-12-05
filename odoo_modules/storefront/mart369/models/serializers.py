@@ -321,6 +321,10 @@ class Mart369Serializable(models.AbstractModel):
         # Optional keys are left out entirely, never sent as null.
         if mrp:
             vals['mrp'] = round(mrp, 2)
+        if prices.get('deal'):
+            vals['deal'] = True
+            if prices.get('listMrp'):
+                vals['listMrp'] = round(prices['listMrp'], 2)
         colour = pick('color_override', product.mart_color)
         if colour:
             vals['color'] = colour
@@ -635,6 +639,8 @@ class Mart369Serializable(models.AbstractModel):
 
         deals = (self.env['mart369.deal'].sudo()._mart369_live_deals()
                  if 'mart369.deal' in self.env else [])
+        # Picked products and whole categories alike, read once per call.
+        covered = {deal.id: set(deal._deal_templates().ids) for deal in deals}
         out = {}
         for variant in variants:
             tmpl = variant.product_tmpl_id
@@ -647,15 +653,16 @@ class Mart369Serializable(models.AbstractModel):
             # A deal names the product, so it covers every variant of it,
             # each from its own list price - as the template's card is priced.
             offers = [deal._mart369_apply(listed) for deal in deals
-                      if tmpl in deal.product_ids]
-            if offers and min(offers) < price:
-                price = min(offers)
+                      if tmpl.id in covered[deal.id]]
 
             mrp = (entry.get('mrp')
                    or (tmpl.compare_list_price + (variant.price_extra or 0.0)
                        if tmpl.compare_list_price else 0.0)
                    or listed
                    or 0.0)
+            if offers and min(offers) < price:
+                out[variant.id] = self._mart369_deal_entry(price, min(offers), mrp)
+                continue
             out[variant.id] = {
                 'price': price,
                 'mrp': mrp if mrp and mrp > price else None,
@@ -691,8 +698,14 @@ class Mart369Serializable(models.AbstractModel):
         })
         vals.pop('hasVariants', None)
         vals.pop('mrp', None)
+        vals.pop('deal', None)
+        vals.pop('listMrp', None)
         if entry.get('mrp'):
             vals['mrp'] = round(entry['mrp'], 2)
+        if entry.get('deal'):
+            vals['deal'] = True
+            if entry.get('listMrp'):
+                vals['listMrp'] = round(entry['listMrp'], 2)
         if size:
             vals['size'] = size
             vals['unit'] = size
@@ -830,10 +843,6 @@ class Mart369Serializable(models.AbstractModel):
             if price is None:
                 price = tmpl.list_price
 
-            on_offer = deal_prices.get(tmpl.id)
-            if on_offer is not None and on_offer < price:
-                price = on_offer
-
             # What to strike through. The pricelist's own "before" price if it
             # gave one, then the hand-set compare price, and failing both the
             # list price - which is the honest answer whenever a customer is
@@ -843,9 +852,27 @@ class Mart369Serializable(models.AbstractModel):
                    or tmpl.compare_list_price
                    or tmpl.list_price
                    or 0.0)
+
+            on_offer = deal_prices.get(tmpl.id)
+            if on_offer is not None and on_offer < price:
+                ctx[tmpl.id] = self._mart369_deal_entry(price, on_offer, mrp)
+                continue
             ctx[tmpl.id] = {
                 'price': price,
                 'mrp': mrp if mrp and mrp > price else None,
             }
         return ctx
+
+    @api.model
+    def _mart369_deal_entry(self, before, price, mrp):
+        """A product under a deal, the way Amazon and Flipkart show one
+        (5 Dec 2026): the price before the deal struck through, so "20% off"
+        is the 20% the shop set - not a bigger number worked out from the
+        M.R.P. The M.R.P. rides along as `listMrp` for a small line."""
+        return {
+            'price': price,
+            'mrp': before,
+            'deal': True,
+            'listMrp': mrp if mrp and mrp > before else None,
+        }
 

@@ -320,7 +320,9 @@ class Mart369CatalogApi(http.Controller):
             Coupon = request.env['mart369.coupon'].sudo()
             payload['coupons'] = [c._mart369_serialize() for c in Coupon.search([])
                                   if c._mart369_live()]
-        return self._cached(payload)
+        # Never cached (5 Dec 2026): a deal saved in the backend is on this
+        # page at the next refresh, not a minute later.
+        return request.make_json_response(payload, headers=[('Cache-Control', 'no-store')])
 
     # -------------------------------------------------- my recent searches
 

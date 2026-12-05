@@ -1,6 +1,6 @@
 {
     'name': '369 Mart Catalog',
-    'version': '19.0.1.5.4',
+    'version': '19.0.1.5.5',
     'category': 'Website',
     'summary': 'Categories, browsing and search for the 369 Mart app.',
     'description': """
