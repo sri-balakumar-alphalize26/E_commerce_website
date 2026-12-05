@@ -18,7 +18,9 @@ model methods, so an uploader calling them gets a plain 403 from there.
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+
+import pytz
 
 from odoo import fields, http
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -459,8 +461,12 @@ class Mart369ProductReviewApi(http.Controller):
                 end = fields.Date.to_date(kwargs.get('to')) or start
             except ValueError:
                 return self._fail('Pick a date from the calendar.', 'from')
-            domain = [('create_date', '>=', fields.Datetime.to_datetime(start)),
-                      ('create_date', '<', fields.Datetime.to_datetime(end) + timedelta(days=1))]
+            # the days are the reviewer's own days, not UTC ones (5 Dec 2026)
+            tz = pytz.timezone(request.env.user.tz or request.env.company.partner_id.tz or 'UTC')
+            def utc(day):
+                return tz.localize(datetime.combine(day, time.min)).astimezone(pytz.utc).replace(tzinfo=None)
+            domain = [('create_date', '>=', utc(start)),
+                      ('create_date', '<', utc(end + timedelta(days=1)))]
             if kwargs.get('user'):
                 domain.append(('user_id', '=', int(kwargs['user'])))
             logs = request.env['mart369.product.review.log'].search(domain, order='create_date desc')
