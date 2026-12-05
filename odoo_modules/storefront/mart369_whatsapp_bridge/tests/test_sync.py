@@ -80,7 +80,7 @@ class TestWhatsappOrders(Mart369BridgeCase):
         stages = [s for s, __ in job._fields['sa_delivery_state'].selection
                   if s != 'none']
         for mode, flow in (('quick', ('placed', 'packed', 'out')),
-                           ('all', ('placed', 'shipped', 'out'))):
+                           ('all', ('placed', 'packed', 'shipped', 'out'))):
             for stage in stages:
                 job.with_context(mart369_bridge='push').write(
                     {'sa_delivery_state': stage})

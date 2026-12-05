@@ -119,12 +119,13 @@ class Mart369Whatsapp(models.AbstractModel):
     ICONS = {'placed': '🛍️', 'packed': '📦', 'shipped': '🚚',
              'out': '🛵', 'delivered': '🎉', 'cancelled': '❌'}
     HEADS = {'placed': 'Order confirmed', 'packed': 'Order packed',
-             'shipped': 'On its way to your area', 'out': 'Out for delivery',
+             'shipped': 'On its way to your area', 'out': 'On the way',
              'delivered': 'Delivered', 'cancelled': 'Order cancelled'}
     LINES = {'placed': "Thanks for your order! The store is getting it ready.",
              'packed': "Your order is packed and waiting for a rider.",
              'shipped': "Your order has left the store.",
-             'out': "Your rider is on the way. Keep your delivery code ready.",
+             'out': "The rider has picked up your order and is on the way. "
+                    "Your delivery code comes on WhatsApp when the rider reaches you.",
              'delivered': "Enjoy your order! Thank you for shopping with 369 Mart.",
              'cancelled': "Your order was cancelled. If you paid, the money is on its way back."}
     DONE = {'placed': 1, 'packed': 2, 'shipped': 3, 'out': 3, 'delivered': 4}

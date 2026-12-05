@@ -38,8 +38,10 @@ _MAP = {
     'ready':              ('packed',    'packed'),
     'offered':            ('packed',    'packed'),
     'accepted':           ('packed',    'packed'),
-    'picked':             ('out',       'shipped'),
-    'dispatched':         ('out',       'shipped'),
+    # On the way for both (5 Dec 2026): the rider has the parcel. Reaching
+    # the door adds no step - only the delivery code goes out then.
+    'picked':             ('out',       'out'),
+    'dispatched':         ('out',       'out'),
     'out_for_delivery':   ('out',       'out'),
     # Coming back to the store: no step moves; the pull tells the customer.
     'returning':          (None,        None),
