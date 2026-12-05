@@ -203,7 +203,7 @@
 </t>
 
 <t t-name="mart369_cart.DealDialog">
-    <Dialog size="'lg'" contentClass="'dd-dialog'"
+    <Dialog size="'xl'" contentClass="'dd-dialog'"
             title="state.draft.id ? state.draft.name || 'Edit deal' : 'New deal'">
         <div class="dd-form-wrap">
             <p class="dd-sub">
@@ -217,6 +217,7 @@
                 <button class="mart-btn" t-on-click="() => this.restoreDraft(false)">Start again</button>
             </div>
 
+            <div class="dd-cols">
             <div class="dd-form">
                 <label class="dd-field dd-span2"><span>Name</span>
                     <input type="text" t-att-value="state.draft.name"
@@ -266,6 +267,36 @@
                         <button type="button" class="dd-link" t-on-click="() => this.openPicker(state.draft.products.length ? 'products' : 'categories')">View / change</button>
                     </div>
                 </div>
+            </div>
+
+            <!-- How the store will show it (5 Dec 2026): the offers banner and one card. -->
+            <aside class="dd-preview" aria-label="Store preview">
+                <b class="dd-preview-h">How the store shows it</b>
+                <div class="dd-pv-hero">
+                    <small>Deals of the day</small>
+                    <strong><t t-esc="state.draft.name || 'Deal name'"/><t t-if="pvOff() > 0">: up to <t t-esc="pvOff()"/>% off</t></strong>
+                </div>
+                <t t-set="pv" t-value="pvItem()"/>
+                <div t-if="pv" class="dd-pv-card">
+                    <div class="dd-pv-img">
+                        <img t-att-src="'/web/image/product.template/' + pv.id + '/image_256'" alt=""/>
+                    </div>
+                    <span t-if="pvOff() > 0" class="dd-pv-off"><t t-esc="pvOff()"/>% OFF</span>
+                    <div class="dd-pv-name" t-esc="pv.name"/>
+                    <div class="dd-pv-tag">Limited time deal</div>
+                    <div class="dd-pv-price">
+                        <b t-esc="money(preview(pv.price))"/>
+                        <s t-if="preview(pv.price) &lt; pv.price" t-esc="money(pv.price)"/>
+                    </div>
+                </div>
+                <p t-else="" class="dd-hint-s">Choose a product to see its card here.</p>
+                <div t-if="state.draft.products.length &gt; 1" class="dd-pv-nav">
+                    <button type="button" class="dd-link" t-on-click="() => this.pvMove(-1)">&#8249; Previous</button>
+                    <span><t t-esc="(state.pv || 0) + 1"/> of <t t-esc="state.draft.products.length"/></span>
+                    <button type="button" class="dd-link" t-on-click="() => this.pvMove(1)">Next &#8250;</button>
+                </div>
+                <small class="dd-hint-s">Shoppers see the name, the badge and the lower price. The note stays for staff.</small>
+            </aside>
             </div>
 
             <!-- The checkbox popup: every tick is kept at once (auto-saved). -->

@@ -98,7 +98,7 @@ export class DealDialog extends Component {
         this.notification = useService("notification");
 
         const deal = this.props.deal;
-        this.state = useState({
+        this.state = useState({ pv: 0,
             draft: deal
                 ? {
                     id: deal.id, name: deal.name, note: deal.note, kind: deal.kind,
@@ -321,6 +321,26 @@ export class DealDialog extends Component {
         return format(amount, this.props.currency);
     }
 
+    /* the store preview on the right (5 Dec 2026) */
+    pvItem() {
+        const list = this.state.draft.products || [];
+        return list.length ? list[Math.min(this.state.pv || 0, list.length - 1)] : null;
+    }
+    pvMove(step) {
+        const n = (this.state.draft.products || []).length;
+        this.state.pv = n ? (((this.state.pv || 0) + step) % n + n) % n : 0;
+    }
+    /** The biggest % off among the picked products, as the store's badge rounds it. */
+    pvOff() {
+        let best = 0;
+        for (const p of this.state.draft.products || []) {
+            if (p.price > 0) {
+                best = Math.max(best, Math.round((1 - this.preview(p.price) / p.price) * 100));
+            }
+        }
+        return best;
+    }
+
     /** Stored UTC -> the input's local time (5 Dec 2026: was shown as UTC). */
     forInput(value) {
         if (!value || value.includes("T")) {
@@ -488,6 +508,22 @@ export class DealDesk extends Component {
     }
 
     toggle(deal) {
+        // switching off asks first (5 Dec 2026): it takes the lower price off the store at once
+        if (deal.active) {
+            this.dialog.add(Confirm, {
+                title: _t('Switch off "%s"?', deal.name),
+                body: _t("Its products go back to their normal price in the store straight away. " +
+                         "You can switch it on again later."),
+                confirmLabel: _t("Switch off"),
+                confirmClass: "btn-danger",
+                confirm: () => this._toggle(deal),
+            });
+            return;
+        }
+        return this._toggle(deal);
+    }
+
+    _toggle(deal) {
         return this.run(
             () => this.orm.write(M.deal, [deal.id], { active: !deal.active }),
             deal.active
