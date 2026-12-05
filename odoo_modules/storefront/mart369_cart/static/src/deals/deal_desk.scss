@@ -75,6 +75,45 @@
     .dd-card-sub { font-size: 12.5px; color: $mart-muted; }
     .dd-card-note { font-size: 12px; color: $mart-muted; font-style: italic; }
 
+    /* On the store or not, and why (5 Dec 2026). */
+    .dd-status {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        font-size: 13px; font-weight: 600;
+        .dd-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+        .mart-btn { margin-left: 4px; }
+    }
+    .dd-status-green { color: #15803d; .dd-dot { background: #16a34a; } }
+    .dd-status-yellow { color: #a16207; .dd-dot { background: #eab308; } }
+    .dd-status-red { color: #b91c1c; .dd-dot { background: #dc2626; } }
+
+    .dd-hidden {
+        font-size: 12.5px; color: #92400e; background: #fffbeb;
+        border: 1px solid #fde68a; border-radius: 8px; padding: 6px 10px;
+        em { color: $mart-muted; }
+    }
+
+    /* From / To and the quick end buttons, right on the card. */
+    .dd-dates {
+        display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+        cursor: default;
+        label {
+            display: flex; flex-direction: column; gap: 2px; margin: 0;
+            font-size: 11.5px; font-weight: 600; color: $mart-muted;
+        }
+        input {
+            font-size: 12.5px; padding: 3px 6px;
+            border: 1px solid $mart-line; border-radius: 6px; background: #fff;
+        }
+        small { font-weight: 400; }
+        .dd-quick { display: flex; gap: 6px; flex-wrap: wrap; }
+        .mart-chip {
+            font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+            border: 1px solid $mart-line; background: #fff;
+            &:hover { border-color: $mart-blue; color: $mart-blue; }
+            &:disabled { opacity: .5; cursor: default; }
+        }
+    }
+
     .dd-card-prices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
     .dd-price {
         display: inline-flex; align-items: baseline; gap: 6px;

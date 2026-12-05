@@ -164,6 +164,90 @@ class Mart369Deal(models.Model):
         self.write({'deleted_at': False})
         return True
 
+    def action_run_again(self):
+        """A finished (or switched-off) deal starts again today, for as long
+        as it ran before - a 3-day deal runs the next 3 days. One with no
+        end just switches on and runs until switched off (5 Dec 2026)."""
+        now = fields.Datetime.now()
+        for deal in self:
+            vals = {'active': True, 'starts_on': False}
+            if deal.ends_on:
+                began = deal.starts_on or deal.create_date or now
+                length = deal.ends_on - began
+                if length < timedelta(days=1):
+                    length = timedelta(days=1)
+                vals['ends_on'] = now + length
+            deal.write(vals)
+        return True
+
+    def _mart369_store_status(self):
+        """Is it on the store, and if not, why - in the words staff use.
+        (tone, text): green on the store, yellow starting later, red not
+        showing."""
+        self.ensure_one()
+        env = self.env
+        now = fields.Datetime.now()
+        if self.deleted_at:
+            return 'red', env._('Not on the store: in the Trash')
+        if not self.active:
+            return 'red', env._('Not on the store: switched off')
+        if self.ends_on and self.ends_on < now:
+            return 'red', env._('Not on the store: it finished on %s',
+                                self._mart369_day(self.ends_on))
+        if not (self.product_ids or self.categ_ids):
+            return 'red', env._('Not on the store: no products picked')
+        templates = self._deal_templates()
+        shown = len(templates) - len(self._mart369_hidden_products())
+        if not shown:
+            return 'red', env._("Not on the store: these products aren't on the website")
+        if self.starts_on and self.starts_on > now:
+            return 'yellow', env._('Starts on %s', self._mart369_day(self.starts_on))
+        if shown == len(templates):
+            return 'green', (env._('On the store now - 1 product') if shown == 1
+                             else env._('On the store now - %s products', shown))
+        return 'green', env._('On the store now - %(shown)s of %(all)s products',
+                              shown=shown, all=len(templates))
+
+    def _mart369_hidden_products(self):
+        """[(product, why)] for every product in this deal that the store
+        does not list, in plain words - so staff can fix the product."""
+        self.ensure_one()
+        env = self.env
+        templates = self._deal_templates().with_context(active_test=False)
+        Template = env['product.template'].sudo()
+        if not templates or not hasattr(Template, '_mart369_listed_domain'):
+            return [(t, env._('not published on the website'))
+                    for t in templates if not t.is_published]
+        listed = set(Template.search(
+            [('id', 'in', templates.ids)] + Template._mart369_listed_domain()).ids)
+        missing = templates.filtered(lambda t: t.id not in listed)
+        if not missing:
+            return []
+        config = env['mart369.config'].sudo()._get()
+        pictured = (set(Template._mart369_pictured_ids())
+                    if getattr(config, 'require_image', False) else set())
+        out = []
+        for tmpl in missing:
+            if not tmpl.active:
+                why = env._('archived')
+            elif not tmpl.is_published:
+                why = env._('not published on the website')
+            elif tmpl.type == 'service':
+                why = env._('a service, not shown in the shop')
+            elif getattr(config, 'require_price', False) and tmpl.list_price <= 0:
+                why = env._('no price')
+            elif getattr(config, 'require_image', False) and tmpl.id not in pictured:
+                why = env._('no picture')
+            else:
+                why = env._('out of stock')
+            out.append((tmpl, why))
+        return out
+
+    def _mart369_day(self, value):
+        """'25 Sep', in the user's own time zone."""
+        local = fields.Datetime.context_timestamp(self, value)
+        return '%d %s' % (local.day, local.strftime('%b'))
+
     def _kept(self):
         return self.filtered(lambda d: not d.deleted_at)
 
@@ -390,7 +474,12 @@ class Mart369Deal(models.Model):
 
     def _mart369_admin_serialize(self):
         self.ensure_one()
+        tone, status = self._mart369_store_status()
         return {
+            'storeTone': tone,
+            'storeText': status,
+            'hidden': [{'id': t.id, 'name': t.name, 'why': why}
+                       for t, why in self._mart369_hidden_products()],
             'id': self.id,
             'name': self.name or '',
             'note': self.note or '',

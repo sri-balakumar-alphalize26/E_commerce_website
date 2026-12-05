@@ -128,6 +128,49 @@
                         </span>
                         <span t-if="deal.note" class="dd-card-note" t-esc="deal.note"/>
 
+                        <!-- Is it on the store, and why not - one line. -->
+                        <span t-attf-class="dd-status dd-status-{{ deal.storeTone }}">
+                            <i class="dd-dot"/>
+                            <t t-esc="deal.storeText"/>
+                            <button t-if="finished(deal)" class="mart-btn mart-btn-sm mart-btn-primary"
+                                    t-att-disabled="state.busy"
+                                    t-on-click.stop="() => this.runAgain(deal)">Run again</button>
+                            <button t-elif="!deal.active" class="mart-btn mart-btn-sm mart-btn-primary"
+                                    t-att-disabled="state.busy"
+                                    t-on-click.stop="() => this.toggle(deal)">Switch on</button>
+                        </span>
+
+                        <!-- Products in the deal the store does not list, and why. -->
+                        <span t-if="deal.hidden and deal.hidden.length" class="dd-hidden">
+                            <b><t t-esc="deal.hidden.length"/> hidden from the store:</b>
+                            <span t-foreach="deal.hidden.slice(0, 6)" t-as="h" t-key="h.id">
+                                <t t-esc="h.name"/> <em>(<t t-esc="h.why"/>)</em><t t-if="!h_last">, </t>
+                            </span>
+                            <small t-if="deal.hidden.length > 6"> and <t t-esc="deal.hidden.length - 6"/> more</small>
+                        </span>
+
+                        <!-- The dates, changed right here. -->
+                        <span class="dd-dates" t-on-click.stop="() => {}" t-on-keydown.stop="() => {}">
+                            <label>From
+                                <input type="datetime-local" t-att-value="forInput(deal.startsOn)"
+                                       t-att-disabled="state.busy"
+                                       t-on-change="(ev) => this.setDate(deal, 'starts_on', ev)"/>
+                                <small t-if="!deal.startsOn">straight away</small>
+                            </label>
+                            <label>To
+                                <input type="datetime-local" t-att-value="forInput(deal.endsOn)"
+                                       t-att-disabled="state.busy"
+                                       t-on-change="(ev) => this.setDate(deal, 'ends_on', ev)"/>
+                                <small t-if="!deal.endsOn">no end</small>
+                            </label>
+                            <span class="dd-quick">
+                                <button class="mart-chip" t-att-disabled="state.busy" t-on-click.stop="() => this.endIn(deal, 1)">1 day</button>
+                                <button class="mart-chip" t-att-disabled="state.busy" t-on-click.stop="() => this.endIn(deal, 3)">3 days</button>
+                                <button class="mart-chip" t-att-disabled="state.busy" t-on-click.stop="() => this.endIn(deal, 7)">1 week</button>
+                                <button class="mart-chip" t-att-disabled="state.busy" t-on-click.stop="() => this.endIn(deal, 0)">No end</button>
+                            </span>
+                        </span>
+
                         <!-- What a shopper will actually pay, so nobody has to
                              work it out to check the deal is right. -->
                         <span t-if="deal.products.length" class="dd-card-prices">

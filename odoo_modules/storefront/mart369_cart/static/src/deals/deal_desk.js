@@ -64,6 +64,18 @@ function format(amount, currency) {
         : `${currency.symbol}${shown}`;
 }
 
+/** A date from an input ("YYYY-MM-DDTHH:MM", local) or as stored
+ *  ("YYYY-MM-DD HH:MM:SS", UTC) -> the stored UTC form, or false. */
+function toUtc(value) {
+    if (!value) {
+        return false;
+    }
+    if (!value.includes("T")) {
+        return value.slice(0, 19);
+    }
+    return new Date(value).toISOString().slice(0, 19).replace("T", " ");
+}
+
 /**
  * The editor, in a dialog.
  *
@@ -309,8 +321,12 @@ export class DealDialog extends Component {
         return format(amount, this.props.currency);
     }
 
+    /** Stored UTC -> the input's local time (5 Dec 2026: was shown as UTC). */
     forInput(value) {
-        return value ? value.slice(0, 16).replace(" ", "T") : "";
+        if (!value || value.includes("T")) {
+            return value || "";
+        }
+        return DealDesk.prototype.forInput(value);
     }
 
     get canSave() {
@@ -329,8 +345,8 @@ export class DealDialog extends Component {
             kind: d.kind,
             value: d.value || 0,
             floor: d.floor || 0,
-            starts_on: d.startsOn ? d.startsOn.replace("T", " ").slice(0, 19) : false,
-            ends_on: d.endsOn ? d.endsOn.replace("T", " ").slice(0, 19) : false,
+            starts_on: toUtc(d.startsOn),
+            ends_on: toUtc(d.endsOn),
             product_ids: [[6, 0, d.products.map((p) => p.id)]],
             categ_ids: [[6, 0, d.categories.map((c) => c.id)]],
         };
@@ -480,6 +496,50 @@ export class DealDesk extends Component {
         );
     }
 
+    // ------------------------------------- dates on the card (5 Dec 2026)
+
+    /** "YYYY-MM-DD HH:MM:SS" in UTC, the way the server stores it. */
+    _utc(date) {
+        return date.toISOString().slice(0, 19).replace("T", " ");
+    }
+
+    /** The stored UTC time as the input's local "YYYY-MM-DDTHH:MM". */
+    forInput(value) {
+        if (!value) {
+            return "";
+        }
+        const d = new Date(value.replace(" ", "T") + "Z");
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    /** A date typed on the card: From or To. Empty means "straight away" /
+     *  "no end". */
+    setDate(deal, field, ev) {
+        const raw = ev.target.value;
+        const value = raw ? this._utc(new Date(raw)) : false;
+        return this.run(() => this.orm.write(M.deal, [deal.id], { [field]: value }),
+                        _t('"%s" dates saved.', deal.name));
+    }
+
+    /** The quick To buttons: 1 day, 3 days, 1 week from now, or no end. */
+    endIn(deal, days) {
+        const value = days ? this._utc(new Date(Date.now() + days * 86400000)) : false;
+        return this.run(() => this.orm.write(M.deal, [deal.id], { ends_on: value }),
+                        days ? _t('"%s" now ends in %s day(s).', deal.name, days)
+                             : _t('"%s" now runs until you switch it off.', deal.name));
+    }
+
+    /** A finished deal starts again today, for as long as it ran before. */
+    runAgain(deal) {
+        return this.run(() => this.orm.call(M.deal, "action_run_again", [[deal.id]]),
+                        _t('"%s" is running again.', deal.name));
+    }
+
+    finished(deal) {
+        return Boolean(deal.endsOn && new Date(deal.endsOn.replace(" ", "T") + "Z") < new Date());
+    }
+
     remove(deal) {
         this.dialog.add(Confirm, {
             title: _t('Remove "%s"?', deal.name),
@@ -546,8 +606,16 @@ export class DealDesk extends Component {
         return format(amount, this.state.currency);
     }
 
+    /** "Tue 8 Dec, 10:11 AM", in the viewer's own time (5 Dec 2026: was the
+     *  stored UTC "2026-12-08 · 04:41"). */
     when(value) {
-        return value ? value.slice(0, 16).replace(" ", " · ") : "";
+        if (!value) {
+            return "";
+        }
+        const d = new Date(value.replace(" ", "T") + "Z");
+        const day = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+        const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        return `${day}, ${time}`;
     }
 
     /* Why a deal is not running, in the words somebody would use asking. */

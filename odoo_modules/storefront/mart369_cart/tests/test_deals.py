@@ -42,6 +42,11 @@ class TestDeals(HttpCase):
         cls.other = Template.create({
             'name': 'Test Deal Other', 'list_price': 100.0, 'is_published': True,
         })
+        # The shop's "needs a picture / stock" switches would hide the test
+        # products; these tests are about deals, not those switches.
+        config = cls.env['mart369.config'].sudo()._get()
+        config.write({f: False for f in ('require_price', 'require_image', 'require_stock')
+                      if f in config._fields})
         cls.Deal = cls.env['mart369.deal'].with_context(active_test=False)
         cls.Pricer = cls.env['mart369.serializable'].sudo()
 
@@ -95,6 +100,35 @@ class TestDeals(HttpCase):
         priced = self._price(self.widget)
         self.assertEqual(priced['price'], 150.0)
         self.assertEqual(priced['mrp'], 200.0)
+
+    def test_a_deal_shows_its_own_percent_not_one_from_the_mrp(self):
+        """20% set is 20% shown (5 Dec 2026): the price before the deal is
+        struck through; a higher M.R.P. rides along as listMrp."""
+        self.widget.compare_list_price = 250.0
+        try:
+            self._deal(value=20.0)
+            priced = self._price(self.widget)
+            self.assertEqual(priced['price'], 160.0)
+            self.assertEqual(priced['mrp'], 200.0)
+            self.assertTrue(priced['deal'])
+            self.assertEqual(priced['listMrp'], 250.0)
+            card = self.Pricer._serialize_product(
+                self.widget, None, self.Pricer._price_context_for(self.widget))
+            self.assertEqual((card['deal'], card['mrp'], card['listMrp']), (True, 200.0, 250.0))
+        finally:
+            self.widget.compare_list_price = 0.0
+
+    def test_a_product_without_a_deal_has_no_deal_flag(self):
+        self.assertNotIn('deal', self._price(self.other))
+
+    def test_the_card_names_hidden_products_and_why(self):
+        hidden = self.env['product.template'].create(
+            {'name': 'Test Unpublished', 'list_price': 50.0, 'is_published': False})
+        deal = self._deal(product_ids=[(6, 0, [self.widget.id, hidden.id])])
+        row = deal._mart369_admin_serialize()
+        self.assertEqual([(h['name'], h['why']) for h in row['hidden']],
+                         [('Test Unpublished', 'not published on the website')])
+        self.assertIn('1 of 2', row['storeText'])
 
     def test_an_amount_deal_takes_that_much_off(self):
         self._deal(kind='amount', value=30.0)
@@ -209,12 +243,63 @@ class TestDeals(HttpCase):
         """A card cached before a deal opens would otherwise contradict a
         basket priced after it, and the customer believes the smaller number."""
         self._deal(name='Soon', starts_on=fields.Datetime.now() + timedelta(seconds=30))
-        response = self.url_open('/369mart/offers')
+        response = self.url_open('/369mart/catalog')
         cache = response.headers.get('Cache-Control', '')
         self.assertIn('max-age=', cache)
         max_age = int(cache.split('max-age=')[1].split(',')[0])
         self.assertLessEqual(max_age, 30)
         self.assertGreaterEqual(max_age, 1)
+
+    # ------------------------------------- easy to handle (5 Dec 2026)
+
+    def test_the_offers_page_is_never_cached(self):
+        """A deal saved in the backend is on the page at the next refresh."""
+        response = self.url_open('/369mart/offers')
+        self.assertIn('no-store', response.headers.get('Cache-Control', ''))
+
+    def test_a_new_deal_is_on_the_offers_page_at_once(self):
+        self.url_open('/369mart/offers')            # warm whatever there is
+        self._deal()
+        data = json.loads(self.url_open('/369mart/offers').content)
+        self.assertIn(str(self.widget.id), [str(card.get('id')) for card in data['deals']])
+
+    def test_the_card_says_why_a_deal_is_not_on_the_store(self):
+        now = fields.Datetime.now()
+        cases = [
+            (self._deal(name='Live'), 'green', 'On the store now'),
+            (self._deal(name='Later', starts_on=now + timedelta(days=2)), 'yellow', 'Starts on'),
+            (self._deal(name='Done', ends_on=now - timedelta(days=1)), 'red', 'finished on'),
+            (self._deal(name='Off', active=False), 'red', 'switched off'),
+            (self._deal(name='Empty', product_ids=[(5, 0, 0)]), 'red', 'no products'),
+        ]
+        hidden = self.env['product.template'].create(
+            {'name': 'Test Hidden', 'list_price': 50.0, 'is_published': False})
+        cases.append((self._deal(name='Hidden', product_ids=[(6, 0, [hidden.id])]),
+                      'red', "aren't on the website"))
+        for deal, tone, words in cases:
+            got_tone, text = deal._mart369_store_status()
+            self.assertEqual(got_tone, tone, deal.name)
+            self.assertIn(words, text, deal.name)
+            row = deal._mart369_admin_serialize()
+            self.assertEqual((row['storeTone'], row['storeText']), (got_tone, text))
+
+    def test_run_again_starts_today_for_the_same_length(self):
+        now = fields.Datetime.now()
+        deal = self._deal(starts_on=now - timedelta(days=10),
+                          ends_on=now - timedelta(days=7), active=False)
+        deal.action_run_again()
+        self.assertTrue(deal.active)
+        self.assertFalse(deal.starts_on)
+        self.assertAlmostEqual((deal.ends_on - fields.Datetime.now()).total_seconds(),
+                               timedelta(days=3).total_seconds(), delta=120)
+        self.assertTrue(deal.live)
+        self.assertEqual(self._price(self.widget)['price'], 150.0)
+
+    def test_run_again_on_a_deal_with_no_end_just_switches_it_on(self):
+        deal = self._deal(active=False)
+        deal.action_run_again()
+        self.assertTrue(deal.live)
+        self.assertFalse(deal.ends_on)
 
     # --------------------------------------------------------- the console
 
